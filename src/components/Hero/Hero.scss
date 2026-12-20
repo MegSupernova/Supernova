@@ -1,6 +1,6 @@
 .Hero {
   // lato del riquadro del pupo: il corpo occupa circa il 76% centrale del riquadro
-  --pupo-size: clamp(22rem, min(120vw, 78svh), 56rem);
+  --pupo-size: clamp(29rem, min(160vw, 104svh), 75rem); // +1/3 rispetto alla prima versione
 
   position: relative;
   min-height: 100svh;
