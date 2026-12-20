@@ -1,12 +1,8 @@
 ---
-import "@fontsource/boldonse/latin-400.css";
-import "@fontsource/museomoderno/latin-600.css";
-import "@fontsource/museomoderno/latin-600-italic.css";
-import "../styles/app.scss";
+import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/figtree";
+import "../styles/global.scss";
 
-import Header from "../components/Header/Header.astro";
-import Footer from "../components/Footer/Footer.astro";
-import LenisLoader from "../components/LenisLoader/LenisLoader.astro";
 import BaseHead from "./BaseHead.astro";
 
 interface Props {
@@ -17,11 +13,10 @@ interface Props {
 }
 
 const {
-	title = "Meg Supernova - Frontend Developer",
-	description = "Meg Supernova, frontend developer: animazioni GSAP, SCSS, accessibilità e interfacce curate.",
+	title = "Meg Supernova - Creative Developer",
+	description = "Meg Supernova, creative developer: siti creativi e inclusivi, animazioni e 3D per il web.",
 	noindex = false,
 } = Astro.props;
-
 ---
 
 <!doctype html>
@@ -30,11 +25,14 @@ const {
 		<BaseHead title={title} description={description} noindex={noindex} />
 	</head>
 	<body>
-		<LenisLoader />
-		<Header />
 		<main>
 			<slot />
 		</main>
-		<Footer />
+
+		<script>
+			import { setupLenis } from "../scripts/lenis";
+
+			setupLenis();
+		</script>
 	</body>
 </html>

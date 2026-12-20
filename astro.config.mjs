@@ -9,7 +9,7 @@ export default defineConfig({
   integrations: [
     sitemap({
       // Le pagine test-* sono prototipi, fuori dalla sitemap
-      filter: (page) => !page.includes('/test-') && !page.includes('/n2'),
+      filter: (page) => !page.includes('/test-'),
     }),
   ],
 });

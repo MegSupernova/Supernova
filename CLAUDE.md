@@ -1,13 +1,11 @@
 # megsupernova
 
-Sito portfolio statico in Astro 5 + SCSS + GSAP + Lenis. Pagine: `src/pages/index.astro`, `src/pages/about.astro`; pagine di lavoro (noindex): `test-pupi.astro`, `n2.astro`.
+Sito portfolio statico in Astro 5 + SCSS + GSAP + Lenis + three.js. Branch `new-site`: riscrittura da zero (il sito precedente è su `main`).
 
-## Home n2 (nuova direzione, in parallelo al sito attuale)
-- `src/pages/n2.astro` con `src/layouts/LayoutN2.astro`: non carica `app.scss` né Header/Footer vecchi.
-- Stili globali e token in `src/styles/n2.scss` (`--n2-*`); font Bricolage Grotesque (titoli) e Figtree (testi) da `@fontsource-variable/*`.
-- Componenti `N2*`: importano il proprio `.scss` nel `.astro` (non vanno registrati in `app.scss`). Comparsa allo scroll con `data-reveal` + `src/scripts/reveal.ts`.
-- Il pupo 3D (`PupoRosa`) con la prop `split` mette il contenuto dello slot accanto alla scena.
-- I meta SEO comuni stanno in `src/layouts/BaseHead.astro`, usato da entrambi i layout.
+## Struttura
+- Pagina: `src/pages/index.astro`. Layout unico `src/layouts/Layout.astro` (font, stili globali, Lenis); meta SEO in `src/layouts/BaseHead.astro` (prop `noindex` per le pagine di prova).
+- Token e reset globali in `src/styles/global.scss`: colori `--clr-*` (palette del pupo: sky, lilac, pink, yellow), font `--ff-display` (Bricolage Grotesque) e `--ff-body` (Figtree) da `@fontsource-variable/*`, `--fs-*`, `--fw-*`, `--space-page`.
+- `Pupo` è il personaggio 3D (three.js, pelo a shell): riempie il proprio contenitore quadrato, chi lo usa decide posizione e dimensione con la prop `class`. three.js si carica solo quando il pupo entra nel viewport; il poster SVG fa da fallback.
 
 ## Comandi
 - `npm run dev` — server di sviluppo
@@ -17,17 +15,15 @@ Sito portfolio statico in Astro 5 + SCSS + GSAP + Lenis. Pagine: `src/pages/inde
 
 ## Componenti
 - Crea i componenti con `npm run create:component NomeComponente`. Genera `src/components/Nome/` con:
-  - `Nome.astro` — markup + `<script>` che importa e chiama `setupClientNome()`
-  - `Nome.client.ts` — solo `export function setupClient...()`, nessun effetto all'import
+  - `Nome.astro` — markup, `import "./Nome.scss"` e `<script>` che chiama `setupClientNome()`
+  - `Nome.client.ts` — solo `export function setupClient...()`, nessun effetto all'import (se il componente non ha JS, elimina il file e lo `<script>`)
   - `Nome.scss` — stili, classe radice `.Nome`, figli in BEM `.Nome__Elemento`
   - `Nome.ts` — interfaccia `NomeProps`
-- Registra ogni nuovo `Nome.scss` in `src/styles/app.scss` (gli stili non sono importati dal componente).
-- Il JS di un componente vive nel suo `<script>`: non reintrodurre un entry point globale che importa tutti i componenti, altrimenti ogni pagina scarica tutte le animazioni.
+- Il JS di un componente vive nel suo `<script>`: niente entry point globale che importa tutti i componenti.
 
 ## Convenzioni
-- Immagini in `src/assets/` con `<Image>` di `astro:assets`, mai `src="../../src/..."` (non finiscono nella build). Solo i file statici che non servono ottimizzati vanno in `public/`.
-- Font: Google Fonts tramite `@fontsource/*` importati in `Layout.astro`; font custom in `src/styles/fonts/` in formato `.woff2` con `font-display: swap`.
-- Usa i token CSS di `src/styles/global.scss` (`--clr-*`, `--fs-*`, `--fw-*`, `--ff-*`) invece di valori hardcoded.
+- Immagini in `src/assets/` con `<Image>` di `astro:assets`; in `public/` solo file statici che non servono ottimizzati.
+- Usa i token di `global.scss` invece di valori hardcoded.
 - Plugin GSAP: `gsap.registerPlugin(...)` nel file `.client.ts` che li usa.
 - Lenis usa `autoRaf: true`: non aggiungere un loop `requestAnimationFrame` manuale.
 - Testi dell'interfaccia e commenti in italiano.

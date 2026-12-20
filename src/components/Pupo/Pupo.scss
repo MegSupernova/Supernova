@@ -1,0 +1,44 @@
+// posizione e misura a specificità zero: le decide il componente che usa il pupo
+:where(.Pupo) {
+  position: relative;
+  aspect-ratio: 1;
+}
+
+.Pupo {
+
+  &__Poster,
+  &__Canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  &__Poster {
+    // stessa inquadratura del 3D: il soggetto occupa circa il 76% del riquadro
+    padding: 12%;
+    object-fit: contain;
+    transition: opacity 0.8s ease;
+  }
+
+  &__Canvas {
+    display: block;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+  }
+
+  &.is-ready &__Poster {
+    opacity: 0;
+  }
+
+  &.is-ready &__Canvas {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__Poster,
+    &__Canvas {
+      transition: none;
+    }
+  }
+}

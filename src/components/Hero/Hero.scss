@@ -1,0 +1,42 @@
+.Hero {
+  // lato del riquadro del pupo: il corpo occupa circa il 76% centrale del riquadro
+  --pupo-size: clamp(22rem, min(120vw, 78svh), 56rem);
+
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: clamp(5rem, 14svh, 9rem) var(--space-page) 0;
+  // il pupo esce dal bordo inferiore: se ne vede solo la parte superiore
+  overflow: clip;
+  background:
+    radial-gradient(60% 50% at 50% 100%, color-mix(in srgb, var(--clr-lilac) 35%, transparent), transparent 70%),
+    var(--clr-bg);
+
+  &__Title {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    justify-items: center;
+    font-size: var(--fs-900);
+    font-weight: var(--fw-black);
+    line-height: 0.86;
+    letter-spacing: -0.04em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  &__Line {
+    display: block;
+  }
+
+  &__Pupo {
+    position: absolute;
+    left: 50%;
+    // taglio poco sotto la bocca: si vedono la testa, gli occhi e il sorriso
+    bottom: calc(var(--pupo-size) * -0.27);
+    width: var(--pupo-size);
+    translate: -50% 0;
+  }
+}

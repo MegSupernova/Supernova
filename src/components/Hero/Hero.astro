@@ -1,0 +1,20 @@
+---
+/*
+ * Hero della home: il titolo sopra al centro e, in basso e centrato,
+ * il pupo che spunta dal bordo inferiore (se ne vede solo la parte superiore).
+ */
+import "./Hero.scss";
+import type { HeroProps } from "./Hero.ts";
+import Pupo from "../Pupo/Pupo.astro";
+
+export interface Props extends HeroProps {}
+
+const { lines = ["Creative", "Developer"] } = Astro.props;
+---
+
+<section class="Hero">
+  <h1 class="Hero__Title">
+    {lines.map((line) => <span class="Hero__Line">{line} </span>)}
+  </h1>
+  <Pupo class="Hero__Pupo" />
+</section>
