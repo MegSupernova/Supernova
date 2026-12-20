@@ -143,3 +143,35 @@ Le metriche fps vengono dal pannello del browser di Claude, non da un dispositiv
 | **Overall quality** | **6/10** | **8/10** |
 
 Per salire ancora servirebbero una luce sulle pupille fisicamente corretta (R2), che però cambia l'espressione approvata ed è quindi una scelta da fare insieme, e il riflesso anisotropo anche per la luce d'ambiente (R1b).
+
+---
+
+## Carezza: simulazione del pelo
+
+Dicembre 2026. File: `Pupo.groom.ts` (simulazione), `Pupo.model.ts` (pelo), `Pupo.scene.ts` (contatto).
+
+**Prima.** Una scia di 16 punti discreti che si spegnevano tutti insieme (recupero meccanico), peli che si allungavano quando venivano pettinati, pressione che accorciava il pelo, nessuna influenza tra fibre vicine e contatto aggiornato solo agli eventi del mouse.
+
+**Ora.**
+- **Campo di pettinatura sulla GPU.** Una texture ottaedrica (128², 64² su mobile) dà a ogni direzione della testa una piega tangente, la sua velocità e una pressione. Ogni frame, solo mentre serve, un passo di simulazione: molla smorzata (~0,85 del critico, rimbalzo appena visibile), rigidità che varia sulla superficie (ritorno non sincronizzato), accoppiamento ed attrito tra vicini (la piega si allarga morbida senza vibrare). Nessuna lettura sulla CPU, nessuna allocazione per frame.
+- **Il dito.** Un raggio dalla camera ogni frame (anche col mouse fermo mentre il pupo respira o ruota), nello spazio della testa. Gli occhi fermano il contatto. Il punto è ammorbidito (niente jitter), la velocità è misurata sulla superficie 3D, e il tratto da un frame all'altro è un segmento (i gesti veloci non lasciano buchi). Lento: carezza delicata; più veloce: più piega; fermo: preme e apre le fibre a raggiera.
+- **Pelo.** Lunghezza costante (più è sdraiato, meno sale). Uno spinto poco si piega in punta, uno sdraiato dalla radice. La pressione lo sdraia, non lo accorcia. Ogni pelo si piega un po' diversamente (separazione in ciocche). Il riflesso lungo i peli (Kajiya-Kay) segue la nuova direzione: la traccia si vede dalle fibre, senza effetti aggiunti.
+
+**Prove nel browser (hero, DPR 2).** Mouse fermo, carezza lenta, veloce, circolare, avanti e indietro, cambi di direzione, entrata e uscita, bordo della sagoma, durante la rotazione, 6 s continui: 88–95 fps (108 a riposo), nessun errore. Il ritorno, misurato leggendo il campo: da 0,95 a 0,05 in ~2,4 s, monotono.
+
+**Limiti.**
+- Non provato su un telefono vero.
+- La texture ottaedrica ha le cuciture sul retro della testa: lì la piega può avere piccoli salti. Non verificato.
+- Un gesto molto veloce lascia una traccia leggera (il dito tocca ogni punto per pochi centesimi di secondo).
+- Variazione per singolo pelo solo nella separazione: la rigidità varia per zone, non per pelo.
+
+| Criterio | Voto |
+|---|---:|
+| Precisione del contatto | 9/10 |
+| Realismo della piegatura | 8/10 |
+| Qualità della compressione | 7/10 |
+| Naturalità del recupero | 9/10 |
+| Fluidità dell'interazione | 9/10 |
+| Coerenza fisica | 8/10 |
+| Qualità visiva | 8/10 |
+| Performance | 9/10 |

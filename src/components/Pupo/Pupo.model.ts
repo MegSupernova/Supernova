@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GROOM_GLSL } from "./Pupo.groom";
 
 /*
  * PUPO ROSA — modellazione procedurale (versione "coccolosa")
@@ -100,6 +101,8 @@ export interface EyeRig {
 }
 
 export interface FurUniforms {
+  /** Carezza: campo di pettinatura simulato sulla GPU (vedi Pupo.groom.ts) */
+  uGroom: { value: THREE.Texture | null };
   /** Spostamento delle punte (spazio della testa): gravità + inerzia dei movimenti */
   uFlow: { value: THREE.Vector3 };
   uTime: { value: number };
@@ -555,6 +558,7 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
 
   const uniforms: FurUniforms & Record<string, { value: unknown }> = {
     uFlow: { value: new THREE.Vector3(0, -0.4, 0) },
+    uGroom: { value: null },
     uTime: { value: 0 },
     uShells: { value: shells },
     uLength: { value: FUR_LENGTH },
@@ -593,6 +597,9 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         uniform float uShells;
         uniform float uLength;
         uniform vec3 uFlow;
+        uniform sampler2D uGroom;
+        varying vec3 vGroom;
+        ${GROOM_GLSL}
         uniform float uTime;
         varying float vFurH;
         varying vec3 vFurDir;
@@ -614,9 +621,21 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         ) * 0.16;
         // le punte si piegano (curva quadratica): radice ferma, punta libera
         float bend = vFurH * vFurH;
-        transformed += (normal * vFurH + (uFlow + sway) * bend) * uLength * tuft;
+        // carezza: piega e pressione dal campo simulato (Pupo.groom.ts)
+        vec4 groom = textureLod(uGroom, octEncode(vFurDir), 0.0);
+        vec3 comb = groom.rgb - normal * dot(groom.rgb, normal);
+        float combLen = length(comb);
+        // la pressione sdraia il pelo ancora di più (non lo accorcia)
+        float lay = min(0.95, combLen + 0.3 * groom.a);
+        comb = combLen > 1e-4 ? comb * (lay / combLen) : vec3(0.0);
+        // lunghezza costante: più il pelo è sdraiato, meno sale (niente peli allungati)
+        vec3 lie = normal * sqrt(1.0 - lay * lay);
+        // un pelo appena spinto si piega in punta; uno sdraiato si piega dalla radice
+        float layBend = mix(bend, vFurH, lay);
+        transformed += (lie * vFurH + (uFlow + sway) * bend + comb * layBend) * uLength * tuft;
         // direzione del pelo in questo punto: derivata dello spostamento rispetto all'altezza
-        vStrandT = normalMatrix * (normal + 2.0 * vFurH * (uFlow + sway));`,
+        vStrandT = normalMatrix * (lie + 2.0 * vFurH * (uFlow + sway) + comb * mix(2.0 * vFurH, 1.0, lay));
+        vGroom = comb;`,
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -634,6 +653,7 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         uniform vec3 uMiddle;
         uniform vec3 uBottom;
         uniform vec2 uFurSpec;
+        varying vec3 vGroom;
         varying float vFurH;
         varying vec3 vFurDir;
         varying vec3 vStrandT;
@@ -679,6 +699,16 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         vec4 strand = texture(uStrandMap, vFurDir);
         float dist = strand.r * 1.5;
         vec3 rnd = strand.gab;
+        // separazione delle fibre: dove il pelo è pettinato ogni pelo si piega un po' più o
+        // un po' meno degli altri (ognuno ha la sua rigidità), quindi le punte si aprono in
+        // ciocche invece di muoversi come un blocco
+        float groomAmt = length(vGroom);
+        if (groomAmt > 0.02) {
+          vec3 alt = normalize(vFurDir - vGroom * (rnd.y - 0.5) * 0.04 * vFurH * vFurH);
+          strand = texture(uStrandMap, alt);
+          dist = strand.r * 1.5;
+          rnd = strand.gab;
+        }
         // lunghezze diverse
         float strandLen = 0.55 + 0.45 * rnd.x;
 
@@ -728,7 +758,7 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         diffuseColor.rgb *= 1.0 - 0.35 * contact * (1.0 - vFurH / max(strandLen, 1e-3));`,
       );
   };
-  material.customProgramCacheKey = () => "pupo-fur-v10";
+  material.customProgramCacheKey = () => "pupo-fur-v12";
 
   const mesh = new THREE.InstancedMesh(geometry, material, shells);
   // tutti i gusci hanno matrice identità: lo spostamento lo fa lo shader

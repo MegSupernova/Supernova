@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { type Brush, createGroom } from "./Pupo.groom";
 import { createLighting } from "./Pupo.lighting";
 import { buildPupo, QUALITY_HIGH, QUALITY_LOW } from "./Pupo.model";
 
@@ -14,7 +15,14 @@ import { buildPupo, QUALITY_HIGH, QUALITY_LOW } from "./Pupo.model";
 
 export interface PupoScene {
   dispose: () => void;
-  stats: () => { triangles: number; calls: number; dpr: number; fps: number };
+  stats: () => {
+    triangles: number;
+    calls: number;
+    dpr: number;
+    fps: number;
+    /** il dito è sul pelo (carezza in corso) */
+    petting: boolean;
+  };
 }
 
 const damp = THREE.MathUtils.damp;
@@ -152,6 +160,124 @@ export function createPupoScene(
   canvas.addEventListener("pointerup", onOrbitUp);
   canvas.addEventListener("pointercancel", onOrbitUp);
 
+  /* ---------- carezza ---------- */
+  // Il dito è il punto del pelo sotto il puntatore: ogni frame un raggio dalla camera
+  // contro la sfera a metà pelo, nello spazio della testa (che ruota, respira, galleggia),
+  // così anche col mouse fermo il contatto segue la superficie. Gli occhi lo fermano:
+  // passarci sopra non pettina il pelo dietro. Il gesto (verso, velocità, pressione)
+  // guida la simulazione del pelo sulla GPU (Pupo.groom.ts).
+  const groom = createGroom(renderer, lowPower);
+  model.fur.uGroom.value = groom.texture();
+  const PET_RADIUS = 1.07;
+  const petSphere = new THREE.Sphere(new THREE.Vector3(), PET_RADIUS);
+  const petRay = new THREE.Raycaster();
+  const petNdc = new THREE.Vector2();
+  const petLocalRay = new THREE.Ray();
+  const petHit = new THREE.Vector3();
+  const petHitWorld = new THREE.Vector3();
+  const petPos = new THREE.Vector3();
+  const petPrev = new THREE.Vector3();
+  const petVel = new THREE.Vector3();
+  const petCombTarget = new THREE.Vector3();
+  const headInverse = new THREE.Matrix4();
+  const eyeHits: THREE.Intersection[] = [];
+  const eyeRigs = model.eyes.map((e) => e.rig);
+  const brush: Brush = {
+    on: false,
+    from: new THREE.Vector3(0, 0, 1),
+    to: new THREE.Vector3(0, 0, 1),
+    comb: new THREE.Vector3(),
+    press: 0,
+    radius: 0.22,
+  };
+  let petClient: { x: number; y: number } | null = null;
+  let petHas = false;
+  let petAmount = 0; // quanto lo si sta accarezzando adesso (0..1): per la reazione
+  const petContact = new THREE.Vector3(0, 0, 1);
+  const onPet = (e: PointerEvent) => {
+    petClient = { x: e.clientX, y: e.clientY };
+    invalidate();
+  };
+  const onPetLeave = () => {
+    petClient = null;
+  };
+  canvas.addEventListener("pointermove", onPet);
+  canvas.addEventListener("pointerdown", onPet);
+  canvas.addEventListener("pointerleave", onPetLeave);
+  canvas.addEventListener("pointercancel", onPetLeave);
+
+  /** Punto del pelo sotto il puntatore, nello spazio della testa (null: fuori o sugli occhi) */
+  const touchPoint = () => {
+    if (!petClient) return null;
+    const rect = canvas.getBoundingClientRect();
+    petNdc.set(
+      ((petClient.x - rect.left) / rect.width) * 2 - 1,
+      -((petClient.y - rect.top) / rect.height) * 2 + 1,
+    );
+    petRay.setFromCamera(petNdc, camera);
+    model.head.updateWorldMatrix(true, true);
+    headInverse.copy(model.head.matrixWorld).invert();
+    petLocalRay.copy(petRay.ray).applyMatrix4(headInverse);
+    if (!petLocalRay.intersectSphere(petSphere, petHit)) return null;
+    // un occhio davanti al punto del pelo: la mano tocca l'occhio, non il pelo
+    eyeHits.length = 0;
+    petRay.intersectObjects(eyeRigs, true, eyeHits);
+    if (eyeHits.length) {
+      petHitWorld.copy(petHit).applyMatrix4(model.head.matrixWorld);
+      if (eyeHits[0].distance < petRay.ray.origin.distanceTo(petHitWorld))
+        return null;
+    }
+    return petHit.normalize();
+  };
+
+  const smooth01 = THREE.MathUtils.smoothstep;
+  const updatePet = (dt: number) => {
+    const hit = touchPoint();
+    brush.on = false;
+    if (!hit) {
+      petHas = false;
+    } else {
+      if (!petHas) {
+        petPos.copy(hit);
+        petHas = true;
+      }
+      petPrev.copy(petPos);
+      // contatto ammorbidito: niente scatti dagli eventi del mouse a frequenza irregolare
+      petPos.lerp(hit, 1 - Math.exp(-28 * dt)).normalize();
+      // velocità sulla superficie 3D (unità del raggio al secondo), solo tangente
+      petVel.subVectors(petPos, petPrev).divideScalar(Math.max(dt, 1e-3));
+      petVel.addScaledVector(petPos, -petVel.dot(petPos));
+      const speed = petVel.length();
+      // lento: carezza delicata; moderato: più piega; veloce: piega piena ma stabile
+      const fast = smooth01(speed, 0.15, 2.4);
+      const moving = smooth01(speed, 0.03, 0.12);
+      petCombTarget
+        .copy(petVel)
+        .normalize()
+        .multiplyScalar(moving * (0.8 + 0.15 * fast));
+      // verso ammorbidito: i cambi di direzione girano le fibre, non le fanno saltare
+      brush.comb.lerp(petCombTarget, 1 - Math.exp(-12 * dt));
+      // dito fermo: appoggiato, preme un po' di più; in corsa sfiora
+      brush.press = THREE.MathUtils.lerp(
+        brush.press,
+        0.6 - 0.25 * fast,
+        1 - Math.exp(-8 * dt),
+      );
+      brush.radius = 0.2 + 0.05 * fast;
+      brush.from.copy(petPrev);
+      brush.to.copy(petPos);
+      brush.on = true;
+      petContact.copy(petPos);
+      petAmount = Math.min(1, petAmount + moving * dt * 2.5);
+    }
+    if (!brush.on) {
+      brush.comb.multiplyScalar(Math.exp(-10 * dt));
+      brush.press = 0;
+    }
+    groom.step(dt, brush);
+    model.fur.uGroom.value = groom.texture();
+  };
+
   /* ---------- input ---------- */
   const pointer = new THREE.Vector2(); // -1..1 sulla finestra
   const pointerTarget = new THREE.Vector2();
@@ -261,15 +387,27 @@ export function createPupoScene(
     const scrollTurn = still
       ? 0
       : THREE.MathUtils.smootherstep(scroll, 0, 1) * 0.85;
-    const yaw = pointer.x * 0.38 + scrollTurn;
-    const pitch =
+    let yaw = pointer.x * 0.38 + scrollTurn;
+    let pitch =
       -pointer.y * 0.2 + (still ? 0 : Math.sin(scroll * Math.PI) * 0.12);
-    const roll = still ? 0 : Math.sin(time * 0.6) * 0.025 - pointer.x * 0.05;
+    // Carezza: la scia si rialza piano; mentre lo accarezzi il pupo si appoggia alla mano
+    // (inclina la testa verso il punto toccato) e smette di inseguire il mouse
+    petAmount = damp(petAmount, 0, 1.2, dt);
+    const lean = still ? 0 : petAmount;
+    const follow = 1 - lean * 0.7;
+    const roll =
+      (still ? 0 : Math.sin(time * 0.6) * 0.025 - pointer.x * 0.05 * follow) -
+      petContact.x * -0.04 * lean;
+    // il lato toccato si gira verso la mano (verso la camera)
+    yaw = yaw * follow - petContact.x * 0.06 * lean;
+    pitch = pitch * follow + petContact.y * 0.05 * lean;
     model.head.rotation.set(
       damp(model.head.rotation.x, pitch, 4, dt),
       damp(model.head.rotation.y, yaw, 4, dt),
       damp(model.head.rotation.z, roll, 3, dt),
     );
+
+    updatePet(dt);
 
     // Pelo: le punte cadono verso il basso e restano indietro quando la testa si muove
     const yawVel = (model.head.rotation.y - prevRot.x) / Math.max(dt, 1e-3);
@@ -419,6 +557,11 @@ export function createPupoScene(
       canvas.removeEventListener("pointermove", onOrbitMove);
       canvas.removeEventListener("pointerup", onOrbitUp);
       canvas.removeEventListener("pointercancel", onOrbitUp);
+      canvas.removeEventListener("pointermove", onPet);
+      canvas.removeEventListener("pointerdown", onPet);
+      canvas.removeEventListener("pointerleave", onPetLeave);
+      canvas.removeEventListener("pointercancel", onPetLeave);
+      groom.dispose();
       window.removeEventListener("scroll", onScroll);
       document.documentElement.removeEventListener(
         "pointerleave",
@@ -438,7 +581,13 @@ export function createPupoScene(
           (idx ? idx.count : m.geometry.getAttribute("position").count) / 3;
         triangles += tris * (m instanceof THREE.InstancedMesh ? m.count : 1);
       }
-      return { triangles, calls: renderer.info.render.calls, dpr, fps };
+      return {
+        triangles,
+        calls: renderer.info.render.calls,
+        dpr,
+        fps,
+        petting: brush.on,
+      };
     },
   };
 }
