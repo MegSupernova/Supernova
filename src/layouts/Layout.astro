@@ -1,33 +1,40 @@
 ---
+import "@fontsource/boldonse/latin-400.css";
+import "@fontsource/museomoderno/latin-600.css";
+import "@fontsource/museomoderno/latin-600-italic.css";
 import "../styles/app.scss";
 
 import Header from "../components/Header/Header.astro";
 import Footer from "../components/Footer/Footer.astro";
 import LenisLoader from "../components/LenisLoader/LenisLoader.astro";
+import BaseHead from "./BaseHead.astro";
+
+interface Props {
+	title?: string;
+	description?: string;
+	/** Pagine di prova: non indicizzate */
+	noindex?: boolean;
+}
+
+const {
+	title = "Meg Supernova - Frontend Developer",
+	description = "Meg Supernova, frontend developer: animazioni GSAP, SCSS, accessibilità e interfacce curate.",
+	noindex = false,
+} = Astro.props;
+
 ---
 
 <!doctype html>
 <html lang="it">
 	<head>
-		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.png" />
-		<link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin> 
-		<link href="https://fonts.googleapis.com/css2?family=Boldonse&family=MuseoModerno:ital,wght@0,600;1,600&display=swap" rel="stylesheet">
-
-
-		<meta name="generator" content={Astro.generator} />
-		<title>Meg Supernova - Frontend Developer</title>
+		<BaseHead title={title} description={description} noindex={noindex} />
 	</head>
 	<body>
-		<LenisLoader/>
-		<Header/>	
+		<LenisLoader />
+		<Header />
 		<main>
-			<slot /> 
+			<slot />
 		</main>
-		<Footer/>
-		
-		<script src="../scripts/app.js"></script>
+		<Footer />
 	</body>
 </html>

@@ -1,37 +1,12 @@
-import Lenis from 'lenis'
-
-// Extend the Window interface to include the 'lenis' property
-declare global {
-  interface Window {
-    lenis: Lenis;
-  }
-}
+import Lenis from "lenis";
 
 export function setupClientLenisLoader() {
-  const lenis = new Lenis({
+  // autoRaf gestisce già il loop di animazione e anchors lo scroll verso gli #anchor:
+  // un secondo loop requestAnimationFrame chiamerebbe lenis.raf() due volte per frame.
+  return new Lenis({
     duration: 1,
     touchMultiplier: 2,
     anchors: true,
-    autoRaf: true
-  })
-
-  window.lenis = lenis;
-
-  function raf() {
-    lenis.raf(performance.now());
-    requestAnimationFrame(raf);
-  }
-
-  requestAnimationFrame(raf);
-
-  document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-    anchor.addEventListener('click', function (this: HTMLAnchorElement, e) {
-      e.preventDefault();
-      const href = anchor.getAttribute('href');
-      if (href) {
-        lenis.scrollTo(href);
-      }
-    });
-  })
-
+    autoRaf: true,
+  });
 }

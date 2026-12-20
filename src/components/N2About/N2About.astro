@@ -1,0 +1,37 @@
+---
+import "./N2About.scss";
+import type { N2AboutProps } from "./N2About.ts";
+
+export interface Props extends N2AboutProps {}
+
+const { stack = ["React", "TypeScript", "GSAP", "SCSS", "Astro", "Three.js"] } = Astro.props;
+---
+
+<section class="N2About n2-section" id="about" aria-labelledby="n2-about-title">
+  <p class="n2-eyebrow" data-reveal>About me</p>
+  <h2 class="N2About__Statement" id="n2-about-title" data-reveal>
+    Sunny, nerdy, lover of <em>animation</em>, pizza Rossini and my Fujifilm XT20 — convinced that
+    <em>beauty will save the world</em>.
+  </h2>
+
+  <div class="N2About__Grid">
+    <p data-reveal>
+      I have been developing websites for more than 10 years, starting out as a web designer: my desire to create
+      increasingly beautiful things gradually materialized in coding.
+    </p>
+    <p data-reveal style="--reveal-delay: 120">
+      My workday always starts with checking out the Awwwards of the day: a “rule” to stay updated with trends, but
+      mostly my daily dose of beauty.
+    </p>
+  </div>
+
+  <ul class="N2About__Stack" aria-label="Tecnologie che uso" data-reveal>
+    {stack.map((s) => <li>{s}</li>)}
+  </ul>
+</section>
+
+<script>
+  import { setupClientN2About } from "./N2About.client";
+
+  setupClientN2About();
+</script>

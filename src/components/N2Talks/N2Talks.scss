@@ -1,0 +1,95 @@
+.N2Talks {
+  max-width: 72rem;
+  margin-inline: auto;
+
+  &__Head {
+    display: grid;
+    gap: 1rem;
+    margin-bottom: clamp(1.5rem, 4vw, 3rem);
+  }
+
+  &__Title {
+    max-width: 18ch;
+    font-size: var(--n2-fs-700);
+    font-weight: 600;
+  }
+
+  &__List {
+    display: grid;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @media (min-width: 760px) {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  &__Card {
+    position: relative;
+    display: grid;
+    gap: 0.75rem;
+    min-height: 15rem;
+    align-content: space-between;
+    padding: clamp(1.5rem, 3vw, 2.25rem);
+    overflow: hidden;
+    border-radius: var(--n2-radius);
+    background: var(--n2-surface);
+    border: 1.5px solid var(--n2-line);
+    text-decoration: none;
+    transition:
+      transform 0.5s var(--n2-ease),
+      border-color 0.5s var(--n2-ease);
+
+    // alone con la sfumatura del pupo che compare al passaggio
+    &::before {
+      content: "";
+      position: absolute;
+      inset: auto -20% -60% auto;
+      width: 70%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--n2-gradient);
+      filter: blur(40px);
+      opacity: 0.35;
+      transition:
+        opacity 0.5s var(--n2-ease),
+        transform 0.5s var(--n2-ease);
+    }
+
+    &:hover {
+      transform: translateY(-4px);
+      border-color: var(--n2-lilac);
+
+      &::before {
+        opacity: 0.7;
+        transform: scale(1.15);
+      }
+    }
+  }
+
+  &__Meta,
+  &__Name,
+  &__Cta {
+    position: relative;
+  }
+
+  &__Meta {
+    font-size: var(--n2-fs-300);
+    font-weight: 600;
+    color: var(--n2-ink-soft);
+  }
+
+  &__Name {
+    font-family: var(--n2-ff-display);
+    font-size: var(--n2-fs-600);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+
+  &__Cta {
+    font-weight: 700;
+  }
+}

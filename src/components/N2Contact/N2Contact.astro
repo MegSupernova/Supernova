@@ -1,0 +1,41 @@
+---
+import "./N2Contact.scss";
+import type { N2ContactProps } from "./N2Contact.ts";
+
+export interface Props extends N2ContactProps {}
+
+const {
+  email = "gregoriferrimargherita@gmail.com",
+  socials = [
+    { label: "Instagram", href: "https://www.instagram.com/meg_supernova" },
+    { label: "LinkedIn", href: "https://www.linkedin.com/in/margherita-gregori-ferri-55382752/" },
+    { label: "CodePen", href: "https://codepen.io/MegSupernova/" },
+  ],
+} = Astro.props;
+
+const year = new Date().getFullYear();
+---
+
+<footer class="N2Contact" id="contact" aria-labelledby="n2-contact-title">
+  <div class="N2Contact__Card" data-reveal>
+    <p class="n2-eyebrow">What's up?</p>
+    <h2 class="N2Contact__Title" id="n2-contact-title">Let's make something <span>lovely</span> together</h2>
+    <a class="n2-button n2-button--Solid N2Contact__Mail" href={`mailto:${email}`}>{email}</a>
+  </div>
+
+  <div class="N2Contact__Bottom">
+    <ul class="N2Contact__Socials" aria-label="Social">
+      {socials.map((s) => (
+        <li><a href={s.href} target="_blank" rel="noopener">{s.label}</a></li>
+      ))}
+    </ul>
+    <p>© Margherita Gregori Ferri {year}</p>
+    <a href="https://www.iubenda.com/privacy-policy/538903" target="_blank" rel="noopener">Privacy Policy</a>
+  </div>
+</footer>
+
+<script>
+  import { setupClientN2Contact } from "./N2Contact.client";
+
+  setupClientN2Contact();
+</script>

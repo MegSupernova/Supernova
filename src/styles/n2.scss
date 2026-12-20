@@ -1,0 +1,234 @@
+// ============================================================
+// HOME N2 — design system di partenza
+// Indipendente da app.scss/global.scss: le pagine del sito attuale non cambiano.
+// Palette presa dal pupo: azzurro → lavanda → rosa, con l'arancione della boccuccia.
+// ============================================================
+
+@use "../components/PupoRosa/PupoRosa.scss";
+
+:root {
+  // colori
+  --n2-bg: #fbf8ff;
+  --n2-surface: #ffffff;
+  --n2-ink: #1d1730;
+  --n2-ink-soft: #5d5672;
+  --n2-line: #e8e2f3;
+  --n2-sky: #86c5ff;
+  --n2-lilac: #c2a6f7;
+  --n2-pink: #ffafd8;
+  --n2-orange: #ff8a2e;
+  --n2-gradient: linear-gradient(180deg, var(--n2-sky) 0%, var(--n2-lilac) 50%, var(--n2-pink) 100%);
+
+  // font
+  --n2-ff-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif;
+  --n2-ff-body: "Figtree Variable", "Figtree", system-ui, sans-serif;
+
+  // scala tipografica fluida (mobile → desktop)
+  --n2-fs-300: 0.875rem;
+  --n2-fs-400: 1rem;
+  --n2-fs-500: clamp(1.125rem, 1rem + 0.4vw, 1.3rem);
+  --n2-fs-600: clamp(1.4rem, 1.1rem + 1vw, 2rem);
+  --n2-fs-700: clamp(2rem, 1.3rem + 2.6vw, 3.6rem);
+  --n2-fs-800: clamp(3rem, 1.6rem + 5.6vw, 7rem);
+
+  // spazi e forme
+  --n2-space: clamp(1.5rem, 5vw, 5rem);
+  --n2-radius: 1.75rem;
+  --n2-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+// ---- base ----
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body.n2 {
+  margin: 0;
+  background: var(--n2-bg);
+  color: var(--n2-ink);
+  font-family: var(--n2-ff-body);
+  font-size: var(--n2-fs-400);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+// Reset degli elementi: :where() azzera la specificità, così qualsiasi classe
+// dei componenti (bottoni, titoli…) vince senza bisogno di forzarla
+:where(body.n2) {
+  main {
+    // clip (non hidden): non rompe position: sticky del pupo
+    overflow-x: clip;
+  }
+
+  :where(h1, h2, h3) {
+    margin: 0;
+    font-family: var(--n2-ff-display);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+
+  :where(p) {
+    margin: 0;
+  }
+
+  // le ancore (#about, #talks…) non finiscono sotto la barra fissa
+  :where([id]) {
+    scroll-margin-top: 6rem;
+  }
+
+  :where(a) {
+    color: inherit;
+  }
+
+  :where(img) {
+    max-width: 100%;
+    display: block;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--n2-orange);
+    outline-offset: 3px;
+    border-radius: 0.4rem;
+  }
+
+  ::selection {
+    background: var(--n2-pink);
+    color: var(--n2-ink);
+  }
+}
+
+// ---- elementi condivisi tra le sezioni ----
+.n2-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--n2-ff-body);
+  font-size: var(--n2-fs-300);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--n2-ink-soft);
+
+  &::before {
+    content: "";
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--n2-orange);
+  }
+}
+
+.n2-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.9rem 1.5rem;
+  border: 2px solid var(--n2-ink);
+  border-radius: 999px;
+  font-family: var(--n2-ff-display);
+  font-size: var(--n2-fs-400);
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    transform 0.3s var(--n2-ease),
+    background-color 0.3s var(--n2-ease),
+    color 0.3s var(--n2-ease);
+
+  &:hover {
+    transform: translateY(-2px);
+  }
+
+  &--Solid {
+    background: var(--n2-ink);
+    color: var(--n2-bg);
+
+    &:hover {
+      background: var(--n2-orange);
+      border-color: var(--n2-orange);
+      color: var(--n2-ink);
+    }
+  }
+
+  &--Ghost:hover {
+    background: var(--n2-ink);
+    color: var(--n2-bg);
+  }
+}
+
+.n2-section {
+  padding: calc(var(--n2-space) * 1.4) var(--n2-space);
+}
+
+// comparsa allo scroll (vedi src/scripts/reveal.ts)
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(1.5rem);
+  transition:
+    opacity 0.9s var(--n2-ease),
+    transform 0.9s var(--n2-ease);
+  transition-delay: calc(var(--reveal-delay, 0) * 1ms);
+
+  &.is-visible {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+// ---- hero: testo accanto al pupo ----
+.n2-hero {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+  text-align: left;
+
+  &__Title {
+    font-size: var(--n2-fs-800);
+
+    span {
+      // la sfumatura del pupo, letta da sinistra a destra
+      background-image: linear-gradient(90deg, var(--n2-sky), var(--n2-lilac), var(--n2-pink));
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+    }
+  }
+
+  &__Lead {
+    max-width: 30ch;
+    font-size: var(--n2-fs-500);
+    color: var(--n2-ink-soft);
+  }
+
+  &__Actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+
+  @media (max-width: 899px) {
+    justify-items: center;
+    text-align: center;
+    gap: 0.75rem;
+
+    &__Lead {
+      font-size: var(--n2-fs-400);
+    }
+
+    &__Actions {
+      justify-content: center;
+    }
+  }
+}

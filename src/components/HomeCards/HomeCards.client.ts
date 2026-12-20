@@ -15,31 +15,30 @@ export function setupClientHomeCards() {
     const logo = document.querySelectorAll('.Logo__Wrapper svg path') as NodeListOf<HTMLElement>;
     const quote = document.querySelectorAll('.HeaderQuotes__Quote') as NodeListOf<HTMLElement>;
 
+    // '' ripristina il colore definito nel CSS
+    const setHeaderColor = (color: string) => {
+      for (const el of header) el.style.color = color;
+      for (const el of logo) el.style.fill = color;
+      for (const el of quote) el.style.color = color;
+    };
+
     // ScrollTrigger per cambiare colore degli anchor quando l'header passa sopra HomeCards
     ScrollTrigger.create({
       trigger: root,
       start: 'top top',       // quando la top di root tocca la top viewport
       end: 'bottom top',      // fino a quando la bottom di root tocca la top viewport
       onEnter: () => {
-        header.forEach(el => el.style.color = 'var(--clr-blue-hard)');
-        logo.forEach(el => el.style.fill = 'var(--clr-blue-hard)');
-        quote.forEach(el => el.style.color = 'var(--clr-blue-hard)');
+        setHeaderColor('var(--clr-blue-hard)');
       },
       onLeaveBack: () => {
-        header.forEach(el => el.style.color = '');
-        logo.forEach(el => el.style.fill = '');
-        quote.forEach(el => el.style.color = '');
+        setHeaderColor('');
       },
       // opzionale: se vuoi che torni normale anche quando esce dal fondo
       onLeave: () => {
-        header.forEach(el => el.style.color = '');
-        logo.forEach(el => el.style.fill = '');
-        quote.forEach(el => el.style.color = '');
+        setHeaderColor('');
       },
       onEnterBack: () => {
-        header.forEach(el => el.style.color = 'var(--clr-blue-hard)');
-        logo.forEach(el => el.style.fill = 'var(--clr-blue-hard)');
-        quote.forEach(el => el.style.color = 'var(--clr-blue-hard)');
+        setHeaderColor('var(--clr-blue-hard)');
       }
     });
 
@@ -154,18 +153,21 @@ export function splitTextHomeCards() {
         const el = document.querySelector(selector);
         if (!el) return;
     
-        const split = new SplitText(el, {
+        // Con autoSplit SplitText rifà lo split quando i font finiscono di caricarsi
+        // (o al resize): l'animazione va creata in onSplit, altrimenti anima le
+        // vecchie righe, che vengono sostituite, e il titolo compare senza entrata.
+        SplitText.create(el, {
           type: "lines",
-          lineClass: "line",
+          linesClass: "line",
           autoSplit: true,
-        });
-    
-        gsap.from(split.lines, {
-          duration: 0.6,
-          yPercent: 100,
-          opacity: 0,
-          stagger: 0.05,
-          ease: "power2.out",
+          onSplit: (self) =>
+            gsap.from(self.lines, {
+              duration: 0.6,
+              yPercent: 100,
+              opacity: 0,
+              stagger: 0.05,
+              ease: "power2.out",
+            }),
         })
       }); 
     }

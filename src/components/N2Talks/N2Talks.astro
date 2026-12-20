@@ -1,0 +1,48 @@
+---
+import "./N2Talks.scss";
+import type { N2TalksProps } from "./N2Talks.ts";
+
+export interface Props extends N2TalksProps {}
+
+const {
+  talks = [
+    {
+      title: "Emotional Web Design",
+      event: "Bologna Frontend",
+      href: "https://www.slideshare.net/slideshow/emotional-web-design-trends-20182019/124236668",
+      cta: "Read the slides",
+    },
+    {
+      title: "Why emotional websites matter",
+      event: "Fevr",
+      href: "https://www.fevr.it/eventi/2019/05/why-emotional-websites-matters/",
+      cta: "Watch the talk",
+    },
+  ],
+} = Astro.props;
+---
+
+<section class="N2Talks n2-section" id="talks" aria-labelledby="n2-talks-title">
+  <div class="N2Talks__Head">
+    <p class="n2-eyebrow" data-reveal>Talks</p>
+    <h2 class="N2Talks__Title" id="n2-talks-title" data-reveal>Talking about emotions on the web</h2>
+  </div>
+
+  <ul class="N2Talks__List">
+    {talks.map((t, i) => (
+      <li class="N2Talks__Item" data-reveal style={`--reveal-delay: ${i * 120}`}>
+        <a class="N2Talks__Card" href={t.href} target="_blank" rel="noopener">
+          <span class="N2Talks__Meta">{t.event}</span>
+          <span class="N2Talks__Name">{t.title}</span>
+          <span class="N2Talks__Cta">{t.cta} <span aria-hidden="true">↗</span></span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<script>
+  import { setupClientN2Talks } from "./N2Talks.client";
+
+  setupClientN2Talks();
+</script>

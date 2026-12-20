@@ -15,7 +15,7 @@ const props: Props = Astro.props;
                 <Heading tag="h2" class="HomeIntro__Title Heading2">What<br />drives me</Heading>
             </div>
             <div class="HomeIntro__Paragraphs">
-                <p class="HomeIntro__Paragraph">Hi, I'm Meg! I’m a Frontend Developer using HTML, SCSS, JS, TS, Laravel, and the Roots ecosystem. I’m always learning something new — right now I’m diving into GSAP to use in the projects I build at work.</p>
+                <p class="HomeIntro__Paragraph">Hi, I'm Meg! I’m a Frontend Developer using React, Ts, Gsap, SCSS. I’m always learning something new — right now I’m diving into GSAP to use in the projects I build at work.</p>
 
                 <p class="HomeIntro__Paragraph">My workday always starts with checking out the AWWWARDS of the day; it's a “rule” I’ve set for myself to stay updated with trends, but mostly because it’s my daily dose of beauty.</p>
 
@@ -24,3 +24,10 @@ const props: Props = Astro.props;
         </div>
     </div> 
 </div>
+
+<script>
+  import { setupClientHomeIntro, splitTitleHomeIntro } from "./HomeIntro.client";
+
+  setupClientHomeIntro();
+  splitTitleHomeIntro();
+</script>

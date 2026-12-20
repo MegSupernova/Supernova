@@ -1,0 +1,40 @@
+---
+/*
+ * Layout della home n2: ripartenza pulita.
+ * Non carica app.scss né header/footer del sito attuale: solo i token e gli stili n2.
+ * Font: Bricolage Grotesque (titoli) e Figtree (testi), variabili e self-hosted.
+ */
+import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/figtree";
+import "../styles/n2.scss";
+
+import BaseHead from "./BaseHead.astro";
+import LenisLoader from "../components/LenisLoader/LenisLoader.astro";
+
+interface Props {
+	title?: string;
+	description?: string;
+	noindex?: boolean;
+}
+
+const {
+	title = "Meg Supernova - Frontend Developer",
+	description = "Meg Supernova, frontend developer: siti creativi e inclusivi, animazioni GSAP e interfacce curate.",
+	noindex = false,
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="it">
+	<head>
+		<BaseHead title={title} description={description} noindex={noindex} />
+	</head>
+	<body class="n2">
+		<LenisLoader />
+		<slot name="header" />
+		<main>
+			<slot />
+		</main>
+		<slot name="footer" />
+	</body>
+</html>

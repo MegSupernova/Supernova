@@ -1,0 +1,32 @@
+---
+/*
+ * Home n2: nuova direzione visiva, accanto al sito attuale (index.astro resta com'è).
+ * noindex finché non sostituisce la home.
+ */
+import LayoutN2 from "../layouts/LayoutN2.astro";
+import N2Nav from "../components/N2Nav/N2Nav.astro";
+import PupoRosa from "../components/PupoRosa/PupoRosa.astro";
+import N2About from "../components/N2About/N2About.astro";
+import N2Talks from "../components/N2Talks/N2Talks.astro";
+import N2Contact from "../components/N2Contact/N2Contact.astro";
+---
+
+<LayoutN2 noindex>
+  <N2Nav slot="header" />
+
+  <PupoRosa split>
+    <div class="n2-hero">
+      <p class="n2-eyebrow">Frontend Developer</p>
+      <h1 class="n2-hero__Title">Hi, I'm <span>Meg!</span></h1>
+      <p class="n2-hero__Lead">I design and build creative, inclusive websites — with a soft spot for animation.</p>
+      <div class="n2-hero__Actions">
+        <a class="n2-button n2-button--Solid" href="#contact">Say hi</a>
+        <a class="n2-button n2-button--Ghost" href="#about">About me</a>
+      </div>
+    </div>
+  </PupoRosa>
+
+  <N2About />
+  <N2Talks />
+  <N2Contact slot="footer" />
+</LayoutN2>

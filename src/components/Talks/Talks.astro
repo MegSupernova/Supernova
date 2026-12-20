@@ -40,4 +40,8 @@ const props: Props = Astro.props;
   </div>
 </div>
 
-<script src="./Talks.client.ts"></script>
+<script>
+  import { setupClientTalks } from "./Talks.client";
+
+  setupClientTalks();
+</script>

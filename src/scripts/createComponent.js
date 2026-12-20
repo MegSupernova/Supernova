@@ -21,7 +21,11 @@ const props: Props = Astro.props;
   <slot />
 </div>
 
-<script src="./${name}.client.ts"></script>
+<script>
+  import { setupClient${name} } from "./${name}.client";
+
+  setupClient${name}();
+</script>
 `;
 
 const getScssTemplate = (name) => `.${name} {
@@ -34,16 +38,10 @@ export interface ${name}Props {
   title?: string;
 }
 
-const ${name.toLowerCase()}Data: ${name}Props = { title: "${name}" };
-
-console.log("${name}Props", ${name.toLowerCase()}Data);
-
 `;
 
 const getTsClientTemplate = (name) => `
 export function setupClient${name}() {}
-
-setupClient${name}();
 `;
 
 const createComponent = async (name) => {

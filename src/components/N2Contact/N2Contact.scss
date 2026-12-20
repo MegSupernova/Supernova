@@ -1,0 +1,55 @@
+.N2Contact {
+  padding: 0 var(--n2-space) 1.5rem;
+
+  &__Card {
+    display: grid;
+    justify-items: center;
+    gap: 1.5rem;
+    max-width: 72rem;
+    margin-inline: auto;
+    padding: clamp(3rem, 8vw, 7rem) clamp(1.5rem, 5vw, 4rem);
+    border-radius: calc(var(--n2-radius) * 1.4);
+    background: var(--n2-gradient);
+    text-align: center;
+  }
+
+  &__Title {
+    max-width: 14ch;
+    font-size: var(--n2-fs-700);
+
+    span {
+      color: var(--n2-surface);
+    }
+  }
+
+  &__Mail {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .n2-eyebrow {
+    color: var(--n2-ink);
+  }
+
+  &__Bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    max-width: 72rem;
+    margin: 1.5rem auto 0;
+    font-size: var(--n2-fs-300);
+    color: var(--n2-ink-soft);
+  }
+
+  &__Socials {
+    display: flex;
+    gap: 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-weight: 600;
+    color: var(--n2-ink);
+  }
+}

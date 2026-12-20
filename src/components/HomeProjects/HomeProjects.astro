@@ -1,0 +1,50 @@
+---
+import type { HomeProjectsProps } from "./HomeProjects.ts";
+import Heading from "../Heading/Heading.astro";
+import Button from "../Button/Button.astro";
+import { Image } from 'astro:assets';
+import arrow from "../../assets/homeProjects/arrow.svg";
+
+// Le immagini passano da astro:assets: vengono incluse nella build,
+// convertite in WebP e ricevono width/height (niente layout shift).
+const images = import.meta.glob<{ default: ImageMetadata }>(
+  "../../assets/homeProjects/*.png",
+  { eager: true },
+);
+const projects = ["01", "02", "03", "04", "05", "06", "08", "09", "10"].map(
+  (n) => images[`../../assets/homeProjects/${n}.png`].default,
+);
+// Copia dei primi 5 per il loop infinito dello scroll orizzontale
+const clones = projects.slice(0, 5);
+
+
+export interface Props extends HomeProjectsProps {}
+
+const props: Props = Astro.props;
+---
+
+<section class="HomeProjects mwg_effect047">
+    <div class="HomeProjects__Header header">
+        <p>Recent works</p>
+        <img src={arrow.src} width={arrow.width} height={arrow.height} alt="" />
+    </div>
+    <div class="HomeProjects__Container container">
+        <ul>
+            {projects.map((src) => (
+                <li class="HomeProjects__Media media"><Image src={src} alt="" loading="lazy" /></li>
+            ))}
+        </ul>
+
+        <ul id="clone" aria-hidden="true">
+            {clones.map((src) => (
+                <li class="HomeProjects__Media media"><Image src={src} alt="" loading="lazy" /></li>
+            ))}
+        </ul>
+    </div>
+</section>
+
+<script>
+  import { setupClientHomeProjects } from "./HomeProjects.client";
+
+  setupClientHomeProjects();
+</script>

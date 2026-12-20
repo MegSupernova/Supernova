@@ -2,7 +2,6 @@
 // import "./HomeCards.scss";
 import type { HomeCardsProps } from "./HomeCards.ts";
 import CodeCard from "../CodeCard/CodeCard.astro";
-import Button from "../Button/Button.astro";
 import Heading from "../Heading/Heading.astro";
 
 export interface Props extends HomeCardsProps {}
@@ -110,3 +109,10 @@ const props: Props = Astro.props;
 
     </section>
 </div>
+
+<script>
+  import { setupClientHomeCards, splitTextHomeCards } from "./HomeCards.client";
+
+  setupClientHomeCards();
+  splitTextHomeCards();
+</script>

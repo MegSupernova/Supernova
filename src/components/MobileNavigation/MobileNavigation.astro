@@ -27,3 +27,9 @@ const props: Props = Astro.props;
 
   <Button ariaLabel="invia una mail a gregoriferrimargherita@gmail.com" href="mailto:gregoriferrimargherita@gmail.com" color="Yellow" showIcon={false}>Get in Touch</Button>
 </nav>
+
+<script>
+  import { setupClientMobileNavigation } from "./MobileNavigation.client";
+
+  setupClientMobileNavigation();
+</script>
