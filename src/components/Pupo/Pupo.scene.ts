@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { createLighting } from "./Pupo.lighting";
 import { buildPupo, QUALITY_HIGH, QUALITY_LOW } from "./Pupo.model";
 
 /*
@@ -9,7 +9,7 @@ import { buildPupo, QUALITY_HIGH, QUALITY_LOW } from "./Pupo.model";
  *   root  → galleggiamento (y) e ombra di contatto
  *   head  → rotazione verso il mouse e con lo scroll, respiro (squash & stretch)
  * rig   → sistema locale dell'occhio (il battito di palpebre è sospeso)
- *   pupil → sguardo sempre rivolto all'utente (pupilla + riflessi traslati nel piano dell'occhio)
+ *   setGaze → sguardo rivolto all'utente (pupilla disegnata nello shader dell'occhio)
  */
 
 export interface PupoScene {
@@ -19,10 +19,14 @@ export interface PupoScene {
 
 const damp = THREE.MathUtils.damp;
 
-export function createPupoScene(canvas: HTMLCanvasElement, root: HTMLElement): PupoScene {
+export function createPupoScene(
+  canvas: HTMLCanvasElement,
+  root: HTMLElement,
+): PupoScene {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const lowPower =
-    window.matchMedia("(pointer: coarse)").matches || (navigator.hardwareConcurrency ?? 8) <= 4;
+    window.matchMedia("(pointer: coarse)").matches ||
+    (navigator.hardwareConcurrency ?? 8) <= 4;
 
   /* ---------- renderer ---------- */
   const renderer = new THREE.WebGLRenderer({
@@ -39,44 +43,18 @@ export function createPupoScene(canvas: HTMLCanvasElement, root: HTMLElement): P
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // PCF con raggio (key.shadow.radius): da r186 sostituisce PCFSoftShadowMap, deprecato
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = true;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
 
   /* ---------- illuminazione ---------- */
-  // Ambiente da studio generato al volo (nessun HDR da scaricare): riflessi credibili sulla lacca
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
-  scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.4;
-  pmrem.dispose();
-
-  // Key: calda, alta a sinistra, ombre morbide
-  const key = new THREE.DirectionalLight("#fff1e4", 2.4);
-  key.position.set(-2.6, 3.4, 3.6);
-  key.castShadow = true;
-  key.shadow.mapSize.set(lowPower ? 1024 : 2048, lowPower ? 1024 : 2048);
-  key.shadow.camera.left = key.shadow.camera.bottom = -1.4;
-  key.shadow.camera.right = key.shadow.camera.top = 1.4;
-  key.shadow.camera.near = 1;
-  key.shadow.camera.far = 9;
-  key.shadow.radius = 5;
-  key.shadow.bias = -0.0004;
-  key.shadow.normalBias = 0.012;
-  // Fill: fredda e debole da destra, apre le ombre senza appiattirle
-  const fill = new THREE.DirectionalLight("#ffe6fb", 0.9);
-  fill.position.set(3.5, 0.6, 2.5);
-  // Rim: da dietro in alto, stacca la silhouette dallo sfondo (il ruolo del contorno nell'SVG)
-  const rim = new THREE.DirectionalLight("#ffffff", 2.6);
-  rim.position.set(1.8, 2.6, -3.8);
-  const rimLow = new THREE.DirectionalLight("#ffd0f6", 1.1);
-  rimLow.position.set(-2.4, -1.4, -3);
-  scene.add(key, key.target, fill, rim, rimLow);
+  const lighting = createLighting(renderer, scene, lowPower);
 
   /* ---------- modello ---------- */
-  const model = buildPupo(lowPower ? QUALITY_LOW : QUALITY_HIGH);
+  const model = buildPupo(lowPower ? QUALITY_LOW : QUALITY_HIGH, renderer);
   scene.add(model.root);
 
   // Ombra di contatto: texture radiale morbida sotto il pupo, reagisce al galleggiamento
@@ -109,7 +87,10 @@ export function createPupoScene(canvas: HTMLCanvasElement, root: HTMLElement): P
   const pointerTarget = new THREE.Vector2();
   let lastPointerMove = performance.now();
   const onPointerMove = (e: PointerEvent) => {
-    pointerTarget.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    pointerTarget.set(
+      (e.clientX / window.innerWidth) * 2 - 1,
+      -(e.clientY / window.innerHeight) * 2 + 1,
+    );
     lastPointerMove = performance.now();
     invalidate();
   };
@@ -127,13 +108,17 @@ export function createPupoScene(canvas: HTMLCanvasElement, root: HTMLElement): P
   const onScroll = () => {
     const rect = root.getBoundingClientRect();
     const range = rect.height - window.innerHeight;
-    scrollTarget = range > 0 ? THREE.MathUtils.clamp(-rect.top / range, 0, 1) : 0;
+    scrollTarget =
+      range > 0 ? THREE.MathUtils.clamp(-rect.top / range, 0, 1) : 0;
     invalidate();
   };
   window.addEventListener("scroll", onScroll, { passive: true });
 
   /* ---------- animazione ---------- */
-  const clock = new THREE.Clock();
+  // Timer al posto di Clock (deprecato): con la Page Visibility API niente salto di dt
+  // quando si torna sulla scheda
+  const timer = new THREE.Timer();
+  timer.connect(document);
   let time = 0;
   const saccade = new THREE.Vector2();
   let nextSaccade = 1.2;
@@ -142,9 +127,7 @@ export function createPupoScene(canvas: HTMLCanvasElement, root: HTMLElement): P
   const restViewer = new THREE.Vector3();
   const restDir = new THREE.Vector3();
   const restInverse = new THREE.Matrix4();
-  // perno della pupilla: centro di curvatura della perlina, dietro la sua sommità
-  const pivot = new THREE.Vector3(0, 0, -model.eyeCurvature);
-  const gazeTmp = new THREE.Vector3();
+  const gazeQuat = new THREE.Quaternion();
   const gazeEuler = new THREE.Euler();
   const gazeYaw = [0, 0];
   const gazePitch = [0, 0];
@@ -176,9 +159,12 @@ export function createPupoScene(canvas: HTMLCanvasElement, root: HTMLElement): P
 
     // Testa: segue il mouse; con lo scroll parte frontale (come l'SVG) e ruota
     // di tre quarti per mostrare il profilo della visiera
-    const scrollTurn = still ? 0 : THREE.MathUtils.smootherstep(scroll, 0, 1) * 0.85;
+    const scrollTurn = still
+      ? 0
+      : THREE.MathUtils.smootherstep(scroll, 0, 1) * 0.85;
     const yaw = pointer.x * 0.38 + scrollTurn;
-    const pitch = -pointer.y * 0.2 + (still ? 0 : Math.sin(scroll * Math.PI) * 0.12);
+    const pitch =
+      -pointer.y * 0.2 + (still ? 0 : Math.sin(scroll * Math.PI) * 0.12);
     const roll = still ? 0 : Math.sin(time * 0.6) * 0.025 - pointer.x * 0.05;
     model.head.rotation.set(
       damp(model.head.rotation.x, pitch, 4, dt),
@@ -209,8 +195,12 @@ export function createPupoScene(canvas: HTMLCanvasElement, root: HTMLElement): P
     if (!still && time > nextSaccade) {
       const idle = performance.now() - lastPointerMove > 1800;
       saccade.set(
-        idle ? THREE.MathUtils.randFloatSpread(0.5) : THREE.MathUtils.randFloatSpread(0.08),
-        idle ? THREE.MathUtils.randFloatSpread(0.35) : THREE.MathUtils.randFloatSpread(0.08),
+        idle
+          ? THREE.MathUtils.randFloatSpread(0.5)
+          : THREE.MathUtils.randFloatSpread(0.08),
+        idle
+          ? THREE.MathUtils.randFloatSpread(0.35)
+          : THREE.MathUtils.randFloatSpread(0.08),
       );
       nextSaccade = time + THREE.MathUtils.randFloat(0.6, 2.2);
     }
@@ -234,16 +224,19 @@ export function createPupoScene(canvas: HTMLCanvasElement, root: HTMLElement): P
       // un po' di rotazione serve per non sembrare divergenti, troppa li rende strabici.
       const REST_TOWARD = 0.55;
       look.set(
-        (Math.asin(toViewer.x) - Math.asin(restDir.x) * (1 - REST_TOWARD)) * 0.85 + saccade.x * 0.08,
-        (Math.asin(toViewer.y) - Math.asin(restDir.y) * (1 - REST_TOWARD)) * 0.85 + saccade.y * 0.08,
+        (Math.asin(toViewer.x) - Math.asin(restDir.x) * (1 - REST_TOWARD)) *
+          0.85 +
+          saccade.x * 0.08,
+        (Math.asin(toViewer.y) - Math.asin(restDir.y) * (1 - REST_TOWARD)) *
+          0.85 +
+          saccade.y * 0.08,
       );
       if (look.length() > PUPIL_MAX) look.setLength(PUPIL_MAX);
       gazeYaw[i] = damp(gazeYaw[i], look.x, 14, dt);
       gazePitch[i] = damp(gazePitch[i], look.y, 14, dt);
       gazeEuler.set(-gazePitch[i], gazeYaw[i], 0);
-      eye.pupil.quaternion.setFromEuler(gazeEuler);
-      // rotazione intorno al perno: posizione = P - q·P
-      eye.pupil.position.copy(pivot).sub(gazeTmp.copy(pivot).applyQuaternion(eye.pupil.quaternion));
+      // la pupilla è disegnata nello shader dell'occhio: ruota intorno al centro di curvatura
+      eye.setGaze(gazeQuat.setFromEuler(gazeEuler));
     }
 
     // Battito di palpebre: sospeso per ora (da rifare con palpebre vere)
@@ -260,7 +253,8 @@ export function createPupoScene(canvas: HTMLCanvasElement, root: HTMLElement): P
   let fps = 0;
 
   const frame = () => {
-    const dt = Math.min(clock.getDelta(), 1 / 20);
+    timer.update();
+    const dt = Math.min(timer.getDelta(), 1 / 20);
     animate(dt);
     renderer.render(scene, camera);
 
@@ -288,7 +282,7 @@ export function createPupoScene(canvas: HTMLCanvasElement, root: HTMLElement): P
   const start = () => {
     if (running || !visible) return;
     running = true;
-    clock.getDelta();
+    timer.update();
     renderer.setAnimationLoop(frame);
   };
   const stop = () => {
@@ -317,13 +311,17 @@ export function createPupoScene(canvas: HTMLCanvasElement, root: HTMLElement): P
   return {
     dispose() {
       stop();
+      timer.dispose();
       io.disconnect();
       ro.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("scroll", onScroll);
-      document.documentElement.removeEventListener("pointerleave", onPointerLeave);
+      document.documentElement.removeEventListener(
+        "pointerleave",
+        onPointerLeave,
+      );
       model.dispose();
-      envRT.dispose();
+      lighting.dispose();
       contact.geometry.dispose();
       (contact.material as THREE.MeshBasicMaterial).map?.dispose();
       renderer.dispose();
@@ -332,7 +330,8 @@ export function createPupoScene(canvas: HTMLCanvasElement, root: HTMLElement): P
       let triangles = 0;
       for (const m of model.meshes) {
         const idx = m.geometry.getIndex();
-        const tris = (idx ? idx.count : m.geometry.getAttribute("position").count) / 3;
+        const tris =
+          (idx ? idx.count : m.geometry.getAttribute("position").count) / 3;
         triangles += tris * (m instanceof THREE.InstancedMesh ? m.count : 1);
       }
       return { triangles, calls: renderer.info.render.calls, dpr, fps };
@@ -346,7 +345,14 @@ function createContactShadow() {
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (ctx) {
-    const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    const g = ctx.createRadialGradient(
+      size / 2,
+      size / 2,
+      0,
+      size / 2,
+      size / 2,
+      size / 2,
+    );
     g.addColorStop(0, "rgba(70,20,60,1)");
     g.addColorStop(0.3, "rgba(70,20,60,0.6)");
     g.addColorStop(1, "rgba(70,20,60,0)");
@@ -358,7 +364,12 @@ function createContactShadow() {
   const mesh = new THREE.Mesh(
     // ellisse rivolta alla camera: con la camera quasi orizzontale un piano a terra sparirebbe
     new THREE.PlaneGeometry(1, 0.16),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }),
+    new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    }),
   );
   mesh.position.z = -0.3;
   mesh.renderOrder = -1;

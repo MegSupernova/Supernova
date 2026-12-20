@@ -23,7 +23,8 @@ import * as THREE from "three";
  */
 
 const PX = 1 / 160;
-const svgToFront = (x: number, y: number) => new THREE.Vector2((x - 160) * PX, -(y - 160) * PX);
+const svgToFront = (x: number, y: number) =>
+  new THREE.Vector2((x - 160) * PX, -(y - 160) * PX);
 
 /** Occhi: centri (px SVG, spostati un po' più in basso del disegno) e raggi */
 const EYES = [svgToFront(104, 138), svgToFront(216, 138)];
@@ -31,6 +32,13 @@ const EYE_RX = 47 * PX;
 const EYE_RY = 52 * PX;
 /** La metà bassa dell'occhio è più corta: le guance spingono in su, lo sguardo sorride */
 const EYE_SQUASH = 0.95;
+/**
+ * Fattore del semi-asse verticale in funzione di sin(angolo): 1 sopra, EYE_SQUASH in basso.
+ * Quadratico: continuo con la sua derivata a metà occhio. Con un taglio netto (sopra/sotto)
+ * la superficie aveva una piega orizzontale, visibile come una riga nel riflesso.
+ */
+const squashAt = (sinA: number, squash: number) =>
+  1 - (1 - squash) * Math.max(0, -sinA) ** 2;
 /** Quanto la perlina dell'occhio sporge dalla pelle: emerge dal pelo che le sta intorno */
 const EYE_H = 0.19;
 /** Pupilla nera, tonda e piena, dentro il bianco dell'occhio */
@@ -38,6 +46,7 @@ const EYE_H = 0.19;
 // rapporto pupilla/bianco ~0,48 (come Pip); un filo più alta che larga per la curvatura
 const IRIS_RX = 22.5 * PX;
 const IRIS_RY = 24 * PX;
+const PUPIL_SCALE = 1.18;
 
 /** Bocca gialla tonda e sorridente: tra gli occhi, appena sotto (centro e semi-assi) */
 const MOUTH = new THREE.Vector2(0, -0.15);
@@ -54,30 +63,36 @@ function gradientAt(y: number, out: THREE.Color) {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
     return t * t * (3 - 2 * t);
   };
-  out.set(PALETTE.bottom).lerp(new THREE.Color(PALETTE.middle), ss(-0.45, 0.2, y));
+  out
+    .set(PALETTE.bottom)
+    .lerp(new THREE.Color(PALETTE.middle), ss(-0.45, 0.2, y));
   return out.lerp(new THREE.Color(PALETTE.top), ss(0.15, 0.75, y));
 }
 
 /** Guance: centro nel piano frontale e raggio */
-const CHEEKS = [new THREE.Vector2(-0.55, -0.22), new THREE.Vector2(0.55, -0.22)];
+const CHEEKS = [
+  new THREE.Vector2(-0.55, -0.22),
+  new THREE.Vector2(0.55, -0.22),
+];
 const CHEEK_R = 0.24;
 
 export interface Quality {
   body: [number, number];
   eye: [number, number];
   /** Pelo: numero di gusci e risoluzione della sfera di ogni guscio */
-  fur: { shells: number; seg: [number, number] };
+  fur: { shells: number; seg: [number, number]; strandMap: number };
 }
 
 export const QUALITY_HIGH: Quality = {
   body: [128, 96],
   eye: [36, 112],
-  fur: { shells: 56, seg: [96, 64] },
+  // mappa dei peli 512: ~3 texel tra un pelo e l'altro, sotto il pixel alla misura della hero
+  fur: { shells: 56, seg: [96, 64], strandMap: 512 },
 };
 export const QUALITY_LOW: Quality = {
   body: [80, 56],
   eye: [22, 72],
-  fur: { shells: 28, seg: [64, 44] },
+  fur: { shells: 28, seg: [64, 44], strandMap: 384 },
 };
 
 /** Lunghezza massima del pelo (unità del raggio) */
@@ -86,14 +101,16 @@ export const FUR_LENGTH = 0.12;
 export interface EyeRig {
   /** Gruppo posizionato sul centro dell'occhio, z = normale uscente */
   rig: THREE.Group;
-  /** Iride con pupilla: ruota sulla curvatura dell'occhio per guardare (i riflessi restano fermi) */
-  pupil: THREE.Object3D;
+  /** Direzione dello sguardo: rotazione della pupilla (nel sistema dell'occhio) rispetto al riposo */
+  setGaze: (rotation: THREE.Quaternion) => void;
 }
 
 export interface FurUniforms {
   /** Spostamento delle punte (spazio della testa): gravità + inerzia dei movimenti */
   uFlow: { value: THREE.Vector3 };
   uTime: { value: number };
+  /** Intensità dei due lobi del riflesso del pelo: primario (bianco), secondario (colorato) */
+  uFurSpec: { value: THREE.Vector2 };
 }
 
 export interface PupoModel {
@@ -144,8 +161,12 @@ function buildDome(
     const h = height * profile(rho);
     for (let j = 0; j <= seg; j++) {
       const a = (j / seg) * Math.PI * 2;
-      const sy = Math.sin(a) < 0 ? ry * squashBottom : ry;
-      frontToDir(center.x + Math.cos(a) * rx * rho, center.y + Math.sin(a) * sy * rho, d);
+      const sy = ry * squashAt(Math.sin(a), squashBottom);
+      frontToDir(
+        center.x + Math.cos(a) * rx * rho,
+        center.y + Math.sin(a) * sy * rho,
+        d,
+      );
       const r = base(d) + h;
       positions.push(d.x * r, d.y * r, d.z * r);
       uvs.push(0.5 + Math.cos(a) * rho * 0.5, 0.5 + Math.sin(a) * rho * 0.5);
@@ -252,7 +273,12 @@ function buildBeak() {
     // con i fianchi che risalgono dolcemente alla superficie
     const groove = Math.exp(-((d / 0.06) ** 2)) * front;
     const r = 1 - 0.2 * groove;
-    pos.setXYZ(i, x * r * BEAK_SIZE.x, y * r * BEAK_SIZE.y, z * r * BEAK_SIZE.z);
+    pos.setXYZ(
+      i,
+      x * r * BEAK_SIZE.x,
+      y * r * BEAK_SIZE.y,
+      z * r * BEAK_SIZE.z,
+    );
     // il fondo del solco è più scuro (occlusione): l'ombra vera la fanno le luci
     c.copy(yellow).lerp(seamColor, groove ** 2 * 0.7);
     colors.set([c.r, c.g, c.b], i * 3);
@@ -262,20 +288,14 @@ function buildBeak() {
   return geo;
 }
 
-/** Superficie della perlina dell'occhio, per appoggiarci sopra pupilla e riflessi */
-function eyeSurface(center: THREE.Vector2) {
-  return (d: THREE.Vector3) => {
-    const ry = d.y < center.y ? EYE_RY * EYE_SQUASH : EYE_RY;
-    const rho = Math.min(1, Math.hypot((d.x - center.x) / EYE_RX, (d.y - center.y) / ry));
-    return 0.99 + EYE_H * beadProfile(rho) - 0.003;
-  };
-}
-
 /* ------------------------------------------------------------------ */
 /* Assemblaggio                                                        */
 /* ------------------------------------------------------------------ */
 
-export function buildPupo(quality: Quality): PupoModel {
+export function buildPupo(
+  quality: Quality,
+  renderer: THREE.WebGLRenderer,
+): PupoModel {
   // Sotto il pelo: la "pelle", si intravede tra i ciuffi e dà profondità
   const bodyMat = new THREE.MeshStandardMaterial({
     name: "pelle",
@@ -283,33 +303,95 @@ export function buildPupo(quality: Quality): PupoModel {
     roughness: 1,
     metalness: 0,
   });
-  // Bianco dell'occhio: smalto lucido; il grigio sfumato verso il bordo è nei colori dei vertici
-  const eyeMat = new THREE.MeshPhysicalMaterial({
-    name: "sclera",
-    vertexColors: true,
-    roughness: 0.28,
-    clearcoat: 1,
-    clearcoatRoughness: 0.05,
-    // spinto un filo indietro nel depth buffer: la pupilla resta sempre davanti
-    polygonOffset: true,
-    polygonOffsetFactor: 2,
-    polygonOffsetUnits: 2,
-  });
-  // Pupilla: nera e piena, con il riflesso a mezzaluna dipinto nella texture.
-  // La stessa texture fa da emissiva: il riflesso resta leggibile anche in ombra.
+  // Occhio come quello di un pupazzo: pupilla stampata sotto un'unica calotta lucida.
+  // La pupilla non è una mesh appoggiata sopra (aveva uno spessore visibile di tre quarti
+  // e chiedeva un polygonOffset): è disegnata nello shader del bianco, proiettata dal
+  // centro di curvatura dell'occhio nella direzione dello sguardo. Così aderisce sempre
+  // alla superficie, e lacca e riflessi d'ambiente la coprono come nella realtà.
   const pupilMap = pupilTexture();
-  const pupilMat = new THREE.MeshPhysicalMaterial({
-    name: "pupilla-nera",
-    map: pupilMap,
-    emissiveMap: pupilMap,
-    emissive: new THREE.Color("#ffffff"),
-    emissiveIntensity: 0.35,
-    // poco riflesso d'ambiente: il nero resta pieno, la luce la fa la mezzaluna
-    roughness: 0.55,
-    clearcoat: 0.25,
-    clearcoatRoughness: 0.3,
-    envMapIntensity: 0.15,
-  });
+  // raggio della sfera che passa per bordo e sommità della perlina: perno dello sguardo
+  const eyeCurvature = (EYE_RX * EYE_RX + EYE_H * EYE_H) / (2 * EYE_H);
+  const createEyeMaterial = () => {
+    const uniforms = {
+      uPupilMap: { value: pupilMap },
+      uPupilRot: { value: new THREE.Matrix3() },
+      // proiettata dal centro di curvatura la pupilla risulta più piccola che sulla
+      // vecchia cupoletta rialzata: 1.18 riporta le proporzioni approvate (~0,54 del bianco)
+      uPupilSize: {
+        value: new THREE.Vector2(
+          IRIS_RX / eyeCurvature,
+          IRIS_RY / eyeCurvature,
+        ).multiplyScalar(PUPIL_SCALE),
+      },
+      uCurvature: { value: eyeCurvature },
+    };
+    const mat = new THREE.MeshPhysicalMaterial({
+      name: "occhio",
+      vertexColors: true,
+      roughness: 0.28,
+      clearcoat: 1,
+      clearcoatRoughness: 0.05,
+    });
+    mat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nvarying vec3 vEyeLocal;",
+        )
+        .replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nvEyeLocal = position;",
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+          varying vec3 vEyeLocal;
+          uniform sampler2D uPupilMap;
+          uniform mat3 uPupilRot;
+          uniform vec2 uPupilSize;
+          uniform float uCurvature;`,
+        )
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+          // direzione dal centro di curvatura, nel sistema della pupilla (+z = centro pupilla)
+          vec3 pupilDir = transpose(uPupilRot) * normalize(vEyeLocal + vec3(0.0, 0.0, uCurvature));
+          vec2 pupilQ = pupilDir.xy / uPupilSize;
+          float pupilR = length(pupilQ);
+          // bordo antialiasato: largo un pixel a qualsiasi distanza
+          float pupilAA = max(fwidth(pupilR), 1e-4);
+          float pupilMask = (1.0 - smoothstep(1.0 - pupilAA, 1.0 + pupilAA, pupilR)) * step(0.0, pupilDir.z);
+          vec3 pupilTex = texture2D(uPupilMap, pupilQ * 0.5 + 0.5).rgb;
+          diffuseColor.rgb = mix(diffuseColor.rgb, pupilTex, pupilMask);`,
+        )
+        .replace(
+          "#include <roughnessmap_fragment>",
+          `#include <roughnessmap_fragment>
+          // il nero sotto la lacca è un filo meno lucido del bianco smaltato
+          roughnessFactor = mix(roughnessFactor, 0.55, pupilMask);`,
+        )
+        .replace(
+          "#include <lights_fragment_maps>",
+          `#include <lights_fragment_maps>
+          // sul nero la lacca è più sottile e satinata: il riflesso d'ambiente non deve
+          // diventare un puntino netto che copre la mezzaluna morbida (come nella pupilla di Pip)
+          radiance *= mix(1.0, 0.15, pupilMask);
+          #ifdef USE_CLEARCOAT
+            clearcoatRadiance *= mix(1.0, 0.12, pupilMask);
+          #endif`,
+        )
+        .replace(
+          "#include <emissivemap_fragment>",
+          `#include <emissivemap_fragment>
+          // il riflesso a mezzaluna resta leggibile anche quando l'occhio è in ombra
+          totalEmissiveRadiance += pupilTex * pupilMask * 0.35;`,
+        );
+    };
+    mat.customProgramCacheKey = () => "pupo-occhio-v2";
+    return { mat, uniforms };
+  };
   // Bocca: giallo caldo, plastica morbida satinata; la fessura del sorriso è nei colori dei vertici
   const mouthMat = new THREE.MeshPhysicalMaterial({
     name: "bocca-gialla",
@@ -333,16 +415,26 @@ export function buildPupo(quality: Quality): PupoModel {
   }
   bodyGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   const body = new THREE.Mesh(bodyGeo, bodyMat);
-  const fur = createFur(quality);
+  const fur = createFur(quality, renderer);
   head.add(body, fur.mesh);
   const meshes: THREE.Mesh[] = [body];
 
   const skin = () => 0.99;
+  const eyeMaterials: THREE.MeshPhysicalMaterial[] = [];
 
   const eyes: EyeRig[] = EYES.map((eye) => {
-    const eyeGeo = buildDome(eye, EYE_RX, EYE_RY, EYE_H, beadProfile, skin, quality.eye, EYE_SQUASH);
+    const eyeGeo = buildDome(
+      eye,
+      EYE_RX,
+      EYE_RY,
+      EYE_H,
+      beadProfile,
+      skin,
+      quality.eye,
+      EYE_SQUASH,
+    );
     // bianco come una pallina: pieno in alto, un'ombra grigia morbida verso il basso
-    // e sul bordo (dove l'occhio affonda nel pelo)
+    // e sul bordo (dove l'occhio affonda nel pelo). Funzioni continue: niente pieghe nel colore.
     const uv = eyeGeo.getAttribute("uv");
     const shade = new Float32Array(uv.count * 3);
     const white = new THREE.Color("#fcfcfd");
@@ -353,39 +445,54 @@ export function buildPupo(quality: Quality): PupoModel {
       const dy = (uv.getY(i) - 0.5) * 2;
       const rho = Math.hypot(dx, dy);
       const rim = THREE.MathUtils.smoothstep(rho, 0.72, 1);
-      const below = Math.max(0, -dy) * THREE.MathUtils.smoothstep(rho, 0.35, 1);
+      const below =
+        Math.max(0, -dy) ** 2 * THREE.MathUtils.smoothstep(rho, 0.35, 1);
       tmp.copy(white).lerp(edge, Math.min(1, rim * 0.55 + below * 0.45));
       shade.set([tmp.r, tmp.g, tmp.b], i * 3);
     }
     eyeGeo.setAttribute("color", new THREE.BufferAttribute(shade, 3));
-
-    // pupille appena sopra il centro: sguardo dolce (la direzione verso l'utente la dà la scena)
-    const irisCenter = eye.clone().add(new THREE.Vector2(0, 3.5 * PX));
-    const irisSegs: [number, number] = [Math.ceil(quality.eye[0] * 0.7), Math.ceil(quality.eye[1] * 0.7)];
-    const onEye = eyeSurface(eye);
-    // la pupilla sta appena sopra il bianco: quando ruota per guardare non ci sprofonda dentro
-    // cupoletta un po' bombata, come la pupilla di plastica di un pupazzo
-    const irisGeo = buildDome(irisCenter, IRIS_RX, IRIS_RY, 0.022, (r) => (1 - r ** 4) ** 0.6, onEye, irisSegs);
 
     // Sistema locale sul centro dell'occhio: lo sguardo lavora lì
     const n = frontToDir(eye.x, eye.y);
     const origin = n.clone().multiplyScalar(0.99 + EYE_H);
     const xAxis = new THREE.Vector3(0, 1, 0).cross(n).normalize();
     const yAxis = n.clone().cross(xAxis);
-    const frame = new THREE.Matrix4().makeBasis(xAxis, yAxis, n).setPosition(origin);
+    const frame = new THREE.Matrix4()
+      .makeBasis(xAxis, yAxis, n)
+      .setPosition(origin);
     const inverse = frame.clone().invert();
-    for (const g of [eyeGeo, irisGeo]) g.applyMatrix4(inverse);
+    eyeGeo.applyMatrix4(inverse);
+
+    // pupilla a riposo: appena sopra il centro (sguardo dolce); la direzione verso
+    // l'utente la aggiunge la scena con setGaze
+    const restCenter = frontToDir(eye.x, eye.y + 3.5 * PX)
+      .multiplyScalar(0.99 + EYE_H)
+      .applyMatrix4(inverse)
+      .add(new THREE.Vector3(0, 0, eyeCurvature))
+      .normalize();
+    const rest = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 0, 1),
+      restCenter,
+    );
+    const { mat: eyeMat, uniforms } = createEyeMaterial();
+    eyeMaterials.push(eyeMat);
+    const gaze = new THREE.Quaternion();
+    const rot = new THREE.Matrix4();
+    const setGaze = (rotation: THREE.Quaternion) => {
+      gaze.copy(rotation).multiply(rest);
+      uniforms.uPupilRot.value.setFromMatrix4(
+        rot.makeRotationFromQuaternion(gaze),
+      );
+    };
+    setGaze(new THREE.Quaternion());
 
     const rig = new THREE.Group();
     frame.decompose(rig.position, rig.quaternion, rig.scale);
     const eyeMesh = new THREE.Mesh(eyeGeo, eyeMat);
-    const pupil = new THREE.Group();
-    const irisMesh = new THREE.Mesh(irisGeo, pupilMat);
-    pupil.add(irisMesh);
-    rig.add(eyeMesh, pupil);
+    rig.add(eyeMesh);
     head.add(rig);
-    meshes.push(eyeMesh, irisMesh);
-    return { rig, pupil };
+    meshes.push(eyeMesh);
+    return { rig, setGaze };
   });
 
   // la bocca affonda per metà nel pelo, orientato come la superficie della testa
@@ -403,21 +510,97 @@ export function buildPupo(quality: Quality): PupoModel {
 
   const dispose = () => {
     for (const m of meshes) m.geometry.dispose();
-    for (const mat of [bodyMat, eyeMat, pupilMat, mouthMat]) mat.dispose();
+    for (const mat of [bodyMat, mouthMat, ...eyeMaterials]) mat.dispose();
     pupilMap?.dispose();
     fur.mesh.geometry.dispose();
     fur.mesh.material.dispose();
+    fur.strandMap.dispose();
   };
 
-  // raggio della sfera che passa per bordo e sommità della perlina
-  const eyeCurvature = (EYE_RX * EYE_RX + EYE_H * EYE_H) / (2 * EYE_H);
-
-  return { root, head, fur: fur.uniforms, eyes, eyeCurvature, meshes: [...meshes, fur.mesh], dispose };
+  return {
+    root,
+    head,
+    fur: fur.uniforms,
+    eyes,
+    eyeCurvature,
+    meshes: [...meshes, fur.mesh],
+    dispose,
+  };
 }
 
 /* ------------------------------------------------------------------ */
 /* Pelo                                                                */
 /* ------------------------------------------------------------------ */
+
+/*
+ * Mappa dei peli: per ogni direzione sulla sfera, distanza dal pelo più vicino e i suoi
+ * numeri casuali (lunghezza, spessore, tono). Prima il pelo era il centro di una cella di una
+ * griglia cubica: dove la sfera è parallela ai piani della griglia (dietro, sotto, ai lati)
+ * i confini delle celle disegnavano anelli concentrici. Qui ogni cella ha un punto casuale,
+ * valgono solo i punti nel guscio spesso una cella intorno alla sfera (densità uniforme per
+ * area) e la distanza è misurata sulla superficie: i confini li decidono i punti, non la
+ * griglia. Cercare il punto più vicino costa 8 celle: si fa una volta sola, sulla GPU,
+ * in una cubemap che il pelo poi legge con un solo accesso per frammento.
+ *  R = distanza / 1.5 (in celle), G = lunghezza, B = spessore, A = tono
+ */
+const STRAND_DENSITY = 105;
+
+function bakeStrandMap(renderer: THREE.WebGLRenderer, size: number) {
+  const target = new THREE.WebGLCubeRenderTarget(size, {
+    generateMipmaps: false,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+  });
+  const material = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    uniforms: { uDensity: { value: STRAND_DENSITY } },
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vDir = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float uDensity;
+      varying vec3 vDir;
+      vec3 furHash(vec3 p) {
+        p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+        p += dot(p, p.yxz + 33.33);
+        return fract((p.xxy + p.yxx) * p.zyx);
+      }
+      void main() {
+        vec3 dir = normalize(vDir);
+        vec3 corner = floor(dir * uDensity + 0.5);
+        float dist = 1.5;
+        vec3 rnd = vec3(0.5);
+        for (int k = 0; k < 8; k++) {
+          vec3 cell = corner - 1.0 + vec3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1));
+          vec3 h = furHash(cell);
+          vec3 feature = cell + 0.1 + 0.8 * h;
+          float fr = length(feature);
+          if (abs(fr - uDensity) > 0.5) continue;
+          float d = length(dir - feature / fr) * uDensity;
+          if (d < dist) {
+            dist = d;
+            rnd = h;
+          }
+        }
+        gl_FragColor = vec4(dist / 1.5, rnd.x, rnd.z, rnd.y);
+      }`,
+  });
+  const scene = new THREE.Scene();
+  const sphere = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), material);
+  scene.add(sphere);
+  const camera = new THREE.CubeCamera(0.1, 10, target);
+  // niente tone mapping né conversioni: i valori devono restare dati
+  const toneMapping = renderer.toneMapping;
+  renderer.toneMapping = THREE.NoToneMapping;
+  camera.update(renderer, scene);
+  renderer.toneMapping = toneMapping;
+  sphere.geometry.dispose();
+  material.dispose();
+  return target;
+}
 
 /*
  * Shell texturing (la tecnica del pelo real-time nei videogiochi):
@@ -430,8 +613,9 @@ export function buildPupo(quality: Quality): PupoModel {
  * Intorno agli occhi il pelo si accorcia (gli occhi sembrano incastonati nel manto),
  * sotto gli occhi diventa più rosato (guance), sulla sommità è più lungo (ciuffetto).
  */
-function createFur(quality: Quality) {
-  const { shells, seg } = quality.fur;
+function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
+  const { shells, seg, strandMap: mapSize } = quality.fur;
+  const strandMap = bakeStrandMap(renderer, mapSize);
   const geometry = new THREE.SphereGeometry(1, seg[0], seg[1]);
 
   const uniforms: FurUniforms & Record<string, { value: unknown }> = {
@@ -439,7 +623,7 @@ function createFur(quality: Quality) {
     uTime: { value: 0 },
     uShells: { value: shells },
     uLength: { value: FUR_LENGTH },
-    uDensity: { value: 105 },
+    uStrandMap: { value: strandMap.texture },
     uEyes: { value: EYES.map((e) => new THREE.Vector2(e.x, e.y)) },
     uEyeR: { value: new THREE.Vector2(EYE_RX, EYE_RY) },
     uEyeSquash: { value: EYE_SQUASH },
@@ -451,6 +635,8 @@ function createFur(quality: Quality) {
     uTop: { value: new THREE.Color(PALETTE.top) },
     uMiddle: { value: new THREE.Color(PALETTE.middle) },
     uBottom: { value: new THREE.Color(PALETTE.bottom) },
+    // intensità dei due lobi del riflesso del pelo (vedi RE_Direct_Fur)
+    uFurSpec: { value: new THREE.Vector2(0.6, 1.2) },
   };
 
   const material = new THREE.MeshStandardMaterial({
@@ -476,7 +662,8 @@ function createFur(quality: Quality) {
         uniform vec3 uFlow;
         uniform float uTime;
         varying float vFurH;
-        varying vec3 vFurDir;`,
+        varying vec3 vFurDir;
+        varying vec3 vStrandT;`,
       )
       .replace(
         "#include <begin_vertex>",
@@ -494,14 +681,16 @@ function createFur(quality: Quality) {
         ) * 0.16;
         // le punte si piegano (curva quadratica): radice ferma, punta libera
         float bend = vFurH * vFurH;
-        transformed += (normal * vFurH + (uFlow + sway) * bend) * uLength * tuft;`,
+        transformed += (normal * vFurH + (uFlow + sway) * bend) * uLength * tuft;
+        // direzione del pelo in questo punto: derivata dello spostamento rispetto all'altezza
+        vStrandT = normalMatrix * (normal + 2.0 * vFurH * (uFlow + sway));`,
       );
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
         `#include <common>
-        uniform float uDensity;
+        uniform samplerCube uStrandMap;
         uniform vec2 uEyes[2];
         uniform vec2 uEyeR;
         uniform float uEyeSquash;
@@ -513,30 +702,58 @@ function createFur(quality: Quality) {
         uniform vec3 uTop;
         uniform vec3 uMiddle;
         uniform vec3 uBottom;
+        uniform vec2 uFurSpec;
         varying float vFurH;
         varying vec3 vFurDir;
-
-        vec3 furHash(vec3 p) {
-          p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-          p += dot(p, p.yxz + 33.33);
-          return fract((p.xxy + p.yxx) * p.zyx);
-        }`,
+        varying vec3 vStrandT;
+        // quanto il punto è verso la punta del pelo: le radici stanno in ombra fra gli altri peli
+        float gFurTip = 1.0;
+`,
+      )
+      .replace(
+        "#include <lights_physical_pars_fragment>",
+        `#include <lights_physical_pars_fragment>
+        /*
+         * Riflesso del pelo (Kajiya-Kay a due lobi, Scheuermann 2004): un pelo è un
+         * cilindretto, quindi riflette la luce in una fascia perpendicolare alla sua
+         * direzione, non in un punto come una superficie liscia.
+         *  - primo lobo: riflesso sulla superficie del pelo, stretto e chiaro
+         *  - secondo lobo: luce che attraversa il pelo e torna indietro, più largo e
+         *    colorato del colore del pelo
+         * I due lobi sono spostati lungo il pelo (le scaglie sono inclinate).
+         */
+        float furKK(vec3 T, vec3 H, float exponent) {
+          float th = dot(T, H);
+          return pow(sqrt(max(0.0, 1.0 - th * th)), exponent);
+        }
+        void RE_Direct_Fur(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+          RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+          vec3 T = normalize(vStrandT);
+          vec3 H = normalize(directLight.direction + geometryViewDir);
+          vec3 T1 = normalize(T + 0.1 * geometryNormal);
+          vec3 T2 = normalize(T - 0.15 * geometryNormal);
+          // niente riflesso dal lato in ombra della sfera
+          float lit = smoothstep(-0.1, 0.4, dot(geometryNormal, directLight.direction));
+          vec3 spec = uFurSpec.x * furKK(T1, H, 120.0) * vec3(1.0)
+                    + uFurSpec.y * furKK(T2, H, 24.0) * material.diffuseColor;
+          reflectedLight.directSpecular += spec * directLight.color * lit * gFurTip;
+        }
+        #undef RE_Direct
+        #define RE_Direct RE_Direct_Fur`,
       )
       .replace(
         "#include <clipping_planes_fragment>",
         `#include <clipping_planes_fragment>
-        // --- un pelo per cella 3D ---
-        vec3 cellP = vFurDir * uDensity;
-        vec3 cell = floor(cellP);
-        vec3 rnd = furHash(cell);
-        vec3 center = 0.2 + 0.6 * rnd;
-        float dist = length(fract(cellP) - center);
-        // lunghezze diverse e assottigliamento verso la punta
+        // --- il pelo più vicino, dalla mappa dei peli (vedi bakeStrandMap) ---
+        vec4 strand = texture(uStrandMap, vFurDir);
+        float dist = strand.r * 1.5;
+        vec3 rnd = strand.gab;
+        // lunghezze diverse
         float strandLen = 0.55 + 0.45 * rnd.x;
-        float radius = 0.64 * (1.0 - vFurH / strandLen) * (0.7 + 0.3 * rnd.z);
 
         // --- intorno agli occhi il pelo è corto: gli occhi restano scoperti ---
         float eyeMask = 1.0;
+        float contact = 0.0; // vicinanza al bordo di occhi e bocca (per l'occlusione)
         if (vFurDir.z > 0.0) {
           for (int i = 0; i < 2; i++) {
             // maschera spostata in alto: sotto, il pelo delle guance sale sul bordo
@@ -545,12 +762,19 @@ function createFur(quality: Quality) {
             q /= vec2(uEyeR.x, q.y < 0.0 ? uEyeR.y * uEyeSquash : uEyeR.y);
             float e = length(q);
             eyeMask = min(eyeMask, smoothstep(0.98, 1.3, e));
+            contact = max(contact, 1.0 - smoothstep(1.0, 1.45, e));
           }
+          contact = max(contact, 1.0 - smoothstep(uMouthR * 1.0, uMouthR * 2.0, length(vFurDir.xy - uMouth)));
           // pelo corto anche intorno alla bocca
           eyeMask = min(eyeMask, 0.25 + 0.75 * smoothstep(uMouthR * 0.9, uMouthR * 1.9, length(vFurDir.xy - uMouth)));
         }
 
-        if (vFurH > strandLen * eyeMask || dist > radius) discard;`,
+        // il pelo corto (intorno a occhi e bocca) si assottiglia sulla sua lunghezza vera:
+        // tagliato e basta finiva con la punta piatta, e di tre quarti intorno agli occhi
+        // si vedeva una corona di "granelli"
+        strandLen *= eyeMask;
+        float radius = 0.64 * (1.0 - vFurH / max(strandLen, 1e-3)) * (0.7 + 0.3 * rnd.z);
+        if (vFurH > strandLen || dist > radius) discard;`,
       )
       .replace(
         "#include <color_fragment>",
@@ -568,11 +792,15 @@ function createFur(quality: Quality) {
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, uBlush, blush * 0.7);
         // occlusione: radici appena più scure, punte chiare; piccola variazione per pelo
-        float furAO = mix(0.68, 1.04, pow(vFurH / strandLen, 0.7));
-        diffuseColor.rgb *= furAO * (0.94 + 0.12 * rnd.y);`,
+        float furAO = mix(0.68, 1.04, pow(vFurH / max(strandLen, 1e-3), 0.7));
+        gFurTip = smoothstep(0.15, 1.0, vFurH / max(strandLen, 1e-3)) * (1.0 - 0.8 * contact);
+        diffuseColor.rgb *= furAO * (0.94 + 0.12 * rnd.y);
+        // occlusione di contatto: occhi e bocca sporgono e tolgono luce d'ambiente alle
+        // radici del pelo che li circonda (più alla base, quasi niente in punta)
+        diffuseColor.rgb *= 1.0 - 0.35 * contact * (1.0 - vFurH / max(strandLen, 1e-3));`,
       );
   };
-  material.customProgramCacheKey = () => "pupo-fur-v6";
+  material.customProgramCacheKey = () => "pupo-fur-v9";
 
   const mesh = new THREE.InstancedMesh(geometry, material, shells);
   // tutti i gusci hanno matrice identità: lo spostamento lo fa lo shader
@@ -582,5 +810,5 @@ function createFur(quality: Quality) {
   mesh.castShadow = false;
   mesh.name = "pelo";
 
-  return { mesh, uniforms: uniforms as FurUniforms };
+  return { mesh, uniforms: uniforms as FurUniforms, strandMap };
 }

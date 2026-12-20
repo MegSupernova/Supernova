@@ -1,0 +1,39 @@
+---
+/*
+ * Banco di prova del pupo (pagina di lavoro, non indicizzata).
+ * Stesse luci e stesso modello del sito, ma con camera libera e modalità di analisi.
+ * Da console: bench.set({ yaw: 90, pitch: 0, mode: "clay", zoom: 1, target: [x, y, z] })
+ *   mode: beauty | nofur | clay | wire | normals
+ *   bench.stats() → triangoli, draw call, tempo medio per frame
+ */
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout title="Banco di prova del pupo" noindex>
+  <canvas class="Bench" width="1000" height="1000"></canvas>
+  <pre class="Bench__Info"></pre>
+</Layout>
+
+<script>
+  import { setupPupoBench } from "../scripts/pupoBench";
+
+  setupPupoBench();
+</script>
+
+<style>
+  .Bench {
+    display: block;
+    width: min(100vw, 100svh);
+    height: min(100vw, 100svh);
+    margin-inline: auto;
+    background: var(--clr-bg);
+  }
+
+  .Bench__Info {
+    position: fixed;
+    left: 1rem;
+    top: 1rem;
+    margin: 0;
+    font-size: 12px;
+  }
+</style>
