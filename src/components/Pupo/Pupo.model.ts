@@ -84,7 +84,7 @@ export const QUALITY_LOW: Quality = {
 export const FUR_LENGTH = 0.12;
 
 export interface EyeRig {
-  /** Gruppo posizionato sul centro dell'occhio, z = normale uscente: scalato in y fa il battito */
+  /** Gruppo posizionato sul centro dell'occhio, z = normale uscente */
   rig: THREE.Group;
   /** Iride con pupilla: ruota sulla curvatura dell'occhio per guardare (i riflessi restano fermi) */
   pupil: THREE.Object3D;
@@ -367,7 +367,7 @@ export function buildPupo(quality: Quality): PupoModel {
     // cupoletta un po' bombata, come la pupilla di plastica di un pupazzo
     const irisGeo = buildDome(irisCenter, IRIS_RX, IRIS_RY, 0.022, (r) => (1 - r ** 4) ** 0.6, onEye, irisSegs);
 
-    // Sistema locale sul centro dell'occhio: le animazioni (battito, sguardo) lavorano lì
+    // Sistema locale sul centro dell'occhio: lo sguardo lavora lì
     const n = frontToDir(eye.x, eye.y);
     const origin = n.clone().multiplyScalar(0.99 + EYE_H);
     const xAxis = new THREE.Vector3(0, 1, 0).cross(n).normalize();

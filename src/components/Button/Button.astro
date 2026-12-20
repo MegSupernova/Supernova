@@ -1,0 +1,45 @@
+---
+/*
+ * Bottone tondo con la freccia. Al passaggio del mouse un disco bianco cresce
+ * dal centro (la freccia prende il colore del bottone) e fuori dal cerchio
+ * compare una scritta che ne segue il bordo.
+ * Senza href diventa un <button>.
+ */
+import "./Button.scss";
+import type { ButtonProps } from "./Button.ts";
+
+export interface Props extends ButtonProps {}
+
+const { label = "Segui", href, variant = "Light", external = false, class: className } = Astro.props;
+
+// id unico per il tracciato del testo (più bottoni nella stessa pagina)
+const pathId = `Button-arc-${Math.random().toString(36).slice(2, 9)}`;
+const Tag = href ? "a" : "button";
+---
+
+<Tag
+  class:list={["Button", `Button--${variant}`, className]}
+  href={href}
+  type={href ? undefined : "button"}
+  target={external ? "_blank" : undefined}
+  rel={external ? "noopener noreferrer" : undefined}
+  aria-label={label}
+>
+  <span class="Button__Disc">
+    <svg class="Button__Arrow" viewBox="0 0 93 29" fill="none" aria-hidden="true">
+      <path
+        d="M.86 15.57H91m0 0C85.675 13.598 72.83 7.84 73.15.583M91 15.57c-5.192 1.314-17.85 8.992-17.85 13.409"
+        vector-effect="non-scaling-stroke"></path>
+    </svg>
+  </span>
+
+  <!-- scritta sul cerchio: il tracciato parte dall'alto e gira in senso orario -->
+  <svg class="Button__Label" viewBox="0 0 200 200" aria-hidden="true">
+    <defs>
+      <path id={pathId} d="M100 26 a74 74 0 1 1 -0.01 0"></path>
+    </defs>
+    <text>
+      <textPath href={`#${pathId}`} startOffset="9%">{label}</textPath>
+    </text>
+  </svg>
+</Tag>

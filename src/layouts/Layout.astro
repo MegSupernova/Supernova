@@ -1,6 +1,6 @@
 ---
 import "@fontsource-variable/bricolage-grotesque";
-import "@fontsource-variable/figtree";
+import "@fontsource-variable/unbounded";
 import "../styles/global.scss";
 
 import BaseHead from "./BaseHead.astro";
@@ -25,6 +25,8 @@ const {
 		<BaseHead title={title} description={description} noindex={noindex} />
 	</head>
 	<body>
+		<!-- senza JavaScript il pupo 3D non può partire: si mostra il disegno piatto -->
+		<noscript><style>.Pupo__Poster { opacity: 1 !important; }</style></noscript>
 		<main>
 			<slot />
 		</main>

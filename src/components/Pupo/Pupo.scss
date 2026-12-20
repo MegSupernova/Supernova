@@ -18,20 +18,28 @@
     // stessa inquadratura del 3D: il soggetto occupa circa il 76% del riquadro
     padding: 12%;
     object-fit: contain;
-    transition: opacity 0.8s ease;
+    // nascosto: è solo la riserva se il 3D non parte (vedi .is-fallback)
+    opacity: 0;
+    transition: opacity 0.6s ease;
   }
 
   &__Canvas {
     display: block;
     opacity: 0;
-    transition: opacity 0.8s ease;
-  }
-
-  &.is-ready &__Poster {
-    opacity: 0;
+    // compare salendo appena, come se spuntasse
+    translate: 0 4%;
+    transition:
+      opacity 0.9s ease,
+      translate 1.2s var(--ease-out);
   }
 
   &.is-ready &__Canvas {
+    opacity: 1;
+    translate: 0 0;
+  }
+
+  // senza WebGL2 o se il 3D non si carica: il disegno piatto
+  &.is-fallback &__Poster {
     opacity: 1;
   }
 
@@ -39,6 +47,7 @@
     &__Poster,
     &__Canvas {
       transition: none;
+      translate: none;
     }
   }
 }

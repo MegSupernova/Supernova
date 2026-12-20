@@ -1,42 +1,58 @@
 // ============================================================
 // Base del sito: token di design, reset e tipografia.
 // Palette presa dal pupo: azzurro → lavanda → rosa, con il giallo della bocca.
-// Font: Bricolage Grotesque (titoli) e Figtree (testi).
+// Font: Bricolage Grotesque (titoli) e Unbounded (testi).
 // Gli stili dei componenti stanno nei componenti (import "./Nome.scss").
 // ============================================================
 
+// scala tipografica: classi .t-* per usare gli stili anche fuori dai tag h*
+@use "typography";
+
 :root {
-  // ---- colori ----
-  --clr-bg: #fbf8ff;
+  // ---- colori: palette del design (il pupo + i bottoni) ----
+  // fondi e testo
+  --clr-bg: #fbf8ff; // fondo pagina, bianco appena lilla
+  --clr-mist: #f4f4f4; // fondo neutro (riquadri, sezioni alternate)
   --clr-surface: #ffffff;
-  --clr-ink: #1d1730;
-  --clr-ink-soft: #5d5672;
-  --clr-line: #e8e2f3;
-  --clr-sky: #86c5ff;
-  --clr-lilac: #c2a6f7;
-  --clr-pink: #ffafd8;
-  --clr-yellow: #ffcf33;
-  --clr-blush: #ff7fbf;
+  --clr-ink: #1d1730; // testo: blu-notte
+  --clr-ink-soft: #5d5672; // testo secondario
+  --clr-line: #e8e2f3; // bordi e divisori
+
+  // colori del pupo (dall'alto in basso)
+  --clr-sky: #86c5ff; // azzurro della testa
+  --clr-lilac: #c2a6f7; // lavanda della fascia degli occhi
+  --clr-pink: #ffafd8; // rosa del corpo
+  --clr-blush: #ff7fbf; // guance
+  --clr-yellow: #ffcf33; // bocca
+  --clr-yellow-deep: #c98a0e; // ombra della bocca
+
+  // colori dei bottoni
+  --clr-button-light: #8fc4ff; // bottone chiaro
+  --clr-button-pink: #ff8cef; // bottone rosa
+
   --gradient-pupo: linear-gradient(180deg, var(--clr-sky) 0%, var(--clr-lilac) 50%, var(--clr-pink) 100%);
 
   // ---- font ----
   --ff-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif;
-  --ff-body: "Figtree Variable", "Figtree", system-ui, sans-serif;
+  --ff-body: "Unbounded Variable", "Unbounded", system-ui, sans-serif;
 
+  --fw-light: 300;
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600;
   --fw-bold: 700;
   --fw-black: 800;
 
-  // ---- scala tipografica fluida (mobile → desktop) ----
-  --fs-300: 0.875rem;
-  --fs-400: 1rem;
-  --fs-500: clamp(1.125rem, 1rem + 0.4vw, 1.3rem);
-  --fs-600: clamp(1.4rem, 1.1rem + 1vw, 2rem);
-  --fs-700: clamp(2rem, 1.3rem + 2.6vw, 3.6rem);
-  --fs-800: clamp(3rem, 1.6rem + 5.6vw, 7rem);
-  --fs-900: clamp(3.2rem, 1rem + 9vw, 10rem);
+  // ---- scala tipografica fluida (mobile → desktop), rapporto ~1.25 → ~1.4 ----
+  --fs-100: 0.75rem; // didascalie, etichette
+  --fs-200: 0.8125rem; // testo piccolo
+  --fs-300: 0.875rem; // testo secondario
+  --fs-400: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem); // testo
+  --fs-500: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem); // testo grande, lead
+  --fs-600: clamp(1.4rem, 1.1rem + 1vw, 2rem); // h4
+  --fs-700: clamp(2rem, 1.3rem + 2.6vw, 3.6rem); // h3
+  --fs-800: clamp(2.6rem, 1.5rem + 4.4vw, 5.5rem); // h2
+  --fs-900: clamp(3.2rem, 1rem + 9vw, 10rem); // display / h1
 
   // ---- spazi, forme, movimento ----
   --space-page: clamp(1.25rem, 5vw, 5rem);
@@ -57,21 +73,14 @@ body {
   color: var(--clr-ink);
   font-family: var(--ff-body);
   font-size: var(--fs-400);
-  line-height: 1.6;
+  font-weight: var(--fw-light); // Unbounded è larga: il light tiene leggeri i paragrafi
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 // :where() = specificità zero: le classi dei componenti vincono sempre
-:where(h1, h2, h3, h4) {
-  margin: 0;
-  font-family: var(--ff-display);
-  font-weight: var(--fw-bold);
-  line-height: 1;
-  letter-spacing: -0.03em;
-}
-
-:where(p) {
+:where(h1, h2, h3, h4, p) {
   margin: 0;
 }
 

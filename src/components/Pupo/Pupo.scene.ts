@@ -8,7 +8,7 @@ import { buildPupo, QUALITY_HIGH, QUALITY_LOW } from "./Pupo.model";
  * Gerarchia animata:
  *   root  → galleggiamento (y) e ombra di contatto
  *   head  → rotazione verso il mouse e con lo scroll, respiro (squash & stretch)
- * rig   → battito di ciglia (scale y sul centro della perlina)
+ * rig   → sistema locale dell'occhio (il battito di palpebre è sospeso)
  *   pupil → sguardo sempre rivolto all'utente (pupilla + riflessi traslati nel piano dell'occhio)
  */
 
@@ -135,10 +135,6 @@ export function createPupoScene(canvas: HTMLCanvasElement, root: HTMLElement): P
   /* ---------- animazione ---------- */
   const clock = new THREE.Clock();
   let time = 0;
-  let nextBlink = 1.8;
-  let blink = 0; // 0 aperto → 1 chiuso
-  let blinkPhase = -1;
-  let doubleBlink = false;
   const saccade = new THREE.Vector2();
   let nextSaccade = 1.2;
   const look = new THREE.Vector2();
@@ -250,35 +246,7 @@ export function createPupoScene(canvas: HTMLCanvasElement, root: HTMLElement): P
       eye.pupil.position.copy(pivot).sub(gazeTmp.copy(pivot).applyQuaternion(eye.pupil.quaternion));
     }
 
-    // Battito di ciglia: chiusura rapida, riapertura più lenta, ogni tanto doppio
-    if (!still) {
-      if (blinkPhase < 0 && time > nextBlink) {
-        blinkPhase = 0;
-        doubleBlink = Math.random() < 0.22;
-      }
-      if (blinkPhase >= 0) {
-        blinkPhase += dt;
-        const close = 0.07;
-        const open = 0.14;
-        blink =
-          blinkPhase < close
-            ? blinkPhase / close
-            : Math.max(0, 1 - (blinkPhase - close) / open);
-        if (blinkPhase > close + open) {
-          if (doubleBlink) {
-            doubleBlink = false;
-            blinkPhase = -0.0001;
-            nextBlink = time + 0.09;
-          } else {
-            blinkPhase = -1;
-            nextBlink = time + THREE.MathUtils.randFloat(2.4, 5.5);
-          }
-          blink = 0;
-        }
-      }
-    }
-    const lid = 1 - THREE.MathUtils.smoothstep(blink, 0, 1) * 0.9;
-    for (const eye of model.eyes) eye.rig.scale.y = lid;
+    // Battito di palpebre: sospeso per ora (da rifare con palpebre vere)
   };
 
   /* ---------- loop di render intelligente ---------- */

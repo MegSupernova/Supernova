@@ -1,0 +1,290 @@
+---
+/*
+ * Design system del nuovo sito (pagina di lavoro, non indicizzata):
+ * palette, scala tipografica e componenti base.
+ */
+import Layout from "../layouts/Layout.astro";
+import Button from "../components/Button/Button.astro";
+
+const palette = [
+  {
+    group: "Fondi e testo",
+    colors: [
+      { token: "--clr-bg", hex: "#FBF8FF", name: "Fondo" },
+      { token: "--clr-mist", hex: "#F4F4F4", name: "Nebbia" },
+      { token: "--clr-surface", hex: "#FFFFFF", name: "Superficie" },
+      { token: "--clr-line", hex: "#E8E2F3", name: "Linee" },
+      { token: "--clr-ink-soft", hex: "#5D5672", name: "Testo secondario" },
+      { token: "--clr-ink", hex: "#1D1730", name: "Testo" },
+    ],
+  },
+  {
+    group: "Il pupo",
+    colors: [
+      { token: "--clr-sky", hex: "#86C5FF", name: "Cielo" },
+      { token: "--clr-lilac", hex: "#C2A6F7", name: "Lavanda" },
+      { token: "--clr-pink", hex: "#FFAFD8", name: "Rosa" },
+      { token: "--clr-blush", hex: "#FF7FBF", name: "Guance" },
+      { token: "--clr-yellow", hex: "#FFCF33", name: "Bocca" },
+      { token: "--clr-yellow-deep", hex: "#C98A0E", name: "Ombra bocca" },
+    ],
+  },
+  {
+    group: "Bottoni",
+    colors: [
+      { token: "--clr-button-light", hex: "#8FC4FF", name: "Bottone chiaro" },
+      { token: "--clr-button-pink", hex: "#FF8CEF", name: "Bottone rosa" },
+    ],
+  },
+];
+
+const scale = [
+  { cls: "t-display", tag: "h1", token: "--fs-900", sample: "Creative Developer" },
+  { cls: "t-h2", tag: "h2", token: "--fs-800", sample: "Emotional web design" },
+  { cls: "t-h3", tag: "h3", token: "--fs-700", sample: "Siti che si fanno ricordare" },
+  { cls: "t-h4", tag: "h4", token: "--fs-600", sample: "Animazioni, 3D e accessibilità" },
+  {
+    cls: "t-lead",
+    tag: "lead",
+    token: "--fs-500",
+    sample: "Progetto e sviluppo esperienze web che uniscono codice pulito e un pizzico di meraviglia.",
+  },
+  {
+    cls: "t-body",
+    tag: "p",
+    token: "--fs-400",
+    sample:
+      "Il testo corrente usa Unbounded light: larga e morbida, resta leggibile anche nei paragrafi lunghi se le si lascia respirare con un'interlinea generosa.",
+  },
+  { cls: "t-small", tag: "small", token: "--fs-300", sample: "Testo piccolo per note e dettagli." },
+  { cls: "t-label", tag: "label", token: "--fs-100", sample: "Etichetta · occhiello" },
+];
+---
+
+<Layout title="Design system - Meg Supernova" noindex>
+  <div class="DS">
+    <header class="DS__Intro">
+      <p class="t-label">Meg Supernova · nuovo sito</p>
+      <h1 class="t-h2">Design system</h1>
+      <p class="t-lead">Palette, tipografia e componenti di base.</p>
+    </header>
+
+    <section class="DS__Section" aria-labelledby="ds-colori">
+      <h2 class="t-h4" id="ds-colori">Colori</h2>
+      {
+        palette.map(({ group, colors }) => (
+          <div class="DS__Group">
+            <p class="t-label">{group}</p>
+            <ul class="DS__Swatches">
+              {colors.map((c) => (
+                <li class="DS__Swatch">
+                  <span class="DS__Chip" style={`background: var(${c.token})`} />
+                  <span class="t-small DS__Name">{c.name}</span>
+                  <code class="DS__Code">{c.hex}</code>
+                  <code class="DS__Code">{c.token}</code>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+      <div class="DS__Group">
+        <p class="t-label">Sfumato</p>
+        <div class="DS__Gradient"></div>
+        <code class="DS__Code">--gradient-pupo</code>
+      </div>
+    </section>
+
+    <section class="DS__Section" aria-labelledby="ds-tipo">
+      <h2 class="t-h4" id="ds-tipo">Tipografia</h2>
+      <div class="DS__Fonts">
+        <div>
+          <p class="t-label">Titoli</p>
+          <p class="DS__Specimen DS__Specimen--Display">Bricolage Grotesque</p>
+          <code class="DS__Code">--ff-display · 600–800</code>
+        </div>
+        <div>
+          <p class="t-label">Testi</p>
+          <p class="DS__Specimen DS__Specimen--Body">Unbounded</p>
+          <code class="DS__Code">--ff-body · 300–500</code>
+        </div>
+      </div>
+      <ol class="DS__Scale">
+        {
+          scale.map((s) => (
+            <li class="DS__Step">
+              <div class="DS__Meta">
+                <code class="DS__Code">.{s.cls}</code>
+                <code class="DS__Code">{s.tag}</code>
+                <code class="DS__Code">{s.token}</code>
+              </div>
+              <p class={s.cls}>{s.sample}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    <section class="DS__Section" aria-labelledby="ds-bottoni">
+      <h2 class="t-h4" id="ds-bottoni">Bottoni</h2>
+      <p class="t-small DS__Note">Passa sopra con il mouse (o usa Tab): la scritta compare lungo il cerchio.</p>
+      <div class="DS__Buttons">
+        <div class="DS__Demo">
+          <Button href="#ds-bottoni" label="Segui" />
+          <code class="DS__Code">variant="Light"</code>
+        </div>
+        <div class="DS__Demo">
+          <Button href="#ds-bottoni" label="Segui" variant="Pink" />
+          <code class="DS__Code">variant="Pink"</code>
+        </div>
+      </div>
+    </section>
+  </div>
+</Layout>
+
+<style lang="scss">
+  .DS {
+    max-width: 78rem;
+    margin-inline: auto;
+    padding: clamp(3rem, 8vw, 6rem) var(--space-page) 8rem;
+    display: grid;
+    gap: clamp(4rem, 8vw, 7rem);
+
+    &__Intro {
+      display: grid;
+      gap: 1rem;
+    }
+
+    &__Section {
+      display: grid;
+      gap: 2rem;
+      padding-top: 2rem;
+      border-top: 1px solid var(--clr-line);
+    }
+
+    &__Group {
+      display: grid;
+      gap: 1rem;
+    }
+
+    &__Swatches {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+      gap: 1.5rem 1rem;
+    }
+
+    &__Swatch {
+      display: grid;
+      gap: 0.25rem;
+    }
+
+    &__Chip {
+      width: 4.5rem;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      margin-bottom: 0.5rem;
+      // i colori chiarissimi restano visibili sul fondo
+      box-shadow: inset 0 0 0 1px rgb(29 23 48 / 0.08);
+    }
+
+    &__Name {
+      font-weight: var(--fw-medium);
+    }
+
+    &__Code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: var(--fs-100);
+      color: var(--clr-ink-soft);
+    }
+
+    &__Gradient {
+      height: 5rem;
+      border-radius: var(--radius);
+      background: var(--gradient-pupo);
+    }
+
+    &__Fonts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+      gap: 2rem;
+
+      > div {
+        display: grid;
+        gap: 0.75rem;
+        padding: 2rem;
+        border-radius: var(--radius);
+        background: var(--clr-mist);
+      }
+    }
+
+    &__Specimen {
+      font-size: var(--fs-700);
+      line-height: 1;
+
+      &--Display {
+        font-family: var(--ff-display);
+        font-weight: var(--fw-black);
+        letter-spacing: -0.03em;
+      }
+
+      &--Body {
+        font-family: var(--ff-body);
+        font-weight: var(--fw-regular);
+        font-size: var(--fs-600);
+      }
+    }
+
+    &__Scale {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+    }
+
+    &__Step {
+      display: grid;
+      grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+      gap: 1rem 2rem;
+      align-items: baseline;
+      padding-block: 1.5rem;
+      border-bottom: 1px solid var(--clr-line);
+
+      @media (max-width: 700px) {
+        grid-template-columns: 1fr;
+      }
+
+      p {
+        max-width: 48rem;
+      }
+    }
+
+    &__Meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.75rem;
+    }
+
+    &__Note {
+      color: var(--clr-ink-soft);
+    }
+
+    &__Buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4rem 6rem;
+      // spazio per la scritta che esce dal cerchio
+      padding: 3rem 2.5rem;
+      border-radius: var(--radius);
+      background: var(--clr-mist);
+    }
+
+    &__Demo {
+      display: grid;
+      justify-items: center;
+      gap: 2.5rem;
+    }
+  }
+</style>

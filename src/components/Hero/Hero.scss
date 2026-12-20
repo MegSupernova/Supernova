@@ -11,7 +11,11 @@
   // il pupo esce dal bordo inferiore: se ne vede solo la parte superiore
   overflow: clip;
   background:
-    radial-gradient(60% 50% at 50% 100%, color-mix(in srgb, var(--clr-lilac) 35%, transparent), transparent 70%),
+    radial-gradient(
+      60% 50% at 50% 100%,
+      color-mix(in srgb, var(--clr-lilac) 35%, transparent),
+      transparent 70%
+    ),
     var(--clr-bg);
 
   &__Title {
@@ -24,7 +28,6 @@
     line-height: 0.86;
     letter-spacing: -0.04em;
     text-align: center;
-    text-transform: uppercase;
   }
 
   &__Line {
