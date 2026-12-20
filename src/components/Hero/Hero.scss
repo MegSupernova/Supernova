@@ -37,7 +37,7 @@
   &__Pupo {
     position: absolute;
     left: 50%;
-    // taglio poco sotto la bocca: si vedono la testa, gli occhi e il sorriso
+    // taglio poco sotto gli occhi: si vedono la testa e lo sguardo
     bottom: calc(var(--pupo-size) * -0.27);
     width: var(--pupo-size);
     translate: -50% 0;

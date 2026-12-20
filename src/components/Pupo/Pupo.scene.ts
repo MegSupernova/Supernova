@@ -64,6 +64,10 @@ export function createPupoScene(
 
   /* ---------- camera responsive ---------- */
   const SUBJECT_RADIUS = 1.45; // corpo + galleggiamento + margine
+  const TARGET = new THREE.Vector3(0, -0.05, 0);
+  // leggermente dall'alto: si legge il volume della testa
+  const BASE_PITCH = Math.atan(0.12);
+  let camDist = 6;
   let baseY = 0;
   const fit = () => {
     const w = canvas.clientWidth;
@@ -73,20 +77,88 @@ export function createPupoScene(
     camera.aspect = w / h;
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
-    const dist = SUBJECT_RADIUS / Math.sin(Math.min(vFov, hFov) / 2);
-    // leggermente dall'alto: si legge il volume della visiera
-    camera.position.set(0, dist * 0.12, dist);
-    camera.lookAt(0, -0.05, 0);
+    camDist = SUBJECT_RADIUS / Math.sin(Math.min(vFov, hFov) / 2);
+    placeCamera();
     camera.updateProjectionMatrix();
     baseY = 0;
     invalidate();
   };
+
+  /* ---------- orbita della camera ---------- */
+  // Trascinando sul pupo la camera gli gira intorno (le luci restano ferme nella stanza,
+  // quindi da dietro si vede il lato in ombra). Al rilascio continua per inerzia e rallenta.
+  // Su touch: solo orizzontale, lo scroll verticale della pagina resta libero (touch-action).
+  const orbit = { yaw: 0, pitch: 0, velYaw: 0, velPitch: 0 };
+  const ORBIT_PITCH_MIN = -0.3;
+  const ORBIT_PITCH_MAX = 1.0;
+  let dragging: { id: number; x: number; y: number; t: number } | null = null;
+  // dopo un po' che non lo tocchi il pupo torna di fronte (la composizione della hero)
+  const RETURN_DELAY = 2.5; // secondi dal rilascio
+  let releasedAt = Number.NEGATIVE_INFINITY;
+  let returnTimer = 0;
+  function placeCamera() {
+    const pitch = BASE_PITCH + orbit.pitch;
+    camera.position
+      .set(
+        Math.sin(orbit.yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+        Math.cos(orbit.yaw) * Math.cos(pitch),
+      )
+      .multiplyScalar(camDist)
+      .add(TARGET);
+    camera.lookAt(TARGET);
+  }
+  const onOrbitDown = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
+    orbit.velYaw = orbit.velPitch = 0;
+    window.clearTimeout(returnTimer);
+    canvas.setPointerCapture(e.pointerId);
+    canvas.classList.add("is-dragging");
+  };
+  const onOrbitMove = (e: PointerEvent) => {
+    if (!dragging || e.pointerId !== dragging.id) return;
+    // un giro intero trascinando per ~2 volte la larghezza del pupo
+    const k = (Math.PI * 2) / (canvas.clientWidth * 1.6);
+    const dYaw = -(e.clientX - dragging.x) * k;
+    const dPitch = e.pointerType === "touch" ? 0 : (e.clientY - dragging.y) * k;
+    const dt = Math.max((e.timeStamp - dragging.t) / 1000, 1 / 240);
+    orbit.yaw += dYaw;
+    orbit.pitch = THREE.MathUtils.clamp(
+      orbit.pitch + dPitch,
+      ORBIT_PITCH_MIN,
+      ORBIT_PITCH_MAX,
+    );
+    // velocità per l'inerzia (media morbida degli ultimi movimenti)
+    orbit.velYaw = THREE.MathUtils.lerp(orbit.velYaw, dYaw / dt, 0.5);
+    orbit.velPitch = THREE.MathUtils.lerp(orbit.velPitch, dPitch / dt, 0.5);
+    dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
+    invalidate();
+  };
+  const onOrbitUp = (e: PointerEvent) => {
+    if (!dragging || e.pointerId !== dragging.id) return;
+    // fermo da un po' prima del rilascio: niente inerzia
+    if (e.timeStamp - dragging.t > 80) orbit.velYaw = orbit.velPitch = 0;
+    dragging = null;
+    canvas.classList.remove("is-dragging");
+    releasedAt = performance.now();
+    invalidate();
+    // con prefers-reduced-motion il loop si ferma: lo si riaccende per il ritorno
+    window.clearTimeout(returnTimer);
+    returnTimer = window.setTimeout(invalidate, RETURN_DELAY * 1000);
+  };
+  canvas.addEventListener("pointerdown", onOrbitDown);
+  canvas.addEventListener("pointermove", onOrbitMove);
+  canvas.addEventListener("pointerup", onOrbitUp);
+  canvas.addEventListener("pointercancel", onOrbitUp);
 
   /* ---------- input ---------- */
   const pointer = new THREE.Vector2(); // -1..1 sulla finestra
   const pointerTarget = new THREE.Vector2();
   let lastPointerMove = performance.now();
   const onPointerMove = (e: PointerEvent) => {
+    // mentre si gira intorno al pupo la testa non insegue il mouse
+    if (dragging) return;
     pointerTarget.set(
       (e.clientX / window.innerWidth) * 2 - 1,
       -(e.clientY / window.innerHeight) * 2 + 1,
@@ -151,6 +223,33 @@ export function createPupoScene(
     const breath = still ? 0 : Math.sin(time * 1.4 + 0.6) * 0.009;
     model.root.position.y = baseY + float;
     model.head.scale.set(1 - breath * 0.6, 1 + breath, 1 - breath * 0.6);
+
+    // Orbita: inerzia dopo il rilascio, poi la camera si piazza
+    if (!dragging) {
+      const friction = Math.exp(-4 * dt);
+      orbit.yaw += orbit.velYaw * dt;
+      orbit.pitch = THREE.MathUtils.clamp(
+        orbit.pitch + orbit.velPitch * dt,
+        ORBIT_PITCH_MIN,
+        ORBIT_PITCH_MAX,
+      );
+      orbit.velYaw *= friction;
+      orbit.velPitch *= friction;
+      if (Math.abs(orbit.velYaw) < 1e-3) orbit.velYaw = 0;
+      if (Math.abs(orbit.velPitch) < 1e-3) orbit.velPitch = 0;
+      // ritorno di fronte: al giro intero più vicino (niente giri all'indietro)
+      if ((performance.now() - releasedAt) / 1000 > RETURN_DELAY) {
+        const front = Math.round(orbit.yaw / (Math.PI * 2)) * Math.PI * 2;
+        orbit.yaw = damp(orbit.yaw, front, 2.2, dt);
+        orbit.pitch = damp(orbit.pitch, 0, 2.2, dt);
+        orbit.velYaw = orbit.velPitch = 0;
+      }
+    }
+    placeCamera();
+    // l'ombra di contatto è un'ellisse rivolta alla camera: gira con lei, dietro al pupo
+    contact.rotation.y = orbit.yaw;
+    contact.position.x = -Math.sin(orbit.yaw) * 0.3;
+    contact.position.z = -Math.cos(orbit.yaw) * 0.3;
 
     // Ombra di contatto: più piccola e chiara quando il pupo sale
     const lift = (float + 0.045) / 0.09;
@@ -311,10 +410,15 @@ export function createPupoScene(
   return {
     dispose() {
       stop();
+      window.clearTimeout(returnTimer);
       timer.dispose();
       io.disconnect();
       ro.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerdown", onOrbitDown);
+      canvas.removeEventListener("pointermove", onOrbitMove);
+      canvas.removeEventListener("pointerup", onOrbitUp);
+      canvas.removeEventListener("pointercancel", onOrbitUp);
       window.removeEventListener("scroll", onScroll);
       document.documentElement.removeEventListener(
         "pointerleave",

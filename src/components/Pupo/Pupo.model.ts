@@ -13,8 +13,8 @@ import * as THREE from "three";
  *                                     pupazzetto, non realistico
  *  - la banda nera è stata tolta: rendeva il personaggio severo
  *
- * Palette: sfumatura verticale pastello (azzurro in alto → lavanda → rosa in basso),
- * con una boccuccia tonda arancione tra gli occhi.
+ * Palette: sfumatura verticale pastello (azzurro in alto → lavanda → rosa in basso).
+ * Niente bocca: il viso sono solo gli occhi.
  *
  * Scelte per renderlo più tenero (schema "baby"):
  *  - occhi un po' più grandi e più bassi rispetto al disegno, pupille grandi
@@ -47,12 +47,6 @@ const EYE_H = 0.19;
 const IRIS_RX = 22.5 * PX;
 const IRIS_RY = 24 * PX;
 const PUPIL_SCALE = 1.18;
-
-/** Bocca gialla tonda e sorridente: tra gli occhi, appena sotto (centro e semi-assi) */
-const MOUTH = new THREE.Vector2(0, -0.15);
-const MOUTH_R = 0.13;
-// tonda: appena più larga che alta, schiacciata in profondità
-const BEAK_SIZE = new THREE.Vector3(0.125, 0.115, 0.09);
 
 /** Sfumatura del manto, dall'alto verso il basso (sRGB) */
 export const PALETTE = { top: "#86C5FF", middle: "#C2A6F7", bottom: "#FFAFD8" };
@@ -245,49 +239,6 @@ function pupilTexture() {
   return tex;
 }
 
-/**
- * Bocca tonda sorridente: una pallina gialla con una fessura che sale ai lati (il sorriso).
- * La fessura è un solco vero scavato nella geometria: le luci ci disegnano dentro ombra
- * e bordo. Il fondo è anche un po' scurito (occlusione).
- */
-function buildBeak() {
-  // risoluzione alta: il solco è stretto e deve essere vera geometria, non solo colore
-  const geo = new THREE.SphereGeometry(1, 160, 128);
-  const pos = geo.getAttribute("position");
-  const colors = new Float32Array(pos.count * 3);
-  const yellow = new THREE.Color("#FFCF33");
-  const seamColor = new THREE.Color("#B97A0A");
-  const c = new THREE.Color();
-  const smooth = THREE.MathUtils.smoothstep;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    // il sorriso: curva della fessura che sale verso gli angoli
-    const seam = -0.12 + 0.38 * x * x;
-    const d = y - seam;
-    // solo sul davanti e non fino ai bordi: gli angoli della bocca finiscono prima dei
-    // fianchi (altrimenti la fessura gira intorno come la cucitura di una pallina da tennis)
-    const front = smooth(z, 0.25, 0.6) * (1 - smooth(Math.abs(x), 0.55, 0.8));
-    // un solo solco morbido (come la fessura della bocca di Pip): profondo al centro,
-    // con i fianchi che risalgono dolcemente alla superficie
-    const groove = Math.exp(-((d / 0.06) ** 2)) * front;
-    const r = 1 - 0.2 * groove;
-    pos.setXYZ(
-      i,
-      x * r * BEAK_SIZE.x,
-      y * r * BEAK_SIZE.y,
-      z * r * BEAK_SIZE.z,
-    );
-    // il fondo del solco è più scuro (occlusione): l'ombra vera la fanno le luci
-    c.copy(yellow).lerp(seamColor, groove ** 2 * 0.7);
-    colors.set([c.r, c.g, c.b], i * 3);
-  }
-  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  return geo;
-}
-
 /* ------------------------------------------------------------------ */
 /* Assemblaggio                                                        */
 /* ------------------------------------------------------------------ */
@@ -392,14 +343,6 @@ export function buildPupo(
     mat.customProgramCacheKey = () => "pupo-occhio-v2";
     return { mat, uniforms };
   };
-  // Bocca: giallo caldo, plastica morbida satinata; la fessura del sorriso è nei colori dei vertici
-  const mouthMat = new THREE.MeshPhysicalMaterial({
-    name: "bocca-gialla",
-    vertexColors: true,
-    roughness: 0.42,
-    clearcoat: 0.5,
-    clearcoatRoughness: 0.3,
-  });
   const root = new THREE.Group();
   const head = new THREE.Group();
   root.add(head);
@@ -495,14 +438,6 @@ export function buildPupo(
     return { rig, setGaze };
   });
 
-  // la bocca affonda per metà nel pelo, orientato come la superficie della testa
-  const mouthDir = frontToDir(MOUTH.x, MOUTH.y);
-  const mouth = new THREE.Mesh(buildBeak(), mouthMat);
-  mouth.position.copy(mouthDir).multiplyScalar(1.0 + BEAK_SIZE.z * 0.45);
-  mouth.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), mouthDir);
-  head.add(mouth);
-  meshes.push(mouth);
-
   for (const m of meshes) {
     m.castShadow = true;
     m.receiveShadow = true;
@@ -510,7 +445,7 @@ export function buildPupo(
 
   const dispose = () => {
     for (const m of meshes) m.geometry.dispose();
-    for (const mat of [bodyMat, mouthMat, ...eyeMaterials]) mat.dispose();
+    for (const mat of [bodyMat, ...eyeMaterials]) mat.dispose();
     pupilMap?.dispose();
     fur.mesh.geometry.dispose();
     fur.mesh.material.dispose();
@@ -630,8 +565,6 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
     uCheeks: { value: CHEEKS },
     uCheekR: { value: CHEEK_R },
     uBlush: { value: new THREE.Color("#ff7fbf") },
-    uMouth: { value: MOUTH },
-    uMouthR: { value: MOUTH_R },
     uTop: { value: new THREE.Color(PALETTE.top) },
     uMiddle: { value: new THREE.Color(PALETTE.middle) },
     uBottom: { value: new THREE.Color(PALETTE.bottom) },
@@ -672,7 +605,7 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         vFurH = (float(gl_InstanceID) + 1.0) / uShells;
         vFurDir = normalize(position);
         // ciuffetto: sulla sommità il pelo è più lungo
-        float tuft = 1.0 + 0.8 * smoothstep(0.78, 0.99, position.y);
+        float tuft = 1.0 + 0.8 * smoothstep(0.78, 0.99, vFurDir.y);
         // ondeggiare lento e morbido, diverso per zona
         vec3 sway = vec3(
           sin(uTime * 1.3 + position.y * 4.0),
@@ -697,8 +630,6 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         uniform vec2 uCheeks[2];
         uniform float uCheekR;
         uniform vec3 uBlush;
-        uniform vec2 uMouth;
-        uniform float uMouthR;
         uniform vec3 uTop;
         uniform vec3 uMiddle;
         uniform vec3 uBottom;
@@ -753,7 +684,7 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
 
         // --- intorno agli occhi il pelo è corto: gli occhi restano scoperti ---
         float eyeMask = 1.0;
-        float contact = 0.0; // vicinanza al bordo di occhi e bocca (per l'occlusione)
+        float contact = 0.0; // vicinanza al bordo degli occhi (per l'occlusione)
         if (vFurDir.z > 0.0) {
           for (int i = 0; i < 2; i++) {
             // maschera spostata in alto: sotto, il pelo delle guance sale sul bordo
@@ -764,12 +695,9 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
             eyeMask = min(eyeMask, smoothstep(0.98, 1.3, e));
             contact = max(contact, 1.0 - smoothstep(1.0, 1.45, e));
           }
-          contact = max(contact, 1.0 - smoothstep(uMouthR * 1.0, uMouthR * 2.0, length(vFurDir.xy - uMouth)));
-          // pelo corto anche intorno alla bocca
-          eyeMask = min(eyeMask, 0.25 + 0.75 * smoothstep(uMouthR * 0.9, uMouthR * 1.9, length(vFurDir.xy - uMouth)));
         }
 
-        // il pelo corto (intorno a occhi e bocca) si assottiglia sulla sua lunghezza vera:
+        // il pelo corto (intorno agli occhi) si assottiglia sulla sua lunghezza vera:
         // tagliato e basta finiva con la punta piatta, e di tre quarti intorno agli occhi
         // si vedeva una corona di "granelli"
         strandLen *= eyeMask;
@@ -795,12 +723,12 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         float furAO = mix(0.68, 1.04, pow(vFurH / max(strandLen, 1e-3), 0.7));
         gFurTip = smoothstep(0.15, 1.0, vFurH / max(strandLen, 1e-3)) * (1.0 - 0.8 * contact);
         diffuseColor.rgb *= furAO * (0.94 + 0.12 * rnd.y);
-        // occlusione di contatto: occhi e bocca sporgono e tolgono luce d'ambiente alle
+        // occlusione di contatto: gli occhi sporgono e tolgono luce d'ambiente alle
         // radici del pelo che li circonda (più alla base, quasi niente in punta)
         diffuseColor.rgb *= 1.0 - 0.35 * contact * (1.0 - vFurH / max(strandLen, 1e-3));`,
       );
   };
-  material.customProgramCacheKey = () => "pupo-fur-v9";
+  material.customProgramCacheKey = () => "pupo-fur-v10";
 
   const mesh = new THREE.InstancedMesh(geometry, material, shells);
   // tutti i gusci hanno matrice identità: lo spostamento lo fa lo shader

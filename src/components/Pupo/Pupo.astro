@@ -5,13 +5,13 @@
  * (niente layout shift), resta come fallback senza WebGL e sfuma quando il 3D è pronto.
  */
 import "./Pupo.scss";
-import type { PupoProps } from "./Pupo.ts";
 import poster from "../../assets/pupi/pupo-poster.svg";
+import type { PupoProps } from "./Pupo.ts";
 
 export interface Props extends PupoProps {}
 
 const {
-  label = "Il pupo di Meg Supernova: una pallina di pelo sfumata dall'azzurro al rosa, con grandi occhi e una boccuccia gialla sorridente",
+  label = "Il pupo di Meg Supernova: una pallina di pelo sfumata dall'azzurro al rosa, con grandi occhi",
   class: className,
 } = Astro.props;
 ---

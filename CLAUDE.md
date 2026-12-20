@@ -7,6 +7,7 @@ Sito portfolio statico in Astro 5 + SCSS + GSAP + Lenis + three.js. Branch `new-
 - Token e reset globali in `src/styles/global.scss`: colori `--clr-*` (palette del pupo: sky, lilac, pink, yellow), font `--ff-display` (Bricolage Grotesque) e `--ff-body` (Unbounded) da `@fontsource-variable/*`, `--fs-*`, `--fw-*`, `--space-page`.
 - `Pupo` è il personaggio 3D (three.js, pelo a shell): riempie il proprio contenitore quadrato, chi lo usa decide posizione e dimensione con la prop `class`. three.js si carica solo quando il pupo entra nel viewport; il poster SVG fa da fallback.
 - Banco di prova del pupo: `/test-pupo` (noindex), stesse luci del sito (`Pupo.lighting.ts`); da console `bench.set({ yaw, pitch, mode: "beauty|nofur|clay|wire|normals", zoom, target, low })` e `bench.stats()`. Audit e scelte tecniche in `docs/pupo-audit.md`.
+- Il pupo non ha la bocca: il viso sono solo gli occhi.
 
 ## Comandi
 - `npm run dev` — server di sviluppo

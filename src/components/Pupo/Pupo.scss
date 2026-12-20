@@ -5,7 +5,6 @@
 }
 
 .Pupo {
-
   &__Poster,
   &__Canvas {
     position: absolute;
@@ -31,6 +30,16 @@
     transition:
       opacity 0.9s ease,
       translate 1.2s var(--ease-out);
+  }
+
+  // si può trascinare per girargli intorno; in verticale su touch scorre la pagina
+  &.is-ready &__Canvas {
+    cursor: grab;
+    touch-action: pan-y;
+
+    &.is-dragging {
+      cursor: grabbing;
+    }
   }
 
   &.is-ready &__Canvas {
