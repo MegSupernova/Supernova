@@ -3,19 +3,23 @@ import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/unbounded";
 import "../styles/global.scss";
 
+import Header from "../components/Header/Header.astro";
 import BaseHead from "./BaseHead.astro";
 
 interface Props {
-	title?: string;
-	description?: string;
-	/** Pagine di prova: non indicizzate */
-	noindex?: boolean;
+  title?: string;
+  description?: string;
+  /** Pagine di prova: non indicizzate */
+  noindex?: boolean;
+  /** Mostra l'header con la navbar (le pagine di prova lo tolgono) */
+  header?: boolean;
 }
 
 const {
-	title = "Meg Supernova - Creative Developer",
-	description = "Meg Supernova, creative developer: siti creativi e inclusivi, animazioni e 3D per il web.",
-	noindex = false,
+  title = "Meg Supernova - Creative Developer",
+  description = "Meg Supernova, creative developer: siti creativi e inclusivi, animazioni e 3D per il web.",
+  noindex = false,
+  header = true,
 } = Astro.props;
 ---
 
@@ -27,14 +31,17 @@ const {
 	<body>
 		<!-- senza JavaScript il pupo 3D non può partire: si mostra il disegno piatto -->
 		<noscript><style>.Pupo__Poster { opacity: 1 !important; }</style></noscript>
+		{header && <Header />}
 		<main>
 			<slot />
 		</main>
 
 		<script>
 			import { setupLenis } from "../scripts/lenis";
+			import { setupSound } from "../scripts/sound";
 
 			setupLenis();
+			setupSound();
 		</script>
 	</body>
 </html>

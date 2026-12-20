@@ -22,6 +22,8 @@ export interface PupoScene {
     fps: number;
     /** il dito è sul pelo (carezza in corso) */
     petting: boolean;
+    /** carica elettrostatica accumulata accarezzando (0..1) */
+    charge: number;
   };
 }
 
@@ -100,6 +102,8 @@ export function createPupoScene(
   const ORBIT_PITCH_MIN = -0.3;
   const ORBIT_PITCH_MAX = 1.0;
   let dragging: { id: number; x: number; y: number; t: number } | null = null;
+  // click (premi e rilascia quasi fermo): per distinguerlo dal trascinamento
+  let pressStart: { x: number; y: number; t: number } | null = null;
   // dopo un po' che non lo tocchi il pupo torna di fronte (la composizione della hero)
   const RETURN_DELAY = 2.5; // secondi dal rilascio
   let releasedAt = Number.NEGATIVE_INFINITY;
@@ -119,7 +123,9 @@ export function createPupoScene(
   const onOrbitDown = (e: PointerEvent) => {
     if (e.button !== 0) return;
     dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
+    pressStart = { x: e.clientX, y: e.clientY, t: e.timeStamp };
     orbit.velYaw = orbit.velPitch = 0;
+    requestTilt();
     window.clearTimeout(returnTimer);
     canvas.setPointerCapture(e.pointerId);
     canvas.classList.add("is-dragging");
@@ -145,6 +151,15 @@ export function createPupoScene(
   };
   const onOrbitUp = (e: PointerEvent) => {
     if (!dragging || e.pointerId !== dragging.id) return;
+    if (
+      e.type === "pointerup" &&
+      pressStart &&
+      e.timeStamp - pressStart.t < 350 &&
+      Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) < 6
+    ) {
+      onTap();
+    }
+    pressStart = null;
     // fermo da un po' prima del rilascio: niente inerzia
     if (e.timeStamp - dragging.t > 80) orbit.velYaw = orbit.velPitch = 0;
     dragging = null;
@@ -191,6 +206,24 @@ export function createPupoScene(
     radius: 0.22,
   };
   let petClient: { x: number; y: number } | null = null;
+  let charge = 0; // carica elettrostatica (0..1)
+  // pelo elettrizzato: molla con un piccolo rimbalzo (alla scarica il pelo "fa pop")
+  let staticVis = 0;
+  let staticVel = 0;
+  // schiacciata del click: molla poco smorzata, come un peluche premuto
+  let squash = 0;
+  let squashVel = 0;
+  let surprise = 0; // occhi spalancati per un attimo (scarica)
+  const onTap = () => {
+    squashVel -= 3.2;
+    // carico: il click scarica l'elettricità, il pelo torna giù di colpo
+    if (charge > 0.3) {
+      surprise = 1;
+      staticVel -= 6;
+      charge = 0;
+    }
+    invalidate();
+  };
   let petHas = false;
   let petAmount = 0; // quanto lo si sta accarezzando adesso (0..1): per la reazione
   const petContact = new THREE.Vector3(0, 0, 1);
@@ -267,12 +300,18 @@ export function createPupoScene(
       brush.from.copy(petPrev);
       brush.to.copy(petPos);
       brush.on = true;
+
+      // Elettricità statica: si carica con la strada fatta accarezzando
+      // (~7 s di carezze decise per la carica piena)
+      charge = Math.min(1, charge + Math.min(speed, 1.2) * dt * 0.12);
       petContact.copy(petPos);
       petAmount = Math.min(1, petAmount + moving * dt * 2.5);
     }
     if (!brush.on) {
       brush.comb.multiplyScalar(Math.exp(-10 * dt));
       brush.press = 0;
+      // la carica se ne va da sola, piano (~15 s)
+      charge *= Math.exp(-dt / 15);
     }
     groom.step(dt, brush);
     model.fur.uGroom.value = groom.texture();
@@ -312,6 +351,80 @@ export function createPupoScene(
   };
   window.addEventListener("scroll", onScroll, { passive: true });
 
+  // Inerzia allo scroll: la velocità della pagina (px/s, ammorbidita) fa restare
+  // indietro il pelo e inclinare un po' la testa
+  let lastScrollY = window.scrollY;
+  let scrollVel = 0;
+
+  // Cerca i link: passando su un elemento cliccabile (o col focus da tastiera)
+  // il pupo lo guarda, incuriosito, invece di guardare l'utente
+  const LOOK_TARGETS =
+    'a[href], button, [role="button"], summary, label, select, input, textarea';
+  let focusEl: Element | null = null;
+  let focusAmount = 0;
+  const focusLook = new THREE.Vector2();
+  const focusTarget = new THREE.Vector2();
+  const lookable = (node: EventTarget | null) =>
+    node instanceof Element ? node.closest(LOOK_TARGETS) : null;
+  const onLookOver = (e: Event) => {
+    const el = lookable(e.target);
+    if (el && !root.contains(el)) {
+      focusEl = el;
+      invalidate();
+    }
+  };
+  const onLookOut = (e: Event) => {
+    const next = (e as FocusEvent).relatedTarget;
+    if (focusEl && !(next instanceof Node && focusEl.contains(next))) {
+      focusEl = document.activeElement && lookable(document.activeElement);
+      if (focusEl && root.contains(focusEl)) focusEl = null;
+      invalidate();
+    }
+  };
+  document.addEventListener("pointerover", onLookOver);
+  document.addEventListener("pointerout", onLookOut);
+  document.addEventListener("focusin", onLookOver);
+  document.addEventListener("focusout", onLookOut);
+
+  // Telefono: inclinandolo il pelo cade dalla parte della gravità e la testa
+  // si raddrizza per continuare a guardarti. La posizione "dritta" si adatta piano
+  // a come tieni il telefono. Su iOS serve il permesso: si chiede al primo tocco.
+  const tilt = new THREE.Vector2();
+  const tiltTarget = new THREE.Vector2();
+  let tiltBaseBeta: number | null = null;
+  let tiltAsked = false;
+  const onOrient = (e: DeviceOrientationEvent) => {
+    if (e.beta == null || e.gamma == null) return;
+    tiltBaseBeta ??= e.beta;
+    tiltBaseBeta += (e.beta - tiltBaseBeta) * 0.004;
+    tiltTarget.set(
+      THREE.MathUtils.clamp(e.gamma / 35, -1, 1),
+      THREE.MathUtils.clamp((e.beta - tiltBaseBeta) / 35, -1, 1),
+    );
+    invalidate();
+  };
+  type OrientationWithPermission = typeof DeviceOrientationEvent & {
+    requestPermission?: () => Promise<PermissionState>;
+  };
+  const Orientation =
+    typeof DeviceOrientationEvent === "undefined"
+      ? null
+      : (DeviceOrientationEvent as OrientationWithPermission);
+  const coarse = window.matchMedia("(pointer: coarse)").matches;
+  function requestTilt() {
+    if (tiltAsked || !coarse || !Orientation?.requestPermission) return;
+    tiltAsked = true;
+    Orientation.requestPermission()
+      .then((state) => {
+        if (state === "granted")
+          window.addEventListener("deviceorientation", onOrient);
+      })
+      .catch(() => {});
+  }
+  if (coarse && Orientation && !Orientation.requestPermission) {
+    window.addEventListener("deviceorientation", onOrient);
+  }
+
   /* ---------- animazione ---------- */
   // Timer al posto di Clock (deprecato): con la Page Visibility API niente salto di dt
   // quando si torna sulla scheda
@@ -340,15 +453,75 @@ export function createPupoScene(
     const still = reducedMotion.matches;
     time += dt;
 
+    // cerca i link: la testa si gira verso l'elemento, gli occhi lo guardano
+    if (focusEl?.isConnected) {
+      const r = focusEl.getBoundingClientRect();
+      const c = canvas.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      pointerTarget.set(
+        (cx / window.innerWidth) * 2 - 1,
+        -(cy / window.innerHeight) * 2 + 1,
+      );
+      // dal centro del pupo all'elemento, in larghezze del pupo
+      focusTarget.set(
+        (cx - (c.left + c.width / 2)) / c.width,
+        -(cy - (c.top + c.height * 0.4)) / c.width,
+      );
+      if (focusTarget.length() > 1) focusTarget.normalize();
+      focusAmount = damp(focusAmount, 1, 6, dt);
+    } else {
+      focusAmount = damp(focusAmount, 0, 4, dt);
+    }
+    focusLook.x = damp(focusLook.x, focusTarget.x, 8, dt);
+    focusLook.y = damp(focusLook.y, focusTarget.y, 8, dt);
+
     pointer.x = damp(pointer.x, pointerTarget.x, 5, dt);
     pointer.y = damp(pointer.y, pointerTarget.y, 5, dt);
     scroll = damp(scroll, scrollTarget, 6, dt);
+
+    // scroll: velocità della pagina, ±1 a ~2500 px/s
+    const sy = window.scrollY;
+    scrollVel = damp(scrollVel, (sy - lastScrollY) / Math.max(dt, 1e-3), 8, dt);
+    lastScrollY = sy;
+    const scrollKick = still
+      ? 0
+      : THREE.MathUtils.clamp(scrollVel / 2500, -1, 1);
+
+    tilt.x = damp(tilt.x, still ? 0 : tiltTarget.x, 6, dt);
+    tilt.y = damp(tilt.y, still ? 0 : tiltTarget.y, 6, dt);
+
+    // reazioni: elettricità, schiacciata del click
+    // molla dell'elettricità: k 40, smorzamento ~0,6 del critico (un piccolo rimbalzo)
+    const staticTarget = still
+      ? 0
+      : THREE.MathUtils.smoothstep(charge, 0.35, 1);
+    staticVel += ((staticTarget - staticVis) * 40 - staticVel * 7.5) * dt;
+    staticVis += staticVel * dt;
+    model.fur.uStatic.value = staticVis;
+    // molla della schiacciata: k 170, poco smorzata (rimbalza un paio di volte)
+    squashVel += (-squash * 170 - squashVel * 7) * dt;
+    squash += squashVel * dt;
+    if (still) squash = squashVel = 0;
+    surprise = damp(surprise, 0, 2.5, dt);
+    if (
+      Math.abs(staticVel) > 1e-3 ||
+      Math.abs(squash) > 1e-3 ||
+      surprise > 0.01
+    ) {
+      settleFrames = Math.max(settleFrames, 2);
+    }
 
     // Idle: galleggiamento lento + respiro, fermi con prefers-reduced-motion
     const float = still ? 0 : Math.sin(time * 1.05) * 0.045;
     const breath = still ? 0 : Math.sin(time * 1.4 + 0.6) * 0.009;
     model.root.position.y = baseY + float;
-    model.head.scale.set(1 - breath * 0.6, 1 + breath, 1 - breath * 0.6);
+    const sq = squash;
+    model.head.scale.set(
+      1 - breath * 0.6 - sq * 0.55,
+      1 + breath + sq,
+      1 - breath * 0.6 - sq * 0.55,
+    );
 
     // Orbita: inerzia dopo il rilascio, poi la camera si piazza
     if (!dragging) {
@@ -401,10 +574,18 @@ export function createPupoScene(
     // il lato toccato si gira verso la mano (verso la camera)
     yaw = yaw * follow - petContact.x * 0.06 * lean;
     pitch = pitch * follow + petContact.y * 0.05 * lean;
+    // cerca i link: si sporge un po' verso l'elemento
+    yaw += focusLook.x * 0.12 * focusAmount;
+    // scroll: la testa "resta indietro" e si inclina nel verso del movimento
+    pitch += scrollKick * 0.14;
+    // telefono: si raddrizza rispetto alla gravità vera e continua a guardarti
+    const tiltRoll = tilt.x * 0.35;
+    yaw -= tilt.x * 0.18;
+    pitch += tilt.y * 0.15;
     model.head.rotation.set(
       damp(model.head.rotation.x, pitch, 4, dt),
       damp(model.head.rotation.y, yaw, 4, dt),
-      damp(model.head.rotation.z, roll, 3, dt),
+      damp(model.head.rotation.z, roll + tiltRoll, 3, dt),
     );
 
     updatePet(dt);
@@ -421,6 +602,11 @@ export function createPupoScene(
       .copy(gravity)
       .multiplyScalar(0.45)
       .add(gravity.set(-yawVel * 0.35, pitchVel * 0.35 - liftVel * 2.5, 0));
+    // scroll: la pagina sale, il pelo resta indietro (verso il basso), e viceversa
+    flowTarget.y -= scrollKick * 0.9;
+    // telefono: il pelo cade dalla parte verso cui lo inclini
+    flowTarget.x += tilt.x * 0.55;
+    flowTarget.z -= tilt.y * 0.35;
     const flow = model.fur.uFlow.value;
     // molla morbida: il pelo insegue il movimento con un leggero ritardo
     flow.x = damp(flow.x, flowTarget.x, 6, dt);
@@ -468,12 +654,17 @@ export function createPupoScene(
           0.85 +
           saccade.y * 0.08,
       );
+      // cerca i link: lo sguardo va sull'elemento
+      look.x += focusLook.x * 0.35 * focusAmount;
+      look.y += focusLook.y * 0.35 * focusAmount;
       if (look.length() > PUPIL_MAX) look.setLength(PUPIL_MAX);
       gazeYaw[i] = damp(gazeYaw[i], look.x, 14, dt);
       gazePitch[i] = damp(gazePitch[i], look.y, 14, dt);
       gazeEuler.set(-gazePitch[i], gazeYaw[i], 0);
       // la pupilla è disegnata nello shader dell'occhio: ruota intorno al centro di curvatura
       eye.setGaze(gazeQuat.setFromEuler(gazeEuler));
+      // scarica o curiosità: occhi un po' spalancati
+      eye.rig.scale.setScalar(1 + 0.1 * surprise + 0.04 * focusAmount);
     }
 
     // Battito di palpebre: sospeso per ora (da rifare con palpebre vere)
@@ -562,6 +753,11 @@ export function createPupoScene(
       canvas.removeEventListener("pointerleave", onPetLeave);
       canvas.removeEventListener("pointercancel", onPetLeave);
       groom.dispose();
+      document.removeEventListener("pointerover", onLookOver);
+      document.removeEventListener("pointerout", onLookOut);
+      document.removeEventListener("focusin", onLookOver);
+      document.removeEventListener("focusout", onLookOut);
+      window.removeEventListener("deviceorientation", onOrient);
       window.removeEventListener("scroll", onScroll);
       document.documentElement.removeEventListener(
         "pointerleave",
@@ -587,6 +783,7 @@ export function createPupoScene(
         dpr,
         fps,
         petting: brush.on,
+        charge,
       };
     },
   };

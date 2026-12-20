@@ -106,6 +106,8 @@ export interface FurUniforms {
   /** Spostamento delle punte (spazio della testa): gravità + inerzia dei movimenti */
   uFlow: { value: THREE.Vector3 };
   uTime: { value: number };
+  /** Elettricità statica (0..1): il pelo si gonfia e si rizza, ogni ciuffo per conto suo */
+  uStatic: { value: number };
   /** Intensità dei due lobi del riflesso del pelo: primario (bianco), secondario (colorato) */
   uFurSpec: { value: THREE.Vector2 };
 }
@@ -560,6 +562,7 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
     uFlow: { value: new THREE.Vector3(0, -0.4, 0) },
     uGroom: { value: null },
     uTime: { value: 0 },
+    uStatic: { value: 0 },
     uShells: { value: shells },
     uLength: { value: FUR_LENGTH },
     uStrandMap: { value: strandMap.texture },
@@ -601,6 +604,7 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         varying vec3 vGroom;
         ${GROOM_GLSL}
         uniform float uTime;
+        uniform float uStatic;
         varying float vFurH;
         varying vec3 vFurDir;
         varying vec3 vStrandT;`,
@@ -619,6 +623,19 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
           sin(uTime * 1.1 + position.x * 5.0) * 0.5,
           cos(uTime * 1.2 + position.z * 4.0)
         ) * 0.16;
+        // elettricità statica: i peli si respingono, si alzano dritti e si allungano un po';
+        // ogni zona va per conto suo (crespo), con un fremito appena percettibile
+        float stat = uStatic;
+        float standUp = 1.0 - 0.8 * clamp(stat, 0.0, 1.0);
+        sway *= standUp;
+        vec3 frizz = fract(sin(vec3(
+          dot(vFurDir, vec3(12.99, 78.23, 37.71)),
+          dot(vFurDir, vec3(39.35, 11.13, 83.17)),
+          dot(vFurDir, vec3(73.16, 52.87, 19.42))
+        )) * 43758.55) - 0.5;
+        frizz += 0.15 * sin(uTime * 23.0 + frizz * 40.0);
+        frizz -= normal * dot(frizz, normal);
+        float fluff = 1.0 + 0.4 * stat;
         // le punte si piegano (curva quadratica): radice ferma, punta libera
         float bend = vFurH * vFurH;
         // carezza: piega e pressione dal campo simulato (Pupo.groom.ts)
@@ -632,9 +649,10 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         vec3 lie = normal * sqrt(1.0 - lay * lay);
         // un pelo appena spinto si piega in punta; uno sdraiato si piega dalla radice
         float layBend = mix(bend, vFurH, lay);
-        transformed += (lie * vFurH + (uFlow + sway) * bend + comb * layBend) * uLength * tuft;
+        vec3 flow = uFlow * standUp + frizz * 0.9 * max(stat, 0.0);
+        transformed += (lie * vFurH + (flow + sway) * bend + comb * layBend) * uLength * tuft * fluff;
         // direzione del pelo in questo punto: derivata dello spostamento rispetto all'altezza
-        vStrandT = normalMatrix * (lie + 2.0 * vFurH * (uFlow + sway) + comb * mix(2.0 * vFurH, 1.0, lay));
+        vStrandT = normalMatrix * (lie + 2.0 * vFurH * (flow + sway) + comb * mix(2.0 * vFurH, 1.0, lay));
         vGroom = comb;`,
       );
 
@@ -758,7 +776,7 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         diffuseColor.rgb *= 1.0 - 0.35 * contact * (1.0 - vFurH / max(strandLen, 1e-3));`,
       );
   };
-  material.customProgramCacheKey = () => "pupo-fur-v12";
+  material.customProgramCacheKey = () => "pupo-fur-v13";
 
   const mesh = new THREE.InstancedMesh(geometry, material, shells);
   // tutti i gusci hanno matrice identità: lo spostamento lo fa lo shader

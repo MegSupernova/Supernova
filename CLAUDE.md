@@ -8,6 +8,9 @@ Sito portfolio statico in Astro 5 + SCSS + GSAP + Lenis + three.js. Branch `new-
 - `Pupo` è il personaggio 3D (three.js, pelo a shell): riempie il proprio contenitore quadrato, chi lo usa decide posizione e dimensione con la prop `class`. three.js si carica solo quando il pupo entra nel viewport; il poster SVG fa da fallback.
 - Banco di prova del pupo: `/test-pupo` (noindex), stesse luci del sito (`Pupo.lighting.ts`); da console `bench.set({ yaw, pitch, mode: "beauty|nofur|clay|wire|normals", zoom, target, low })` e `bench.stats()`. Audit e scelte tecniche in `docs/pupo-audit.md`.
 - Il pupo non ha la bocca: il viso sono solo gli occhi.
+- Interazioni del pupo (`Pupo.scene.ts`): carezza (simulazione del pelo sulla GPU, `Pupo.groom.ts`), elettricità statica (si carica accarezzando, un click la scarica), click (schiacciata elastica), inerzia allo scroll, sguardo verso link e bottoni (hover e focus), inclinazione del telefono (`deviceorientation`; su iOS il permesso si chiede al primo tocco).
+- Header fisso (`Header`) in tutte le pagine tranne `/test-pupo` (prop `header` del Layout): interruttore audio, "Meg Supernova", menu me/work/contact (su mobile: nome, menu, audio) (per ora senza destinazione).
+- Audio in `src/scripts/sound.ts`: spento di base, scelta salvata in localStorage; tic su ogni click di elementi interattivi (sintetizzato, nessun file); fuori dalla scheda il volume scende e il contesto si sospende. Altri suoni: ascolta `sound:change` e usa `soundContext()`.
 
 ## Comandi
 - `npm run dev` — server di sviluppo

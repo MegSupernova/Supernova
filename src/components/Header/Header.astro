@@ -1,0 +1,41 @@
+---
+/*
+ * Header fisso con la navbar.
+ * Desktop: audio a sinistra, "Meg Supernova" al centro, menu a destra.
+ * Mobile: "Meg Supernova" a sinistra, poi il menu e l'audio a destra.
+ * Le voci del menu restano sempre visibili; per ora non portano da nessuna parte.
+ */
+import "./Header.scss";
+import SoundToggle from "../SoundToggle/SoundToggle.astro";
+import type { HeaderProps } from "./Header.ts";
+
+export interface Props extends HeaderProps {}
+
+const { items = ["me", "work", "contact"] } = Astro.props;
+---
+
+<header class="Header">
+  <div class="Header__Inner">
+    <SoundToggle class="Header__Sound" />
+
+    <a class="Header__Brand" href="/">Meg Supernova</a>
+
+    <nav class="Header__Nav" aria-label="Menu principale">
+      <ul class="Header__List" role="list">
+        {
+          items.map((item) => (
+            <li>
+              <button type="button" class="Header__Link">
+                <span class="Header__LinkMask">
+                  <span class="Header__LinkText" data-text={item}>
+                    {item}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+</header>

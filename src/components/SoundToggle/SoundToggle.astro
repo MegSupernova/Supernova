@@ -1,0 +1,48 @@
+---
+/*
+ * Interruttore dell'audio: cerchio con una linea piatta (spento) che diventa
+ * un'onda che scorre (acceso). Al passaggio del mouse il cerchio si disegna
+ * e compare la scritta "Sound off/on". Stesso disegno di meg-supernova-ui.
+ */
+import "./SoundToggle.scss";
+import type { SoundToggleProps } from "./SoundToggle.ts";
+
+export interface Props extends SoundToggleProps {}
+
+const { class: className } = Astro.props;
+---
+
+<button
+  type="button"
+  class:list={["SoundToggle", className]}
+  lang="en"
+  aria-label="Sound"
+  aria-pressed="false"
+>
+  <span class="SoundToggle__Icon" aria-hidden="true">
+    <svg class="SoundToggle__Svg" viewBox="0 0 25 25" focusable="false">
+      <circle class="SoundToggle__Circle" cx="12.5" cy="12.5" r="12"></circle>
+      <circle class="SoundToggle__Circle SoundToggle__Circle--Hover" cx="12.5" cy="12.5" r="12"></circle>
+      <svg class="SoundToggle__Window" x="7" y="0" width="11" height="25">
+        <line class="SoundToggle__Line" x1="0" y1="12.5" x2="11" y2="12.5"></line>
+        <path
+          class="SoundToggle__Wave"
+          d="M0 12.5 C 2 8.5, 4 8.5, 6 12.5 S 10 16.5, 12 12.5 S 16 8.5, 18 12.5 S 22 16.5, 24 12.5 S 28 8.5, 30 12.5 S 34 16.5, 36 12.5 S 40 8.5, 42 12.5 S 46 16.5, 48 12.5"
+        ></path>
+      </svg>
+    </svg>
+  </span>
+  <span class="SoundToggle__Label" aria-hidden="true">
+    <span class="SoundToggle__Name">Sound</span>
+    <span class="SoundToggle__States">
+      <span class="SoundToggle__State SoundToggle__State--Off">off</span>
+      <span class="SoundToggle__State SoundToggle__State--On">on</span>
+    </span>
+  </span>
+</button>
+
+<script>
+  import { setupClientSoundToggle } from "./SoundToggle.client";
+
+  setupClientSoundToggle();
+</script>
