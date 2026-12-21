@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { FRAME_RADIUS, type PupoFall } from "./Pupo.fall";
 import { type Brush, createGroom } from "./Pupo.groom";
 import { createLighting } from "./Pupo.lighting";
 import { buildPupo, QUALITY_HIGH, QUALITY_LOW } from "./Pupo.model";
@@ -11,9 +12,14 @@ import { buildPupo, QUALITY_HIGH, QUALITY_LOW } from "./Pupo.model";
  *   head  → rotazione verso il mouse e con lo scroll, respiro (squash & stretch)
  * rig   → sistema locale dell'occhio (il battito di palpebre è sospeso)
  *   setGaze → sguardo rivolto all'utente (pupilla disegnata nello shader dell'occhio)
+ *
+ * Caduta (Pupo.fall.ts, opzionale): la fisica sposta il canvas nella pagina; qui il corpo
+ * si deforma (schiacciamento, pavimento negli shader), il pelo sente l'aria e il viso reagisce.
  */
 
 export interface PupoScene {
+  /** si risolve col primo frame disegnato (shader compilati) */
+  firstFrame: Promise<void>;
   dispose: () => void;
   stats: () => {
     triangles: number;
@@ -32,6 +38,7 @@ const damp = THREE.MathUtils.damp;
 export function createPupoScene(
   canvas: HTMLCanvasElement,
   root: HTMLElement,
+  fall: PupoFall | null = null,
 ): PupoScene {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const lowPower =
@@ -73,7 +80,7 @@ export function createPupoScene(
   scene.add(contact);
 
   /* ---------- camera responsive ---------- */
-  const SUBJECT_RADIUS = 1.45; // corpo + galleggiamento + margine
+  const SUBJECT_RADIUS = FRAME_RADIUS; // corpo + galleggiamento + margine (1,45)
   const TARGET = new THREE.Vector3(0, -0.05, 0);
   // leggermente dall'alto: si legge il volume della testa
   const BASE_PITCH = Math.atan(0.12);
@@ -121,7 +128,8 @@ export function createPupoScene(
     camera.lookAt(TARGET);
   }
   const onOrbitDown = (e: PointerEvent) => {
-    if (e.button !== 0) return;
+    // durante la caduta non si prende
+    if (e.button !== 0 || fallState?.busy) return;
     dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
     pressStart = { x: e.clientX, y: e.clientY, t: e.timeStamp };
     orbit.velYaw = orbit.velPitch = 0;
@@ -214,8 +222,15 @@ export function createPupoScene(
   let squash = 0;
   let squashVel = 0;
   let surprise = 0; // occhi spalancati per un attimo (scarica)
+  // Sorriso senza bocca: occhi socchiusi e guance su (model.setSmile), uno per lato.
+  // Cresce col mouse sul pelo, si completa con la carezza, viene anche col click;
+  // poi se ne va piano.
+  const smile = [0, 0];
+  let petHover = 0; // il mouse è sul pelo (0..1): il pupo inizia a godersela
+  let tapJoy = 0; // contentezza del click (1 → 0 in ~1,5 s)
   const onTap = () => {
     squashVel -= 3.2;
+    tapJoy = 1;
     // carico: il click scarica l'elettricità, il pelo torna giù di colpo
     if (charge > 0.3) {
       surprise = 1;
@@ -241,7 +256,7 @@ export function createPupoScene(
 
   /** Punto del pelo sotto il puntatore, nello spazio della testa (null: fuori o sugli occhi) */
   const touchPoint = () => {
-    if (!petClient) return null;
+    if (!petClient || fallState?.busy) return null;
     const rect = canvas.getBoundingClientRect();
     petNdc.set(
       ((petClient.x - rect.left) / rect.width) * 2 - 1,
@@ -266,6 +281,7 @@ export function createPupoScene(
   const smooth01 = THREE.MathUtils.smoothstep;
   const updatePet = (dt: number) => {
     const hit = touchPoint();
+    petHover = damp(petHover, hit ? 1 : 0, hit ? 2.5 : 1.5, dt);
     brush.on = false;
     if (!hit) {
       petHas = false;
@@ -448,10 +464,17 @@ export function createPupoScene(
   const flowTarget = new THREE.Vector3();
   const gravity = new THREE.Vector3();
   const headQuat = new THREE.Quaternion();
+  // caduta: stato letto a ogni frame; aria nel pelo come molla (dopo l'impatto oscilla)
+  let fallState: ReturnType<PupoFall["update"]> | null = null;
+  let airFlow = 0;
+  let airFlowVel = 0;
+  let homeShadow = 1;
 
   const animate = (dt: number) => {
     const still = reducedMotion.matches;
     time += dt;
+    fallState = fall ? fall.update(performance.now()) : null;
+    const falling = fallState?.busy ?? false;
 
     // cerca i link: la testa si gira verso l'elemento, gli occhi lo guardano
     if (focusEl?.isConnected) {
@@ -484,9 +507,9 @@ export function createPupoScene(
     const sy = window.scrollY;
     scrollVel = damp(scrollVel, (sy - lastScrollY) / Math.max(dt, 1e-3), 8, dt);
     lastScrollY = sy;
-    const scrollKick = still
-      ? 0
-      : THREE.MathUtils.clamp(scrollVel / 2500, -1, 1);
+    // durante la caduta lo scroll lo guida la sequenza: l'aria nel pelo la fa lei
+    const scrollKick =
+      still || falling ? 0 : THREE.MathUtils.clamp(scrollVel / 2500, -1, 1);
 
     tilt.x = damp(tilt.x, still ? 0 : tiltTarget.x, 6, dt);
     tilt.y = damp(tilt.y, still ? 0 : tiltTarget.y, 6, dt);
@@ -498,29 +521,78 @@ export function createPupoScene(
       : THREE.MathUtils.smoothstep(charge, 0.35, 1);
     staticVel += ((staticTarget - staticVis) * 40 - staticVel * 7.5) * dt;
     staticVis += staticVel * dt;
-    model.fur.uStatic.value = staticVis;
+    // caduta: con la velocità il pelo si gonfia e si apre (l'aria passa tra le fibre)
+    const airFluff = fallState
+      ? Math.min(1, Math.abs(fallState.speed) / 5) * 0.32
+      : 0;
+    model.fur.uStatic.value = staticVis + airFluff;
     // molla della schiacciata: k 170, poco smorzata (rimbalza un paio di volte)
     squashVel += (-squash * 170 - squashVel * 7) * dt;
     squash += squashVel * dt;
     if (still) squash = squashVel = 0;
     surprise = damp(surprise, 0, 2.5, dt);
+    // caduta: stupore in aria
+    if (fallState) surprise = Math.max(surprise, fallState.surprise);
+    // sorriso: carezza o click; con la scossa niente sorriso (occhi spalancati)
+    tapJoy = Math.max(0, tapJoy - dt / 1.5);
+    const smileTarget = still
+      ? 0
+      : Math.max(
+          0.3 * petHover,
+          Math.min(1, petAmount * 1.6),
+          Math.min(1, tapJoy * 2),
+          fallState?.smile ?? 0,
+        ) *
+        (1 - Math.min(1, surprise * 2));
+    for (let i = 0; i < 2; i++) {
+      // i due lati non vanno a tempo: uno arriva un po' prima e un po' più in là
+      const target = smileTarget * (i ? 0.93 : 1);
+      const rate = target > smile[i] ? (i ? 4.2 : 5) : i ? 1.6 : 1.9;
+      smile[i] = damp(smile[i], target, rate, dt);
+      if (smile[i] < 1e-3) smile[i] = 0;
+    }
+    // micro-variazioni: le palpebre e le guance respirano appena, mai in sincrono
+    const micro = (i: number) =>
+      smile[i] *
+      0.05 *
+      Math.sin(time * (1.7 + i * 0.4) + i * 2.1) *
+      (0.6 + 0.4 * Math.sin(time * 0.53 + i));
+    model.setSmile(
+      THREE.MathUtils.clamp(smile[0] + micro(0), 0, 1),
+      THREE.MathUtils.clamp(smile[1] + micro(1), 0, 1),
+    );
     if (
       Math.abs(staticVel) > 1e-3 ||
       Math.abs(squash) > 1e-3 ||
-      surprise > 0.01
+      surprise > 0.01 ||
+      smile[0] + smile[1] > 0 ||
+      tapJoy > 0 ||
+      petHover > 0.01 ||
+      falling
     ) {
       settleFrames = Math.max(settleFrames, 2);
     }
 
-    // Idle: galleggiamento lento + respiro, fermi con prefers-reduced-motion
-    const float = still ? 0 : Math.sin(time * 1.05) * 0.045;
+    // Idle: galleggiamento lento + respiro, fermi con prefers-reduced-motion.
+    // Fuori dalla hero non galleggia: a terra è appoggiato davvero.
+    const home = fallState?.home ?? true;
+    const float = still || !home ? 0 : Math.sin(time * 1.05) * 0.045;
     const breath = still ? 0 : Math.sin(time * 1.4 + 0.6) * 0.009;
     model.root.position.y = baseY + float;
     const sq = squash;
+    // caduta: schiacciamento e recupero elastico, a volume quasi costante
+    const st = fallState?.stretch ?? 1;
+    const wide = 1 / Math.sqrt(st);
     model.head.scale.set(
-      1 - breath * 0.6 - sq * 0.55,
-      1 + breath + sq,
-      1 - breath * 0.6 - sq * 0.55,
+      (1 - breath * 0.6 - sq * 0.55) * wide,
+      (1 + breath + sq) * st,
+      (1 - breath * 0.6 - sq * 0.55) * wide,
+    );
+    // caduta: piccole rotazioni del corpo (oscillazioni in aria, dondolio dopo l'impatto)
+    model.root.rotation.set(
+      fallState?.pitch ?? 0,
+      fallState?.yaw ?? 0,
+      fallState?.roll ?? 0,
     );
 
     // Orbita: inerzia dopo il rilascio, poi la camera si piazza
@@ -550,10 +622,14 @@ export function createPupoScene(
     contact.position.x = -Math.sin(orbit.yaw) * 0.3;
     contact.position.z = -Math.cos(orbit.yaw) * 0.3;
 
-    // Ombra di contatto: più piccola e chiara quando il pupo sale
+    // Ombra di contatto: più piccola e chiara quando il pupo sale. Solo nella hero:
+    // fuori c'è l'ombra vera sul pavimento della sezione (Landing)
+    homeShadow = damp(homeShadow, home ? 1 : 0, 8, dt);
     const lift = (float + 0.045) / 0.09;
     contact.scale.setScalar(1.9 - lift * 0.2);
-    (contact.material as THREE.MeshBasicMaterial).opacity = 0.5 - lift * 0.12;
+    (contact.material as THREE.MeshBasicMaterial).opacity =
+      (0.5 - lift * 0.12) * homeShadow;
+    contact.visible = homeShadow > 0.01;
 
     // Testa: segue il mouse; con lo scroll parte frontale (come l'SVG) e ruota
     // di tre quarti per mostrare il profilo della visiera
@@ -597,13 +673,25 @@ export function createPupoScene(
     prevRot.set(model.head.rotation.y, model.head.rotation.x);
     prevY = model.root.position.y;
     model.head.getWorldQuaternion(headQuat);
-    gravity.set(0, -1, 0).applyQuaternion(headQuat.invert());
+    headQuat.invert();
+    gravity.set(0, -1, 0).applyQuaternion(headQuat);
     flowTarget
       .copy(gravity)
       .multiplyScalar(0.45)
       .add(gravity.set(-yawVel * 0.35, pitchVel * 0.35 - liftVel * 2.5, 0));
     // scroll: la pagina sale, il pelo resta indietro (verso il basso), e viceversa
     flowTarget.y -= scrollKick * 0.9;
+    // caduta: l'aria spinge le punte verso l'alto (cadendo) e, all'impatto, il pelo
+    // continua per inerzia verso il basso e oscilla prima di posarsi (molla)
+    const airTarget = THREE.MathUtils.clamp(
+      (fallState?.speed ?? 0) * 0.22,
+      -1.2,
+      1.4,
+    );
+    airFlowVel += ((airTarget - airFlow) * 55 - airFlowVel * 5.5) * dt;
+    airFlow += airFlowVel * dt;
+    gravity.set(0, airFlow, 0).applyQuaternion(headQuat);
+    flowTarget.add(gravity);
     // telefono: il pelo cade dalla parte verso cui lo inclini
     flowTarget.x += tilt.x * 0.55;
     flowTarget.z -= tilt.y * 0.35;
@@ -668,6 +756,13 @@ export function createPupoScene(
     }
 
     // Battito di palpebre: sospeso per ora (da rifare con palpebre vere)
+
+    // pavimento negli shader (mondo): relativo al centro del corpo
+    model.setFloor(
+      fallState && !fallState.home
+        ? model.root.position.y + fallState.floor
+        : -100,
+    );
   };
 
   /* ---------- loop di render intelligente ---------- */
@@ -675,6 +770,19 @@ export function createPupoScene(
   // Con prefers-reduced-motion: si renderizza solo quando qualcosa cambia.
   let visible = false;
   let running = false;
+  // gli shader si compilano in parallelo (compileAsync) prima del primo frame,
+  // così il thread principale non resta bloccato a lungo
+  let compiled = false;
+  let resolveFirstFrame: () => void = () => {};
+  const firstFrame = new Promise<void>((resolve) => {
+    resolveFirstFrame = resolve;
+  });
+  // coperto dal preloader della home: dopo il primo frame il loop si ferma e
+  // riparte quando il sito si apre (niente pelo disegnato sotto un telo opaco)
+  const html = document.documentElement;
+  const covered = () => html.classList.contains("is-preloading");
+  let wasCovered = covered();
+  let coveredFrames = 0;
   let settleFrames = 0;
   let frames = 0;
   let frameTimeSum = 0;
@@ -685,6 +793,12 @@ export function createPupoScene(
     const dt = Math.min(timer.getDelta(), 1 / 20);
     animate(dt);
     renderer.render(scene, camera);
+    resolveFirstFrame();
+
+    if (covered()) {
+      if (++coveredFrames >= 2) stop();
+      return;
+    }
 
     // DPR adattivo: se la media scende sotto ~50fps riduce la risoluzione
     frames++;
@@ -708,7 +822,8 @@ export function createPupoScene(
   };
 
   const start = () => {
-    if (running || !visible) return;
+    if (running || !visible || !compiled || (covered() && coveredFrames >= 2))
+      return;
     running = true;
     timer.update();
     renderer.setAnimationLoop(frame);
@@ -730,6 +845,22 @@ export function createPupoScene(
   });
   io.observe(canvas);
 
+  // il preloader si apre: il loop riparte
+  const coverObserver = new MutationObserver(() => {
+    const now = covered();
+    if (wasCovered && !now) invalidate();
+    wasCovered = now;
+  });
+  coverObserver.observe(html, { attributes: true, attributeFilter: ["class"] });
+
+  renderer
+    .compileAsync(scene, camera)
+    .catch(() => {}) // se non riesce, compila il primo render come prima
+    .finally(() => {
+      compiled = true;
+      invalidate();
+    });
+
   const ro = new ResizeObserver(fit);
   ro.observe(canvas);
   fit();
@@ -737,8 +868,10 @@ export function createPupoScene(
   reducedMotion.addEventListener("change", invalidate);
 
   return {
+    firstFrame,
     dispose() {
       stop();
+      coverObserver.disconnect();
       window.clearTimeout(returnTimer);
       timer.dispose();
       io.disconnect();

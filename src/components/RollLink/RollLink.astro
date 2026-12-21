@@ -1,0 +1,20 @@
+---
+/*
+ * Link testuale della navbar: al passaggio del mouse (o col focus da tastiera)
+ * la parola scorre in su e una sua copia arriva dal basso.
+ * Stesso effetto ovunque serva un link "parlato" (menu, "Entra senza audio").
+ */
+import "./RollLink.scss";
+import type { RollLinkProps } from "./RollLink.ts";
+
+export interface Props extends RollLinkProps {}
+
+const { label, href, class: className, ...rest } = Astro.props;
+const Tag = href ? "a" : "button";
+---
+
+<Tag class:list={["RollLink", className]} href={href} type={href ? undefined : "button"} {...rest}>
+  <span class="RollLink__Mask">
+    <span class="RollLink__Text" data-text={label}>{label}</span>
+  </span>
+</Tag>

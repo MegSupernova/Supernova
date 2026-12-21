@@ -14,6 +14,11 @@ interface View {
   zoom: number;
   target: [number, number, number];
   low: boolean;
+  /** sorriso (0..1), uguale sui due lati */
+  smile: number;
+  /** caduta: pavimento rispetto al centro del corpo (raggi; -100 = niente) e schiacciamento */
+  floor: number;
+  stretch: number;
 }
 
 /** Banco di prova del pupo: camera in orbita, modalità di analisi, misure di costo */
@@ -60,6 +65,9 @@ export function setupPupoBench() {
     zoom: 1,
     target: [0, -0.05, 0],
     low: false,
+    smile: 0,
+    floor: -100,
+    stretch: 1,
   };
 
   const apply = () => {
@@ -127,6 +135,10 @@ export function setupPupoBench() {
       scene.add(model.root);
     }
     Object.assign(view, next);
+    model.setSmile(view.smile, view.smile);
+    const wide = 1 / Math.sqrt(view.stretch);
+    model.head.scale.set(wide, view.stretch, wide);
+    model.setFloor(view.floor);
     apply();
     return view;
   };
@@ -137,9 +149,18 @@ export function setupPupoBench() {
     pitch: Number(params.get("pitch") ?? 0),
     mode: (params.get("mode") as Mode) ?? "beauty",
     zoom: Number(params.get("zoom") ?? 1),
+    smile: Number(params.get("smile") ?? 0),
   });
 
   Object.assign(window, {
-    bench: { set, stats, lighting, scene, renderer, fur: () => model.fur, render: apply },
+    bench: {
+      set,
+      stats,
+      lighting,
+      scene,
+      renderer,
+      fur: () => model.fur,
+      render: apply,
+    },
   });
 }

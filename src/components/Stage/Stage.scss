@@ -1,0 +1,35 @@
+.Stage {
+  // lato del riquadro del pupo nella hero: il corpo occupa circa il 76% centrale
+  --pupo-size: clamp(29rem, min(160vw, 104svh), 75rem);
+
+  position: relative;
+  // il riquadro del pupo è più largo dello schermo sui telefoni: niente scroll orizzontale
+  overflow: clip;
+
+  // il pupo: in basso nella hero, tagliato poco sotto gli occhi dal bordo dello schermo.
+  // La caduta lo sposta con `transform` (Pupo.fall.ts), da qui.
+  &__Track {
+    position: absolute;
+    // sopra al titolo: dove si toccano, il pelo copre le lettere
+    // (la tela è trasparente, fuori dal pupo la scritta si vede intera)
+    z-index: 2;
+    top: calc(100svh + var(--pupo-size) * 0.27 - var(--pupo-size));
+    left: 50%;
+    width: var(--pupo-size);
+    margin-left: calc(var(--pupo-size) * -0.5);
+    transform-origin: 50% 50%;
+    will-change: transform;
+    pointer-events: none;
+  }
+
+  &__Pupo {
+    width: 100%;
+    pointer-events: auto;
+    // ingresso dopo il preloader: spunta dal bordo con un piccolo rimbalzo
+    transition: translate 1.3s cubic-bezier(0.34, 1.4, 0.64, 1) 0.45s;
+
+    :root.is-preloading & {
+      translate: 0 22%;
+    }
+  }
+}

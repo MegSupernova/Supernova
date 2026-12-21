@@ -1,0 +1,255 @@
+// Preloader della home: una linea viola a metà schermo che si costruisce col
+// caricamento, il pupo-sticker che la percorre; le due scelte in basso al centro.
+// In alto resta la navbar col solo nome (Header.scss).
+// Linea, pupo e rotolamento li muove Preloader.client.ts con animazioni sul
+// compositore (Web Animations su transform): restano fluidi anche quando il
+// thread principale è occupato dal caricamento. Lo stato arriva con le classi is-*.
+.Preloader {
+  --pupo: clamp(5.5rem, 11vw, 9rem); // lato dello sticker
+  --gap: clamp(0.75rem, 2vw, 1.5rem);
+  --line: 3px;
+
+  position: fixed;
+  inset: 0;
+  z-index: 200; // sopra il sito; l'header col nome resta davanti (Header.scss)
+  display: none;
+  color: var(--clr-ink);
+
+  // compare solo se lo script in linea l'ha attivato (senza JS non c'è)
+  :root.is-preloading &,
+  &.is-leaving {
+    display: block;
+  }
+
+  // ---- le due metà del fondo: all'uscita si aprono lungo la linea ----
+  &__Half {
+    position: absolute;
+    inset-inline: 0;
+    background: var(--clr-bg);
+    will-change: transform;
+
+    // la linea che taglia lo schermo all'uscita: metà resta su ciascun bordo
+    &::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      height: calc(var(--line) / 2);
+      background: var(--clr-violet);
+      transform: scaleX(var(--seam, 0));
+      transform-origin: left;
+    }
+
+    &--Top {
+      top: 0;
+      bottom: 50%;
+
+      &::after {
+        bottom: 0;
+      }
+    }
+
+    &--Bottom {
+      top: 50%;
+      bottom: 0;
+
+      &::after {
+        top: 0;
+      }
+    }
+  }
+
+  // ---- la scena: alta zero, appoggiata sulla linea a metà schermo ----
+  &__Stage {
+    position: absolute;
+    inset-inline: var(--space-page);
+    top: 50%;
+    height: 0;
+    container-type: inline-size;
+  }
+
+  // il percorso del pupo: sopra la linea, da un capo all'altro
+  &__Track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--pupo);
+    container-type: inline-size;
+  }
+
+  &__Line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--line) / -2);
+    height: var(--line);
+    border-radius: var(--line);
+    background: var(--clr-violet);
+    transform: scaleX(0);
+    transform-origin: left;
+    will-change: transform;
+  }
+
+  // lo sticker corre con la punta della linea e arriva in fondo insieme a lei
+  &__Pupo {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: var(--pupo);
+    aspect-ratio: 1;
+    will-change: transform;
+  }
+
+  &__Hop {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-origin: 50% 100%;
+  }
+
+  // rotola mentre avanza (la rotazione la anima lo script)
+  &__Roll {
+    position: absolute;
+    inset: 0;
+    // il disegno ha un po' d'aria sotto: lo appoggio sulla linea
+    translate: 0 10%;
+    will-change: transform;
+  }
+
+  // (.Preloader davanti: vince sulla misura di base dello Sticker)
+  & &__Sticker {
+    --size: 100%;
+
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    scale: 0.86;
+    transition:
+      opacity 0.28s ease,
+      scale 0.45s var(--ease-out);
+    pointer-events: none;
+  }
+
+  // lo stato del pupo sceglie quale sticker si vede
+  &__Pupo[data-state="ciao"] &__Sticker--ciao,
+  &__Pupo[data-state="elettrico"] &__Sticker--elettrico,
+  &__Pupo[data-state="coccole"] &__Sticker--coccole {
+    opacity: 1;
+    scale: 1;
+  }
+
+  // ---- in basso al centro, una sotto l'altra: le due scelte ----
+  &__Actions {
+    position: absolute;
+    left: 50%;
+    bottom: var(--space-page);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    translate: -50% 0;
+    // compaiono solo al 100% (fino ad allora sono `hidden`)
+    opacity: 0;
+    margin-bottom: -0.75rem;
+    transition:
+      opacity 0.5s ease,
+      margin 0.7s var(--ease-out);
+
+    &[hidden] {
+      display: none;
+    }
+
+    .is-done & {
+      opacity: 1;
+      margin-bottom: 0;
+    }
+  }
+
+  // (.Preloader davanti: vince sul padding di base di RollLink)
+  & &__Choice {
+    // area per il dito di circa 40px (il minimo è 24), il testo resta dov'è
+    padding-block: 0.75rem;
+  }
+
+  // la scelta con l'audio: l'icona della navbar già accesa (l'onda scorre) e la
+  // scritta sempre visibile; viola (5.1:1 sul fondo)
+  &__Sound {
+    --icon: 1.5rem;
+    --icon-gap: 0.5rem;
+
+    display: inline-flex;
+    align-items: center;
+    gap: var(--icon-gap);
+    // contrappeso dell'icona a destra: la scritta resta in asse con quella sotto
+    padding-inline: 0 calc(var(--icon) + var(--icon-gap));
+    border: 0;
+    background: none;
+    color: var(--clr-violet);
+    font-family: var(--ff-body);
+    font-size: var(--fs-300);
+    font-weight: var(--fw-regular);
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  &__SoundIcon {
+    flex-shrink: 0;
+    width: var(--icon);
+    max-width: none; // il reset globale lo stringerebbe
+    height: var(--icon);
+    overflow: visible;
+  }
+
+  &__SoundCircle,
+  &__SoundWave {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1px;
+  }
+
+  &__SoundCircle {
+    opacity: 0.4;
+    transition: opacity 0.4s var(--ease-out);
+
+    .Preloader__Sound:hover &,
+    .Preloader__Sound:focus-visible & {
+      opacity: 1;
+    }
+  }
+
+  &__SoundWave {
+    animation: preloader-wave 1.6s linear infinite;
+  }
+
+  // solo per lo screen reader
+  &__Status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__SoundWave {
+      animation: none;
+    }
+
+    &__Sticker {
+      scale: 1;
+    }
+
+    &__Actions {
+      margin-bottom: 0;
+    }
+  }
+}
+
+// l'onda dell'icona dell'audio (come in SoundToggle)
+@keyframes preloader-wave {
+  to {
+    translate: -12px 0;
+  }
+}

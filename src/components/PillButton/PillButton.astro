@@ -1,0 +1,37 @@
+---
+/*
+ * Bottone "normale" a pillola, come quelli neri di Tuft ("Take over", "Continue"):
+ * fondo pieno, testo corto in grassetto, angoli del tutto tondi.
+ * Al passaggio del mouse il testo scorre in su come nei link della navbar.
+ * Senza href è un <button>. Nessun JavaScript.
+ */
+import "./PillButton.scss";
+import type { PillButtonProps } from "./PillButton.ts";
+
+export interface Props extends PillButtonProps {}
+
+const {
+  label,
+  href,
+  variant = "Dark",
+  size = "Md",
+  block = false,
+  disabled = false,
+  class: className,
+  ...rest
+} = Astro.props;
+const Tag = href ? "a" : "button";
+---
+
+<Tag
+  class:list={["PillButton", `PillButton--${variant}`, `PillButton--${size}`, { "PillButton--Block": block }, className]}
+  href={href}
+  type={href ? undefined : "button"}
+  disabled={!href && disabled ? true : undefined}
+  aria-disabled={href && disabled ? "true" : undefined}
+  {...rest}
+>
+  <span class="PillButton__Mask">
+    <span class="PillButton__Text" data-text={label}>{label}</span>
+  </span>
+</Tag>

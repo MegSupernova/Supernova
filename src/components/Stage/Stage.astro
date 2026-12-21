@@ -1,0 +1,22 @@
+---
+/*
+ * Palcoscenico del pupo: contiene le sezioni (hero e atterraggio) e il pupo, uno solo,
+ * che vive qui sopra di loro. Nella hero sta in basso e spunta dal bordo; al primo scroll
+ * cade sul pavimento della sezione sotto (Pupo.fall.ts). Le misure e la caduta sono in
+ * coordinate della pagina: il pupo scorre con lei.
+ */
+import "./Stage.scss";
+import Pupo from "../Pupo/Pupo.astro";
+import type { StageProps } from "./Stage.ts";
+
+export interface Props extends StageProps {}
+
+const { class: className } = Astro.props;
+---
+
+<div class:list={["Stage", className]} data-pupo-stage>
+  <slot />
+  <div class="Stage__Track" data-pupo-track>
+    <Pupo class="Stage__Pupo" />
+  </div>
+</div>

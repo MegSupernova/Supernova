@@ -1,0 +1,30 @@
+// Sticker del pupo a un colore, senza bordo. Per cambiare tema basta cambiare
+// le due variabili: linea e interno. Al passaggio del mouse si solleva un po'.
+.Sticker {
+  --size: 13rem;
+  --sticker-line: var(--clr-violet);
+  --sticker-fill: var(--clr-surface);
+
+  width: var(--size);
+  aspect-ratio: 1;
+  color: var(--sticker-line);
+  transition: transform 0.5s var(--ease-out);
+
+  &:hover {
+    transform: translateY(-4px) rotate(-2deg) scale(1.03);
+  }
+
+  &__Svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover {
+      transform: none;
+    }
+  }
+}

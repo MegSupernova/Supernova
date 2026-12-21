@@ -1,8 +1,15 @@
 ---
-import Layout from "../layouts/Layout.astro";
 import Hero from "../components/Hero/Hero.astro";
+import Landing from "../components/Landing/Landing.astro";
+import Preloader from "../components/Preloader/Preloader.astro";
+import Stage from "../components/Stage/Stage.astro";
+import Layout from "../layouts/Layout.astro";
 ---
 
 <Layout>
-	<Hero />
+	<Preloader />
+	<Stage>
+		<Hero />
+		<Landing />
+	</Stage>
 </Layout>

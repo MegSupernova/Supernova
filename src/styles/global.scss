@@ -1,7 +1,7 @@
 // ============================================================
 // Base del sito: token di design, reset e tipografia.
 // Palette presa dal pupo: azzurro → lavanda → rosa, con il giallo della bocca.
-// Font: Bricolage Grotesque (titoli) e Unbounded (testi).
+// Font: Bricolage Grotesque (titoli) e MuseoModerno (testi, come nel sito precedente).
 // Gli stili dei componenti stanno nei componenti (import "./Nome.scss").
 // ============================================================
 
@@ -25,16 +25,22 @@
   --clr-blush: #ff7fbf; // guance
   --clr-yellow: #ffcf33; // bocca
   --clr-yellow-deep: #c98a0e; // ombra della bocca
+  --clr-violet: #6f52d9; // linee degli sticker e dei disegni a un colore
 
   // colori dei bottoni
   --clr-button-light: #8fc4ff; // bottone chiaro
   --clr-button-pink: #ff8cef; // bottone rosa
 
-  --gradient-pupo: linear-gradient(180deg, var(--clr-sky) 0%, var(--clr-lilac) 50%, var(--clr-pink) 100%);
+  --gradient-pupo: linear-gradient(
+    180deg,
+    var(--clr-sky) 0%,
+    var(--clr-lilac) 50%,
+    var(--clr-pink) 100%
+  );
 
   // ---- font ----
   --ff-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif;
-  --ff-body: "Unbounded Variable", "Unbounded", system-ui, sans-serif;
+  --ff-body: "MuseoModerno Variable", "MuseoModerno", system-ui, sans-serif;
 
   --fw-light: 300;
   --fw-regular: 400;
@@ -67,13 +73,19 @@
   box-sizing: border-box;
 }
 
+html {
+  // la barra di scorrimento tiene il suo posto anche quando lo scroll è fermo
+  // (preloader, caduta del pupo): niente salti di layout
+  scrollbar-gutter: stable;
+}
+
 body {
   margin: 0;
   background: var(--clr-bg);
   color: var(--clr-ink);
   font-family: var(--ff-body);
   font-size: var(--fs-400);
-  font-weight: var(--fw-light); // Unbounded è larga: il light tiene leggeri i paragrafi
+  font-weight: var(--fw-regular);
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -97,8 +109,9 @@ body {
   scroll-margin-top: 6rem;
 }
 
+// viola: almeno 3:1 sul fondo (la lavanda si fermava a 2:1)
 :focus-visible {
-  outline: 3px solid var(--clr-lilac);
+  outline: 3px solid var(--clr-violet);
   outline-offset: 3px;
   border-radius: 0.4rem;
 }
@@ -112,4 +125,9 @@ main {
   // clip (non hidden): ritaglia senza diventare un contenitore di scroll
   // (hidden romperebbe position: sticky)
   overflow-x: clip;
+}
+
+// la caduta del pupo guida lo scroll (senza Lenis): input dell'utente fermo
+.is-scroll-locked {
+  overflow: hidden;
 }

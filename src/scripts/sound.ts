@@ -42,7 +42,11 @@ export function soundContext() {
 }
 
 export function setSound(on: boolean) {
-  if (on === enabled) return;
+  if (on === enabled) {
+    // già acceso (scelta salvata): dentro un gesto il contesto si sblocca
+    if (on) wake();
+    return;
+  }
   enabled = on;
   try {
     localStorage.setItem(STORAGE_KEY, on ? "on" : "off");
@@ -84,6 +88,33 @@ export function playClick() {
   gain.gain.exponentialRampToValueAtTime(0.0001, t + CLICK_LENGTH);
   src.connect(filter).connect(gain).connect(dest);
   src.start(t);
+}
+
+/**
+ * Suono d'ingresso nel sito: due note morbide che salgono (sintetizzate,
+ * nessun file). Solo con il suono acceso.
+ */
+export function playEnter() {
+  if (!enabled || !ctx) return;
+  const ac = ctx;
+  const t = ac.currentTime + 0.05;
+  const notes = [
+    { freq: 523.25, at: 0 }, // do
+    { freq: 783.99, at: 0.12 }, // sol
+  ];
+  for (const { freq, at } of notes) {
+    const osc = ac.createOscillator();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    const gain = ac.createGain();
+    const start = t + at;
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(0.12, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.9);
+    osc.connect(gain).connect(ac.destination);
+    osc.start(start);
+    osc.stop(start + 1);
+  }
 }
 
 /** Da chiamare una volta, dal layout. */

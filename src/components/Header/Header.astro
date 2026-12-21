@@ -4,14 +4,17 @@
  * Desktop: audio a sinistra, "Meg Supernova" al centro, menu a destra.
  * Mobile: "Meg Supernova" a sinistra, poi il menu e l'audio a destra.
  * Le voci del menu restano sempre visibili; per ora non portano da nessuna parte.
+ * Durante il preloader della home si vede solo il nome: audio e menu entrano
+ * quando si apre il sito.
  */
 import "./Header.scss";
+import RollLink from "../RollLink/RollLink.astro";
 import SoundToggle from "../SoundToggle/SoundToggle.astro";
 import type { HeaderProps } from "./Header.ts";
 
 export interface Props extends HeaderProps {}
 
-const { items = ["me", "work", "contact"] } = Astro.props;
+const { items = ["ciao!", "lavori", "contatti"] } = Astro.props;
 ---
 
 <header class="Header">
@@ -25,13 +28,7 @@ const { items = ["me", "work", "contact"] } = Astro.props;
         {
           items.map((item) => (
             <li>
-              <button type="button" class="Header__Link">
-                <span class="Header__LinkMask">
-                  <span class="Header__LinkText" data-text={item}>
-                    {item}
-                  </span>
-                </span>
-              </button>
+              <RollLink class="Header__Link" label={item} />
             </li>
           ))
         }

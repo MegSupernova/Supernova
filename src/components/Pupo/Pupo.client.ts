@@ -1,3 +1,6 @@
+import { loadTask } from "../../scripts/loading";
+import { createPupoFall } from "./Pupo.fall";
+
 /*
  * Caricamento progressivo: three.js (~160 KB gzip) viene scaricato solo quando
  * il pupo sta per entrare nel viewport, e solo se il browser ha WebGL2.
@@ -9,7 +12,20 @@ export function setupClientPupo() {
   const canvas = root?.querySelector<HTMLCanvasElement>(".Pupo__Canvas");
   if (!root || !canvas) return;
 
-  const fallback = () => root.classList.add("is-fallback");
+  // dentro lo Stage il pupo cade nella sezione sotto (anche col disegno piatto di riserva)
+  const stage = root.closest<HTMLElement>("[data-pupo-stage]");
+  const fall = stage ? createPupoFall(stage) : null;
+  // utile per provare la caduta da console
+  (window as unknown as { pupoFall?: typeof fall }).pupoFall = fall;
+
+  // il pupo fa parte della prima schermata: il preloader aspetta il suo primo frame
+  // (three.js scaricato, scena creata, shader compilati e disegnati)
+  const loading = loadTask("pupo", 5);
+
+  const fallback = () => {
+    root.classList.add("is-fallback");
+    loading.done();
+  };
   if (!hasWebGL2()) {
     fallback();
     return;
@@ -17,13 +33,25 @@ export function setupClientPupo() {
 
   const io = new IntersectionObserver(
     async ([entry]) => {
-      if (!entry.isIntersecting) return;
+      if (!entry.isIntersecting) {
+        // fuori dalla prima schermata: non si aspetta
+        loading.done();
+        return;
+      }
       io.disconnect();
+      loading.progress(0.1);
       try {
         const { createPupoScene } = await import("./Pupo.scene");
-        const scene = createPupoScene(canvas, root);
-        // due frame: il primo render è avvenuto, poi il 3D compare
-        requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("is-ready")));
+        loading.progress(0.6);
+        const scene = createPupoScene(canvas, root, fall);
+        loading.progress(0.8);
+        // primo frame disegnato (shader compilati in parallelo), poi il 3D compare
+        scene.firstFrame.then(() =>
+          requestAnimationFrame(() => {
+            root.classList.add("is-ready");
+            loading.done();
+          }),
+        );
         // utile per il profiling da console
         (window as unknown as { pupo?: typeof scene }).pupo = scene;
       } catch (error) {

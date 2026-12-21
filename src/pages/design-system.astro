@@ -1,10 +1,14 @@
 ---
+import Button from "../components/Button/Button.astro";
+import PillButton from "../components/PillButton/PillButton.astro";
+import RollLink from "../components/RollLink/RollLink.astro";
+import Sticker from "../components/Sticker/Sticker.astro";
+import { STICKER_ORDER } from "../components/Sticker/Sticker.ts";
 /*
  * Design system del nuovo sito (pagina di lavoro, non indicizzata):
- * palette, scala tipografica e componenti base.
+ * palette, scala tipografica, componenti base e sticker del pupo.
  */
 import Layout from "../layouts/Layout.astro";
-import Button from "../components/Button/Button.astro";
 
 const palette = [
   {
@@ -27,6 +31,7 @@ const palette = [
       { token: "--clr-blush", hex: "#FF7FBF", name: "Guance" },
       { token: "--clr-yellow", hex: "#FFCF33", name: "Bocca" },
       { token: "--clr-yellow-deep", hex: "#C98A0E", name: "Ombra bocca" },
+      { token: "--clr-violet", hex: "#6F52D9", name: "Viola (linee)" },
     ],
   },
   {
@@ -39,25 +44,51 @@ const palette = [
 ];
 
 const scale = [
-  { cls: "t-display", tag: "h1", token: "--fs-900", sample: "Creative Developer" },
+  {
+    cls: "t-display",
+    tag: "h1",
+    token: "--fs-900",
+    sample: "Creative Developer",
+  },
   { cls: "t-h2", tag: "h2", token: "--fs-800", sample: "Emotional web design" },
-  { cls: "t-h3", tag: "h3", token: "--fs-700", sample: "Siti che si fanno ricordare" },
-  { cls: "t-h4", tag: "h4", token: "--fs-600", sample: "Animazioni, 3D e accessibilità" },
+  {
+    cls: "t-h3",
+    tag: "h3",
+    token: "--fs-700",
+    sample: "Siti che si fanno ricordare",
+  },
+  {
+    cls: "t-h4",
+    tag: "h4",
+    token: "--fs-600",
+    sample: "Animazioni, 3D e accessibilità",
+  },
   {
     cls: "t-lead",
     tag: "lead",
     token: "--fs-500",
-    sample: "Progetto e sviluppo esperienze web che uniscono codice pulito e un pizzico di meraviglia.",
+    sample:
+      "Progetto e sviluppo esperienze web che uniscono codice pulito e un pizzico di meraviglia.",
   },
   {
     cls: "t-body",
     tag: "p",
     token: "--fs-400",
     sample:
-      "Il testo corrente usa Unbounded light: larga e morbida, resta leggibile anche nei paragrafi lunghi se le si lascia respirare con un'interlinea generosa.",
+      "Il testo corrente usa MuseoModerno: geometrica e arrotondata, la stessa del sito precedente, con un'interlinea generosa per i paragrafi lunghi.",
   },
-  { cls: "t-small", tag: "small", token: "--fs-300", sample: "Testo piccolo per note e dettagli." },
-  { cls: "t-label", tag: "label", token: "--fs-100", sample: "Etichetta · occhiello" },
+  {
+    cls: "t-small",
+    tag: "small",
+    token: "--fs-300",
+    sample: "Testo piccolo per note e dettagli.",
+  },
+  {
+    cls: "t-label",
+    tag: "label",
+    token: "--fs-100",
+    sample: "Etichetta · occhiello",
+  },
 ];
 ---
 
@@ -66,7 +97,7 @@ const scale = [
     <header class="DS__Intro">
       <p class="t-label">Meg Supernova · nuovo sito</p>
       <h1 class="t-h2">Design system</h1>
-      <p class="t-lead">Palette, tipografia e componenti di base.</p>
+      <p class="t-lead">Palette, tipografia, componenti di base e sticker.</p>
     </header>
 
     <section class="DS__Section" aria-labelledby="ds-colori">
@@ -105,7 +136,7 @@ const scale = [
         </div>
         <div>
           <p class="t-label">Testi</p>
-          <p class="DS__Specimen DS__Specimen--Body">Unbounded</p>
+          <p class="DS__Specimen DS__Specimen--Body">MuseoModerno</p>
           <code class="DS__Code">--ff-body · 300–500</code>
         </div>
       </div>
@@ -137,6 +168,68 @@ const scale = [
           <Button href="#ds-bottoni" label="Segui" variant="Pink" />
           <code class="DS__Code">variant="Pink"</code>
         </div>
+      </div>
+    </section>
+
+    <section class="DS__Section" aria-labelledby="ds-pillole">
+      <h2 class="t-h4" id="ds-pillole">Bottoni normali</h2>
+      <p class="t-small DS__Note">
+        Pillole piene come i bottoni neri di Tuft: Sm come "Take over", Lg come "Continue". Al passaggio del mouse il
+        testo scorre come nei link della navbar.
+      </p>
+      <div class="DS__Pills">
+        {
+          (["Dark", "Light", "Violet", "Sky"] as const).map((variant) => (
+            <div class="DS__PillRow">
+              <code class="DS__Code">variant="{variant}"</code>
+              <div class="DS__PillSet">
+                <PillButton label="Take over" size="Sm" variant={variant} />
+                <PillButton label="Entra" variant={variant} />
+                <PillButton label="Continue" size="Lg" variant={variant} />
+                <PillButton label="Disattivo" variant={variant} disabled />
+              </div>
+            </div>
+          ))
+        }
+        <div class="DS__PillRow">
+          <code class="DS__Code">block · size="Lg"</code>
+          <div class="DS__Phone">
+            <PillButton label="Continue" size="Lg" block />
+          </div>
+        </div>
+        <div class="DS__PillRow">
+          <code class="DS__Code">&lt;RollLink /&gt; · link della navbar</code>
+          <div class="DS__PillSet">
+            <RollLink label="Entra con l'audio" />
+            <RollLink label="Entra senza audio" />
+          </div>
+        </div>
+      </div>
+      <div class="DS__Meta">
+        <code class="DS__Code">&lt;PillButton label="Continue" size="Lg" /&gt;</code>
+        <code class="DS__Code">size: Sm · Md · Lg</code>
+        <code class="DS__Code">variant: Dark · Light · Violet · Sky</code>
+      </div>
+    </section>
+
+    <section class="DS__Section" aria-labelledby="ds-stickers">
+      <h2 class="t-h4" id="ds-stickers">Stickers</h2>
+      <p class="t-small DS__Note">
+        Gli stati d'animo del pupo, disegnati a linea in un colore: linee viola e interno bianco.
+      </p>
+      <ul class="DS__Stickers" role="list">
+        {
+          STICKER_ORDER.map((mood) => (
+            <li>
+              <Sticker mood={mood} />
+            </li>
+          ))
+        }
+      </ul>
+      <div class="DS__Meta">
+        <code class="DS__Code">&lt;Sticker mood="ciao" /&gt;</code>
+        <code class="DS__Code">mood: {STICKER_ORDER.join(" · ")}</code>
+        <code class="DS__Code">--sticker-line · --sticker-fill</code>
       </div>
     </section>
   </div>
@@ -279,6 +372,58 @@ const scale = [
       padding: 3rem 2.5rem;
       border-radius: var(--radius);
       background: var(--clr-mist);
+    }
+
+    &__Pills {
+      display: grid;
+      gap: 2rem;
+      padding: clamp(1.5rem, 4vw, 3rem);
+      border-radius: var(--radius);
+      background: var(--clr-bg);
+      box-shadow: inset 0 0 0 1px var(--clr-line);
+    }
+
+    &__PillRow {
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    &__PillSet {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem 1.5rem;
+    }
+
+    // la misura di un telefono, per il bottone a tutta larghezza
+    &__Phone {
+      width: min(100%, 22rem);
+    }
+
+    // foglio di sticker: appoggiati un po' storti, come su un quaderno
+    &__Stickers {
+      list-style: none;
+      margin: 0;
+      padding: clamp(2rem, 4vw, 3.5rem);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+      justify-items: center;
+      gap: 2.5rem 1.5rem;
+      border-radius: var(--radius);
+      background: var(--clr-mist);
+
+      > li:nth-child(3n + 1) {
+        rotate: -4deg;
+      }
+
+      > li:nth-child(3n + 2) {
+        rotate: 3deg;
+        translate: 0 1rem;
+      }
+
+      > li:nth-child(3n) {
+        rotate: -1deg;
+      }
     }
 
     &__Demo {

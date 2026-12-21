@@ -1,0 +1,18 @@
+---
+/*
+ * Sticker del pupo: solo il pupo, disegnato a linea in un colore, senza bordo.
+ * SVG generato in build (Sticker.flat.ts), nessun JavaScript.
+ * Colori da CSS: linea e interno (vedi Sticker.scss).
+ */
+import "./Sticker.scss";
+import { flatStickerSvg } from "./Sticker.flat";
+import { STICKER_MOODS, type StickerProps } from "./Sticker.ts";
+
+export interface Props extends StickerProps {}
+
+const { mood, class: className } = Astro.props;
+---
+
+<div class:list={["Sticker", className]} data-mood={mood}>
+  <Fragment set:html={flatStickerSvg(mood, STICKER_MOODS[mood])} />
+</div>

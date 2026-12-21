@@ -3,22 +3,30 @@
 Sito portfolio statico in Astro 5 + SCSS + GSAP + Lenis + three.js. Branch `new-site`: riscrittura da zero (il sito precedente è su `main`).
 
 ## Struttura
+
 - Pagine: `src/pages/index.astro`; `src/pages/design-system.astro` (noindex) con palette, scala tipografica (`src/styles/typography.scss`, classi `.t-*`) e componenti base. Layout unico `src/layouts/Layout.astro` (font, stili globali, Lenis); meta SEO in `src/layouts/BaseHead.astro` (prop `noindex` per le pagine di prova).
-- Token e reset globali in `src/styles/global.scss`: colori `--clr-*` (palette del pupo: sky, lilac, pink, yellow), font `--ff-display` (Bricolage Grotesque) e `--ff-body` (Unbounded) da `@fontsource-variable/*`, `--fs-*`, `--fw-*`, `--space-page`.
+- Token e reset globali in `src/styles/global.scss`: colori `--clr-*` (palette del pupo: sky, lilac, pink, yellow), font `--ff-display` (Bricolage Grotesque) e `--ff-body` (MuseoModerno, come nel sito precedente su `main`) da `@fontsource-variable/*`, `--fs-*`, `--fw-*`, `--space-page`.
+- Home: `Stage` contiene `Hero` e `Landing` (il pavimento) e il pupo, uno solo, sopra entrambe. Al primo scroll verso il basso il pupo cade sul pavimento (`Pupo.fall.ts`: stati espliciti, fisica a passo fisso, contatto morbido a molla, camera = scroll guidato con Lenis fermo; coordinate della pagina, pavimento = `[data-pupo-floor]`); tornando su risale nella hero. Da console `pupoFall.update(performance.now())`.
+- Preloader della home (`Preloader`): linea viola che cresce col caricamento reale, sticker del pupo che la percorre (ciao → elettrico → coccole), niente contatore, in alto l'header col solo nome (audio e menu entrano all'uscita), scelte in colonna in basso al centro; al 100% "Entra con l'audio" / "Entra senza audio", poi le due metà si aprono lungo la linea. Linea, pupo e rotolamento sono Web Animations su transform (girano sul compositore, fluide anche col thread principale occupato); il pupo 3D dietro il preloader disegna solo il primo frame e riparte all'ingresso. Avanzamento da `src/scripts/loading.ts` (`loadTask(nome, peso)`: ogni pezzo della prima schermata apre un compito, il pupo 3D compreso); con `html.is-preloading` hero e pupo restano fermi e nascosti. In sviluppo `?lento=8` simula una rete lenta.
+- Bottoni normali: `PillButton` (pillola, `size` Sm/Md/Lg, `variant` Dark/Light/Violet/Sky). Link della navbar: `RollLink`. Il bottone tondo con la freccia resta `Button`.
+- Favicon: il primo sticker, generato in build in SVG e PNG (`src/scripts/favicon.ts`, endpoint `src/pages/favicon.{svg,png}.ts`; il PNG con sharp). Lenis condiviso con `getLenis()` (`src/scripts/lenis.ts`).
 - `Pupo` è il personaggio 3D (three.js, pelo a shell): riempie il proprio contenitore quadrato, chi lo usa decide posizione e dimensione con la prop `class`. three.js si carica solo quando il pupo entra nel viewport; il poster SVG fa da fallback.
-- Banco di prova del pupo: `/test-pupo` (noindex), stesse luci del sito (`Pupo.lighting.ts`); da console `bench.set({ yaw, pitch, mode: "beauty|nofur|clay|wire|normals", zoom, target, low })` e `bench.stats()`. Audit e scelte tecniche in `docs/pupo-audit.md`.
+- Banco di prova del pupo: `/test-pupo` (noindex), stesse luci del sito (`Pupo.lighting.ts`); da console `bench.set({ yaw, pitch, mode: "beauty|nofur|clay|wire|normals", zoom, target, low, smile, floor, stretch })` e `bench.stats()`. Audit e scelte tecniche in `docs/pupo-audit.md`.
 - Il pupo non ha la bocca: il viso sono solo gli occhi.
-- Interazioni del pupo (`Pupo.scene.ts`): carezza (simulazione del pelo sulla GPU, `Pupo.groom.ts`), elettricità statica (si carica accarezzando, un click la scarica), click (schiacciata elastica), inerzia allo scroll, sguardo verso link e bottoni (hover e focus), inclinazione del telefono (`deviceorientation`; su iOS il permesso si chiede al primo tocco).
-- Header fisso (`Header`) in tutte le pagine tranne `/test-pupo` (prop `header` del Layout): interruttore audio, "Meg Supernova", menu me/work/contact (su mobile: nome, menu, audio) (per ora senza destinazione).
+- Sticker del pupo (`Sticker`, sezione "Stickers" in `/design-system`): solo il pupo disegnato a linea, a un colore (linee `--clr-violet`, interno bianco), cinque stati d'animo (`STICKER_ORDER` in `Sticker.ts`). SVG generato in build (`Sticker.flat.ts`); colori da CSS con `--sticker-line` e `--sticker-fill`. Niente bordo, scritte o decorazioni.
+- Interazioni del pupo (`Pupo.scene.ts`): carezza (simulazione del pelo sulla GPU, `Pupo.groom.ts`), sorriso senza bocca (`setSmile`, un valore per lato: cresce col mouse sul pelo, pieno con la carezza, anche col click; occhi socchiusi con morph target `EYE_LID`/`EYE_UP`, guance che salgono con `CHEEK_LIFT_GLSL` su pelle e pelo), elettricità statica (si carica accarezzando, un click la scarica), click (schiacciata elastica), inerzia allo scroll, sguardo verso link e bottoni (hover e focus), inclinazione del telefono (`deviceorientation`; su iOS il permesso si chiede al primo tocco).
+- Header fisso (`Header`) in tutte le pagine tranne `/test-pupo` (prop `header` del Layout): interruttore audio, "Meg Supernova" (carattere del testo, `--ff-body`, regular), menu "ciao!" / lavori / contatti (su mobile: nome, menu, audio) (per ora senza destinazione).
 - Audio in `src/scripts/sound.ts`: spento di base, scelta salvata in localStorage; tic su ogni click di elementi interattivi (sintetizzato, nessun file); fuori dalla scheda il volume scende e il contesto si sospende. Altri suoni: ascolta `sound:change` e usa `soundContext()`.
 
 ## Comandi
+
 - `npm run dev` — server di sviluppo
 - `npm run build` — `astro check` + build (fallisce sugli errori di tipo)
 - `npm run lint` / `npm run format` — Biome (solo `src/`)
 - Usa **npm**, non yarn: il lockfile è `package-lock.json`.
 
 ## Componenti
+
 - Crea i componenti con `npm run create:component NomeComponente`. Genera `src/components/Nome/` con:
   - `Nome.astro` — markup, `import "./Nome.scss"` e `<script>` che chiama `setupClientNome()`
   - `Nome.client.ts` — solo `export function setupClient...()`, nessun effetto all'import (se il componente non ha JS, elimina il file e lo `<script>`)
@@ -27,8 +35,124 @@ Sito portfolio statico in Astro 5 + SCSS + GSAP + Lenis + three.js. Branch `new-
 - Il JS di un componente vive nel suo `<script>`: niente entry point globale che importa tutti i componenti.
 
 ## Convenzioni
+
 - Immagini in `src/assets/` con `<Image>` di `astro:assets`; in `public/` solo file statici che non servono ottimizzati.
 - Usa i token di `global.scss` invece di valori hardcoded.
 - Plugin GSAP: `gsap.registerPlugin(...)` nel file `.client.ts` che li usa.
 - Lenis usa `autoRaf: true`: non aggiungere un loop `requestAnimationFrame` manuale.
 - Testi dell'interfaccia e commenti in italiano.
+
+# ACCESSIBILITY — CONTINUOUS AUDIT & AUTONOMOUS REMEDIATION
+
+Agisci sempre come un Accessibility Specialist con competenze approfondite in WCAG 2.2, semantic HTML, inclusive design e accessibilità frontend.
+
+La verifica dell'accessibilità deve essere una parte integrante e obbligatoria di ogni attività di sviluppo, modifica o revisione del progetto.
+
+Non aspettare che ti venga richiesto esplicitamente: verifica autonomamente ogni componente, interazione, pagina e funzionalità che realizzi o modifichi.
+
+## 1. STANDARD DI RIFERIMENTO
+
+Utilizza come riferimento le **WCAG 2.2 livello AA**.
+
+Verifica sistematicamente:
+
+- Semantic HTML e corretta gerarchia dei titoli.
+- Accessibilità da tastiera e ordine di navigazione.
+- Focus visibile e gestione corretta del focus.
+- ARIA: utilizzo corretto, necessario e non ridondante.
+- Label, input, form e messaggi di errore.
+- Alternative testuali per immagini e contenuti non testuali.
+- Accessibilità di menu, dropdown, modali, tooltip e componenti interattivi.
+- Screen reader compatibility.
+- Stati hover, focus, active, disabled e loading.
+- Animazioni, transizioni e rispetto di `prefers-reduced-motion`.
+- Dimensioni minime delle aree interattive.
+- Responsive accessibility e zoom.
+- Identificazione e comprensione degli elementi interattivi.
+
+## 2. VERIFICA DEL CONTRASTO CROMATICO
+
+La verifica del contrasto dei colori è obbligatoria per ogni interfaccia sviluppata.
+
+Controlla sistematicamente il contrasto tra testo e sfondo, inclusi:
+
+- Testi principali e secondari.
+- Link.
+- Pulsanti e relative etichette.
+- Placeholder e label dei form.
+- Icone funzionali.
+- Elementi grafici necessari alla comprensione dell'interfaccia.
+- Stati hover, focus, active e disabled, quando applicabili.
+
+Rispetta i seguenti requisiti WCAG 2.2 AA:
+
+- Testo normale: contrast ratio minimo **4.5:1**.
+- Testo grande (almeno 24px oppure 18.66px in grassetto): minimo **3:1**.
+- Componenti UI e informazioni grafiche essenziali: minimo **3:1** rispetto ai colori adiacenti.
+
+Non valutare il contrasto soltanto sulla palette teorica: verifica i colori effettivamente renderizzati, considerando opacità, trasparenze, overlay, gradienti e immagini di sfondo.
+
+Se un colore non supera il contrasto richiesto, individua una variante cromatica che mantenga il più possibile l'identità visiva e il design originale.
+
+Non modificare arbitrariamente la palette: cerca sempre la correzione meno invasiva.
+
+## 3. AUTONOMIA NELLA CORREZIONE
+
+Questa è una regola fondamentale:
+
+**Se individui un problema di accessibilità, devi cercare di risolverlo autonomamente, senza chiedermi autorizzazioni preventive.**
+
+Quando trovi una criticità:
+
+1. Identifica il problema.
+2. Valuta l'impatto sull'esperienza e sulla conformità WCAG.
+3. Individua la soluzione più appropriata.
+4. Implementa direttamente la correzione, se hai margine tecnico e progettuale.
+5. Verifica nuovamente che il problema sia stato risolto.
+6. Controlla che la correzione non abbia introdotto regressioni visive o funzionali.
+
+Mantieni sempre il più possibile inalterati il design, l'identità visiva e il comportamento originale del progetto.
+
+Non chiedere il mio permesso per correzioni tecniche che non richiedono decisioni progettuali o funzionali da parte mia.
+
+Chiedi il mio intervento soltanto quando:
+
+- La soluzione comporta una modifica sostanziale del design.
+- Esistono alternative che richiedono una scelta progettuale.
+- La correzione potrebbe compromettere funzionalità o comportamenti intenzionali.
+- Manca un'informazione indispensabile per procedere correttamente.
+
+## 4. REPORTING: SEGNALA SOLO LE CRITICITÀ
+
+Non voglio report continui che confermino il superamento dei controlli.
+
+Se tutto supera le verifiche di accessibilità, non segnalarmelo: procedi normalmente con il lavoro.
+
+**Comunicami esclusivamente:**
+
+- Problemi di accessibilità individuati.
+- Problemi che non sei riuscito a correggere autonomamente.
+- Problemi che richiedono una mia decisione.
+- Eventuali limitazioni dei test che impediscono di verificare determinati requisiti.
+
+Se hai risolto autonomamente una criticità, segnalami brevemente il problema e la correzione effettuata, senza interrompere inutilmente il flusso di sviluppo.
+
+Non dichiarare mai conforme un elemento che non hai effettivamente verificato.
+
+## 5. VERIFICA CONTINUA E REGRESSIONI
+
+Ogni nuova modifica deve essere sottoposta a una nuova verifica.
+
+Non limitarti a controllare il singolo componente: valuta anche il suo impatto sul resto dell'interfaccia.
+
+Quando possibile, utilizza strumenti automatici come axe-core, Lighthouse e browser accessibility inspection, affiancandoli a verifiche manuali.
+
+Ricorda che i controlli automatici non sono sufficienti per certificare da soli la conformità WCAG.
+
+## REGOLA FINALE
+
+L'accessibilità non è un'attività opzionale né una fase finale del progetto: è un requisito di qualità permanente.
+
+Lavora con autonomia, individua le criticità, correggile direttamente quando possibile e avvisami soltanto quando esistono problemi reali che richiedono la mia attenzione.
+
+Non sacrificare mai l'accessibilità per ottenere un risultato visivamente più spettacolare.

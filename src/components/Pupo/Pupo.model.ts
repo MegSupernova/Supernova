@@ -31,7 +31,7 @@ const svgToFront = (x: number, y: number) =>
 const EYES = [svgToFront(104, 138), svgToFront(216, 138)];
 const EYE_RX = 47 * PX;
 const EYE_RY = 52 * PX;
-/** La metà bassa dell'occhio è più corta: le guance spingono in su, lo sguardo sorride */
+/** La metà bassa dell'occhio è più corta: le guance spingono un po' in su */
 const EYE_SQUASH = 0.95;
 /**
  * Fattore del semi-asse verticale in funzione di sin(angolo): 1 sopra, EYE_SQUASH in basso.
@@ -40,6 +40,39 @@ const EYE_SQUASH = 0.95;
  */
 const squashAt = (sinA: number, squash: number) =>
   1 - (1 - squash) * Math.max(0, -sinA) ** 2;
+/**
+ * Occhi sorridenti (carezza e click, vedi setSmile): le guance salgono e coprono la parte
+ * bassa dell'occhio con un arco che sale verso il centro, come una palpebra quando si sorride.
+ * Coordinate normalizzate dell'occhio (ellisse unitaria): il bordo basso è
+ * y = -low + bulge·(1 - x²), cioè -low ai lati e -(low - bulge) al centro.
+ */
+const EYE_LID = { low: 0.86, bulge: 0.24 };
+/** Quanto l'occhio resta pieno fino alla palpebra (esponente: più basso, bordo più ripido) */
+const LID_ROUND = 0.5;
+const lidAt = (x: number) => -EYE_LID.low + EYE_LID.bulge * (1 - x * x);
+/**
+ * Palpebra superiore nel sorriso: scende appena e resta tonda (piatta sembrerebbe
+ * imbronciata), l'occhio si socchiude. Bordo alto: y = top·√(1 - x²) (ellisse unitaria).
+ */
+const EYE_UP = { top: 0.88 };
+const upAt = (x: number) => EYE_UP.top * Math.sqrt(Math.max(0, 1 - x * x));
+/**
+ * Quanto del raggio (0..1) resta scoperto in direzione (cos a, sin a) dell'ellisse unitaria:
+ * 1 dove la palpebra non arriva, meno dove la taglia.
+ */
+function lidReach(cosA: number, sinA: number) {
+  const open = (x: number, y: number) => y > lidAt(x) && y < upAt(x);
+  if (open(cosA, sinA)) return 1;
+  // il centro è tra le due palpebre: bisezione sul primo punto che esce
+  let lo = 0;
+  let hi = 1;
+  for (let k = 0; k < 24; k++) {
+    const m = (lo + hi) / 2;
+    if (open(m * cosA, m * sinA)) lo = m;
+    else hi = m;
+  }
+  return lo;
+}
 /** Quanto la perlina dell'occhio sporge dalla pelle: emerge dal pelo che le sta intorno */
 const EYE_H = 0.19;
 /** Pupilla nera, tonda e piena, dentro il bianco dell'occhio */
@@ -70,6 +103,53 @@ const CHEEKS = [
   new THREE.Vector2(0.55, -0.22),
 ];
 const CHEEK_R = 0.24;
+
+/**
+ * Guance che si sollevano nel sorriso (uSmile, una per lato): sotto gli occhi la testa
+ * si gonfia appena e sale verso l'occhio. Stessa funzione per la pelle e per i gusci
+ * del pelo, così il pelo segue la deformazione. Spostamenti di pochi centesimi del raggio.
+ */
+const CHEEK_LIFT_GLSL = /* glsl */ `
+  uniform vec2 uSmile;
+  uniform vec2 uCheeks[2];
+  vec3 cheekLift(vec3 p) {
+    vec3 d = normalize(p);
+    vec3 off = vec3(0.0);
+    for (int i = 0; i < 2; i++) {
+      // centro un po' più alto e verso il naso della guancia colorata: il volume sale
+      // sotto l'occhio, dove spinge la palpebra
+      vec2 c = uCheeks[i] + vec2(-sign(uCheeks[i].x) * 0.06, 0.08);
+      float w = 1.0 - smoothstep(0.0, 0.36, length(d.xy - c));
+      w = w * w * (3.0 - 2.0 * w);
+      vec3 up = vec3(0.0, 1.0, 0.0) - d * d.y;
+      off += (d * 0.028 + up * 0.03) * w * uSmile[i];
+    }
+    return p + off * smoothstep(0.0, 0.35, d.z);
+  }
+`;
+
+/**
+ * Pavimento (caduta, Pupo.fall.ts): sotto il piano y = uFloorY (mondo) la forma si
+ * appiattisce e si allarga di lato, con un raccordo morbido (niente spigolo). Vale per la
+ * pelle e per i gusci del pelo: all'impatto il pelo di sotto si schiaccia e si apre.
+ * Il corpo sta sull'asse verticale (la radice trasla solo in y): l'allargamento è radiale.
+ */
+const FLOOR_GLSL = /* glsl */ `
+  uniform float uFloorY;
+  uniform mat4 uHeadInv;
+  vec3 floorPress(vec3 p) {
+    vec4 w = modelMatrix * vec4(p, 1.0);
+    const float k = 0.08;
+    float h = clamp(0.5 + 0.5 * (w.y - uFloorY) / k, 0.0, 1.0);
+    float y = mix(uFloorY, w.y, h) + k * h * (1.0 - h);
+    float push = y - w.y;
+    if (push <= 1e-5) return p;
+    w.y = y;
+    float r = length(w.xz);
+    if (r > 1e-4) w.xz += w.xz / r * push * 0.7;
+    return (uHeadInv * w).xyz;
+  }
+`;
 
 export interface Quality {
   body: [number, number];
@@ -110,6 +190,8 @@ export interface FurUniforms {
   uStatic: { value: number };
   /** Intensità dei due lobi del riflesso del pelo: primario (bianco), secondario (colorato) */
   uFurSpec: { value: THREE.Vector2 };
+  /** Sorriso per lato (0..1): palpebre (EYE_LID, EYE_UP) e guance (CHEEK_LIFT_GLSL) */
+  uSmile: { value: THREE.Vector2 };
 }
 
 export interface PupoModel {
@@ -119,6 +201,13 @@ export interface PupoModel {
   eyes: EyeRig[];
   /** Raggio di curvatura della sommità dell'occhio: perno per lo sguardo */
   eyeCurvature: number;
+  /**
+   * Sorriso (0..1) per lato, dal punto di vista del pupo a sinistra dello schermo e a destra:
+   * gli occhi si socchiudono e le guance salgono e si gonfiano appena
+   */
+  setSmile: (left: number, right: number) => void;
+  /** Pavimento (y nel mondo; lontano = nessun effetto): corpo e pelo ci si schiacciano */
+  setFloor: (worldY: number) => void;
   meshes: THREE.Mesh[];
   dispose: () => void;
 }
@@ -148,6 +237,8 @@ function buildDome(
   [rings, seg]: [number, number],
   /** Fattore per il semi-asse verticale della metà bassa (1 = ellisse normale) */
   squashBottom = 1,
+  /** Taglia la parte bassa con la palpebra sorridente (EYE_LID): stessa topologia, per il morph */
+  lid = false,
 ) {
   const positions: number[] = [];
   const uvs: number[] = [];
@@ -157,13 +248,18 @@ function buildDome(
   for (let i = 0; i <= rings; i++) {
     // più anelli vicino al bordo, dove la cupola curva di più
     const rho = 1 - (1 - i / rings) ** 1.6;
-    const h = height * profile(rho);
     for (let j = 0; j <= seg; j++) {
       const a = (j / seg) * Math.PI * 2;
+      const reach = lid ? lidReach(Math.cos(a), Math.sin(a)) : 1;
+      // altezza della pallina intera; vicino alla palpebra si arrotonda e scende sotto
+      // il pelo in una fascia stretta (la pallina non si schiaccia: viene coperta)
+      const h = lid
+        ? height * Math.min(profile(rho * reach), profile(rho) ** LID_ROUND)
+        : height * profile(rho);
       const sy = ry * squashAt(Math.sin(a), squashBottom);
       frontToDir(
-        center.x + Math.cos(a) * rx * rho,
-        center.y + Math.sin(a) * sy * rho,
+        center.x + Math.cos(a) * rx * rho * reach,
+        center.y + Math.sin(a) * sy * rho * reach,
         d,
       );
       const r = base(d) + h;
@@ -296,8 +392,8 @@ export function buildPupo(
           "#include <common>\nvarying vec3 vEyeLocal;",
         )
         .replace(
-          "#include <begin_vertex>",
-          "#include <begin_vertex>\nvEyeLocal = position;",
+          "#include <morphtarget_vertex>",
+          "#include <morphtarget_vertex>\nvEyeLocal = transformed;",
         );
       shader.fragmentShader = shader.fragmentShader
         .replace(
@@ -352,6 +448,29 @@ export function buildPupo(
   const head = new THREE.Group();
   root.add(head);
 
+  // uniformi del sorriso condivise da pelle e pelo (le imposta setSmile)
+  const smileUniforms = {
+    uSmile: { value: new THREE.Vector2() },
+    uCheeks: { value: CHEEKS },
+  };
+  // pavimento della caduta (setFloor): lontanissimo finché il pupo è nella hero
+  const floorUniforms = {
+    uFloorY: { value: -100 },
+    uHeadInv: { value: new THREE.Matrix4() },
+  };
+  bodyMat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, smileUniforms, floorUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>\n${CHEEK_LIFT_GLSL}\n${FLOOR_GLSL}`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\ntransformed = floorPress(cheekLift(transformed));",
+      );
+  };
+  bodyMat.customProgramCacheKey = () => "pupo-pelle-v2";
   const bodyGeo = new THREE.SphereGeometry(1, quality.body[0], quality.body[1]);
   // la pelle segue la stessa sfumatura del pelo, un po' più scura
   const pos = bodyGeo.getAttribute("position");
@@ -363,24 +482,30 @@ export function buildPupo(
   }
   bodyGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   const body = new THREE.Mesh(bodyGeo, bodyMat);
-  const fur = createFur(quality, renderer);
+  const fur = createFur(quality, renderer, smileUniforms.uSmile, floorUniforms);
   head.add(body, fur.mesh);
   const meshes: THREE.Mesh[] = [body];
 
   const skin = () => 0.99;
   const eyeMaterials: THREE.MeshPhysicalMaterial[] = [];
+  const eyeMeshes: THREE.Mesh[] = [];
 
   const eyes: EyeRig[] = EYES.map((eye) => {
-    const eyeGeo = buildDome(
-      eye,
-      EYE_RX,
-      EYE_RY,
-      EYE_H,
-      beadProfile,
-      skin,
-      quality.eye,
-      EYE_SQUASH,
-    );
+    const dome = (lid: boolean) =>
+      buildDome(
+        eye,
+        EYE_RX,
+        EYE_RY,
+        EYE_H,
+        beadProfile,
+        skin,
+        quality.eye,
+        EYE_SQUASH,
+        lid,
+      );
+    const eyeGeo = dome(false);
+    // forma sorridente come morph target: il sorriso va e viene senza ricostruire nulla
+    const smileGeo = dome(true);
     // bianco come una pallina: pieno in alto, un'ombra grigia morbida verso il basso
     // e sul bordo (dove l'occhio affonda nel pelo). Funzioni continue: niente pieghe nel colore.
     const uv = eyeGeo.getAttribute("uv");
@@ -410,6 +535,9 @@ export function buildPupo(
       .setPosition(origin);
     const inverse = frame.clone().invert();
     eyeGeo.applyMatrix4(inverse);
+    smileGeo.applyMatrix4(inverse);
+    eyeGeo.morphAttributes.position = [smileGeo.getAttribute("position")];
+    eyeGeo.morphAttributes.normal = [smileGeo.getAttribute("normal")];
 
     // pupilla a riposo: appena sopra il centro (sguardo dolce); la direzione verso
     // l'utente la aggiunge la scena con setGaze
@@ -437,6 +565,7 @@ export function buildPupo(
     const rig = new THREE.Group();
     frame.decompose(rig.position, rig.quaternion, rig.scale);
     const eyeMesh = new THREE.Mesh(eyeGeo, eyeMat);
+    eyeMeshes.push(eyeMesh);
     rig.add(eyeMesh);
     head.add(rig);
     meshes.push(eyeMesh);
@@ -457,12 +586,28 @@ export function buildPupo(
     fur.strandMap.dispose();
   };
 
+  const setSmile = (left: number, right: number) => {
+    for (const [i, m] of eyeMeshes.entries()) {
+      if (m.morphTargetInfluences)
+        m.morphTargetInfluences[0] = i ? right : left;
+    }
+    smileUniforms.uSmile.value.set(left, right);
+  };
+
+  const setFloor = (worldY: number) => {
+    floorUniforms.uFloorY.value = worldY;
+    head.updateWorldMatrix(true, false);
+    floorUniforms.uHeadInv.value.copy(head.matrixWorld).invert();
+  };
+
   return {
     root,
     head,
     fur: fur.uniforms,
     eyes,
     eyeCurvature,
+    setSmile,
+    setFloor,
     meshes: [...meshes, fur.mesh],
     dispose,
   };
@@ -553,7 +698,12 @@ function bakeStrandMap(renderer: THREE.WebGLRenderer, size: number) {
  * Intorno agli occhi il pelo si accorcia (gli occhi sembrano incastonati nel manto),
  * sotto gli occhi diventa più rosato (guance), sulla sommità è più lungo (ciuffetto).
  */
-function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
+function createFur(
+  quality: Quality,
+  renderer: THREE.WebGLRenderer,
+  smile: { value: THREE.Vector2 },
+  floor: { uFloorY: { value: number }; uHeadInv: { value: THREE.Matrix4 } },
+) {
   const { shells, seg, strandMap: mapSize } = quality.fur;
   const strandMap = bakeStrandMap(renderer, mapSize);
   const geometry = new THREE.SphereGeometry(1, seg[0], seg[1]);
@@ -569,6 +719,10 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
     uEyes: { value: EYES.map((e) => new THREE.Vector2(e.x, e.y)) },
     uEyeR: { value: new THREE.Vector2(EYE_RX, EYE_RY) },
     uEyeSquash: { value: EYE_SQUASH },
+    uEyeLid: { value: new THREE.Vector2(EYE_LID.low, EYE_LID.bulge) },
+    uEyeUp: { value: EYE_UP.top },
+    uSmile: smile,
+    ...floor,
     uCheeks: { value: CHEEKS },
     uCheekR: { value: CHEEK_R },
     uBlush: { value: new THREE.Color("#ff7fbf") },
@@ -605,6 +759,8 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         ${GROOM_GLSL}
         uniform float uTime;
         uniform float uStatic;
+        ${CHEEK_LIFT_GLSL}
+        ${FLOOR_GLSL}
         varying float vFurH;
         varying vec3 vFurDir;
         varying vec3 vStrandT;`,
@@ -615,6 +771,8 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         // altezza del guscio: 0 alla radice, 1 in punta
         vFurH = (float(gl_InstanceID) + 1.0) / uShells;
         vFurDir = normalize(position);
+        // sorriso: le guance salgono e il pelo le segue (radici spostate con la pelle)
+        transformed = cheekLift(transformed);
         // ciuffetto: sulla sommità il pelo è più lungo
         float tuft = 1.0 + 0.8 * smoothstep(0.78, 0.99, vFurDir.y);
         // ondeggiare lento e morbido, diverso per zona
@@ -651,6 +809,8 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         float layBend = mix(bend, vFurH, lay);
         vec3 flow = uFlow * standUp + frizz * 0.9 * max(stat, 0.0);
         transformed += (lie * vFurH + (flow + sway) * bend + comb * layBend) * uLength * tuft * fluff;
+        // pavimento: il pelo di sotto si schiaccia e si apre di lato
+        transformed = floorPress(transformed);
         // direzione del pelo in questo punto: derivata dello spostamento rispetto all'altezza
         vStrandT = normalMatrix * (lie + 2.0 * vFurH * (flow + sway) + comb * mix(2.0 * vFurH, 1.0, lay));
         vGroom = comb;`,
@@ -664,6 +824,9 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         uniform vec2 uEyes[2];
         uniform vec2 uEyeR;
         uniform float uEyeSquash;
+        uniform vec2 uEyeLid;
+        uniform float uEyeUp;
+        uniform vec2 uSmile;
         uniform vec2 uCheeks[2];
         uniform float uCheekR;
         uniform vec3 uBlush;
@@ -738,8 +901,17 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
             // maschera spostata in alto: sotto, il pelo delle guance sale sul bordo
             // dell'occhio e lo "schiaccia" un po', come quando si sorride
             vec2 q = vFurDir.xy - uEyes[i] - vec2(0.0, 0.035);
-            q /= vec2(uEyeR.x, q.y < 0.0 ? uEyeR.y * uEyeSquash : uEyeR.y);
-            float e = length(q);
+            vec2 qs = q / vec2(uEyeR.x, q.y < 0.0 ? uEyeR.y * uEyeSquash : uEyeR.y);
+            q /= uEyeR;
+            float sm = uSmile[i];
+            // sorriso: arco della palpebra bassa (EYE_LID); a riposo sta sotto l'occhio.
+            // Il pelo della guancia sale un po' sopra l'arco e copre il bordo della pallina
+            float lid = -mix(1.4, uEyeLid.x, sm) + uEyeLid.y * sm * (1.0 - q.x * q.x);
+            float e = max(length(qs), 1.0 + (lid + 0.14 * sm - q.y) * 1.2);
+            // palpebra alta (EYE_UP), misurata sull'occhio vero (senza lo spostamento in alto)
+            vec2 qu = (vFurDir.xy - uEyes[i]) / uEyeR;
+            float up = mix(1.4, uEyeUp * sqrt(max(0.0, 1.0 - qu.x * qu.x)), sm);
+            e = max(e, 1.0 + (qu.y - up + 0.1 * sm) * 1.2);
             eyeMask = min(eyeMask, smoothstep(0.98, 1.3, e));
             contact = max(contact, 1.0 - smoothstep(1.0, 1.45, e));
           }
@@ -763,10 +935,12 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         float blush = 0.0;
         if (vFurDir.z > 0.0) {
           for (int i = 0; i < 2; i++) {
-            blush = max(blush, 1.0 - smoothstep(0.0, uCheekR, length(vFurDir.xy - uCheeks[i])));
+            // nel sorriso la guancia si colora appena di più
+            blush = max(blush, (1.0 - smoothstep(0.0, uCheekR, length(vFurDir.xy - uCheeks[i])))
+              * (1.0 + 0.25 * uSmile[i]));
           }
         }
-        diffuseColor.rgb = mix(diffuseColor.rgb, uBlush, blush * 0.7);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uBlush, min(blush * 0.7, 0.88));
         // occlusione: radici appena più scure, punte chiare; piccola variazione per pelo
         float furAO = mix(0.68, 1.04, pow(vFurH / max(strandLen, 1e-3), 0.7));
         gFurTip = smoothstep(0.15, 1.0, vFurH / max(strandLen, 1e-3)) * (1.0 - 0.8 * contact);
@@ -776,7 +950,7 @@ function createFur(quality: Quality, renderer: THREE.WebGLRenderer) {
         diffuseColor.rgb *= 1.0 - 0.35 * contact * (1.0 - vFurH / max(strandLen, 1e-3));`,
       );
   };
-  material.customProgramCacheKey = () => "pupo-fur-v13";
+  material.customProgramCacheKey = () => "pupo-fur-v15";
 
   const mesh = new THREE.InstancedMesh(geometry, material, shells);
   // tutti i gusci hanno matrice identità: lo spostamento lo fa lo shader

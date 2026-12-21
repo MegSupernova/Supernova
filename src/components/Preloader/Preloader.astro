@@ -1,0 +1,80 @@
+---
+/*
+ * Preloader della home. Una linea viola si costruisce da sinistra a destra
+ * seguendo il caricamento reale (src/scripts/loading.ts); il pupo, disegnato come
+ * sticker, la accompagna: normale alla partenza, col pelo arruffato mentre corre,
+ * felice al 100%. In alto resta la navbar con il solo nome.
+ * Al 100% compaiono, in basso al centro, "Entra con l'audio" e "Entra senza audio": il preloader resta
+ * finché non si sceglie, poi la linea taglia lo schermo e le due metà si aprono
+ * sul sito.
+ *
+ * Senza JavaScript non compare: lo attiva lo script in linea qui sotto, prima
+ * che la pagina si disegni.
+ */
+import "./Preloader.scss";
+import RollLink from "../RollLink/RollLink.astro";
+import Sticker from "../Sticker/Sticker.astro";
+import type { PreloaderProps } from "./Preloader.ts";
+
+export interface Props extends PreloaderProps {}
+
+const {
+  enterWithSound = "Entra con l'audio",
+  enterSilent = "Entra senza audio",
+} = Astro.props;
+---
+
+<script is:inline>
+  // prima del primo disegno: il sito resta coperto e fermo finché non si entra
+  document.documentElement.classList.add("is-preloading");
+  // rete di sicurezza: se lo script del preloader non arriva, il sito si mostra lo stesso
+  setTimeout(() => {
+    if (!window.__preloader) document.documentElement.classList.remove("is-preloading");
+  }, 10000);
+</script>
+
+<div class="Preloader" data-preloader>
+  <div class="Preloader__Half Preloader__Half--Top" data-preloader-half></div>
+  <div class="Preloader__Half Preloader__Half--Bottom" data-preloader-half></div>
+
+  <div class="Preloader__Stage">
+    <div class="Preloader__Track" data-preloader-track>
+      <div class="Preloader__Line" data-preloader-line></div>
+      <div class="Preloader__Pupo" data-preloader-pupo data-state="ciao">
+        <div class="Preloader__Hop" data-preloader-hop>
+          <div class="Preloader__Roll" data-preloader-roll>
+            <Sticker mood="ciao" class="Preloader__Sticker Preloader__Sticker--ciao" />
+            <Sticker mood="elettrico" class="Preloader__Sticker Preloader__Sticker--elettrico" />
+            <Sticker mood="coccole" class="Preloader__Sticker Preloader__Sticker--coccole" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- in basso al centro, una sotto l'altra: prima con l'audio, poi senza -->
+    <div class="Preloader__Actions" data-preloader-actions hidden>
+      <!-- l'icona dell'audio della navbar, già accesa, con la scritta sempre visibile -->
+      <button type="button" class="Preloader__Choice Preloader__Sound" data-preloader-enter="sound">
+        <svg class="Preloader__SoundIcon" viewBox="0 0 25 25" aria-hidden="true" focusable="false">
+          <circle class="Preloader__SoundCircle" cx="12.5" cy="12.5" r="12"></circle>
+          <svg x="7" y="0" width="11" height="25">
+            <path
+              class="Preloader__SoundWave"
+              d="M0 12.5 C 2 8.5, 4 8.5, 6 12.5 S 10 16.5, 12 12.5 S 16 8.5, 18 12.5 S 22 16.5, 24 12.5 S 28 8.5, 30 12.5 S 34 16.5, 36 12.5 S 40 8.5, 42 12.5 S 46 16.5, 48 12.5"
+            ></path>
+          </svg>
+        </svg>
+        <span>{enterWithSound}</span>
+      </button>
+      <RollLink label={enterSilent} class="Preloader__Choice" data-preloader-enter="silent" />
+    </div>
+
+  <p class="Preloader__Status" role="status" data-preloader-status>Caricamento del sito</p>
+</div>
+
+<script>
+  import { setupClientPreloader } from "./Preloader.client";
+
+  setupClientPreloader();
+</script>
