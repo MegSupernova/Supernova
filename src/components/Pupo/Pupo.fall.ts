@@ -161,10 +161,11 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
   let prevY = 0;
   let t = 0; // secondi dal grilletto
   let impactT = -1; // primo contatto
-  let lastContactT = -1;
   let wasContact = false;
   let bounceTop = 0; // quota più alta raggiunta dall'ultimo distacco (px sopra il contatto)
   let camStart = 0;
+  let fallFrom = 0; // quota da cui parte la caduta (0 = dalla hero)
+  let fallAgain = false; // mentre risale l'utente è tornato a scendere: ricade
   let returnTop = false; // nel ritorno: arrivato in cima, ora si posa
   let locked = false;
   // molle secondarie: deformazione elastica, dondolio laterale, cenno in avanti
@@ -233,14 +234,24 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
       write();
       return;
     }
+    const phaseBefore = phase;
     phase = "FALL_TRIGGERED";
     t = 0;
-    impactT = lastContactT = -1;
+    impactT = -1;
     impacts = 0;
     wasContact = false;
-    y = prevY = 0;
-    v = hopVelocity(m.g);
+    fallAgain = false;
     camStart = window.scrollY;
+    if (phaseBefore === "RETURN") {
+      // ricade da dov'è: lo slancio verso l'alto si smorza e la gravità lo riprende
+      v *= 0.35;
+    } else {
+      y = prevY = 0;
+      // la pagina è già scesa di molto (scroll veloce): il distacco non si vedrebbe,
+      // cade subito, così entra dall'alto dello schermo
+      v = camStart > 0.3 * window.innerHeight ? 0 : hopVelocity(m.g);
+    }
+    fallFrom = y;
     lock();
     phase = "TAKEOFF";
     loop();
@@ -256,10 +267,23 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
     }
     phase = "RETURN";
     returnTop = false;
+    fallAgain = false;
     t = 0;
     // salto verso l'alto: arriva fermo, in cima, al suo posto nella hero
     v = -Math.sqrt(2 * m.g * Math.max(0, y));
     loop();
+  };
+
+  /** Cade, anche se lo scroll è arrivato in fondo in un colpo solo. Solo se la pagina è
+   *  andata ben oltre il pavimento (ancora, tasto Fine) la caduta non si vedrebbe */
+  const fallOrSettle = (sy: number) => {
+    if (sy > m.camEnd + 0.5 * window.innerHeight) {
+      settleOnFloor();
+      write();
+    } else trigger();
+  };
+  const returnIfAbove = (sy: number) => {
+    if (sy < m.camEnd - 0.6 * window.innerHeight) startReturn();
   };
 
   let lastScrollY = window.scrollY;
@@ -267,16 +291,19 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
     const sy = window.scrollY;
     const delta = sy - lastScrollY;
     lastScrollY = sy;
-    if (phase === "IDLE" && delta > 0) {
+    if (phase === "IDLE" && delta > 0 && sy > 2) {
+      // (sy > 2: il rimbalzo elastico in cima alla pagina non è uno scroll verso il basso)
       measure();
-      // salto lontano (ancora, tasto Fine): niente caduta, è già a terra
-      if (sy >= m.camEnd - 0.1 * window.innerHeight) {
-        settleOnFloor();
-        write();
-      } else trigger();
-    } else if (phase === "LANDED" && sy < m.camEnd - 0.6 * window.innerHeight) {
-      startReturn();
-    }
+      if (document.documentElement.classList.contains("is-preloading")) {
+        // il browser ripristina la posizione sotto il preloader: è già a terra
+        if (sy > m.camEnd * 0.5) {
+          settleOnFloor();
+          write();
+        }
+      } else fallOrSettle(sy);
+    } else if (phase === "RETURN" && delta !== 0) {
+      fallAgain = delta > 0 && sy > 2;
+    } else if (phase === "LANDED") returnIfAbove(sy);
   };
   window.addEventListener("scroll", onScroll, { passive: true });
 
@@ -324,7 +351,6 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
       const side = impacts % 2 ? 1 : -1;
       rollV += side * clamp(vN * 0.09, 0, 0.5);
       pitchV += clamp(vN * 0.12, 0, 0.7);
-      lastContactT = t;
     }
     if (!contact && wasContact && v < 0) {
       // si stacca: il corpo si allunga per un attimo (recupero elastico)
@@ -403,7 +429,10 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
     // così l'accelerazione si sente e il pavimento sale incontro; poi si ferma
     if (locked && phase !== "RETURN") {
       // dal primo contatto la camera è arrivata: i rimbalzi non la muovono
-      const u = impactT >= 0 ? 1 : clamp(yDraw / m.yLand, 0, 1);
+      const u =
+        impactT >= 0
+          ? 1
+          : clamp((yDraw - fallFrom) / (m.yLand - fallFrom), 0, 1);
       setScroll(camStart + (m.camEnd - camStart) * u);
       // la pagina torna libera poco dopo l'impatto: i rimbalzi continuano da soli
       if (impactT >= 0 && t - impactT > 0.45) unlock();
@@ -437,6 +466,9 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
       }
       // interpolazione tra gli ultimi due passi: niente scatti tra fisica e frame
       yDraw = prevY + (y - prevY) * (acc / STEP);
+      // lo scroll può aver cambiato direzione durante la sequenza
+      if (phase === "LANDED") returnIfAbove(window.scrollY);
+      else if (fallAgain && y < 0.6 * m.yLand) fallOrSettle(window.scrollY);
     } else {
       acc = 0;
       yDraw = y;
