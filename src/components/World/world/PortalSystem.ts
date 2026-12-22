@@ -5,11 +5,9 @@ import {
   DESTINATIONS,
   type Destination,
   type PortalPlace,
-  smooth,
 } from "./config";
 import {
   box,
-  CAP_HEIGHT,
   clay,
   cylinder,
   disposeTree,
@@ -17,7 +15,6 @@ import {
   instances,
   mesh,
   roundedRect,
-  text3d,
 } from "./kit";
 
 /*
@@ -38,16 +35,9 @@ export const STENCIL: Record<Destination, number> = {
   contatti: 3,
 };
 
-const LABEL: Record<Destination, string> = {
-  ciao: "Ciao!",
-  lavori: "Lavori",
-  contatti: "Contatti",
-};
-
 interface Architecture {
   opening: THREE.Shape;
   build: (group: THREE.Group) => void;
-  sign: { y: number; z: number; plate: string };
   /** colore di fondo della stanza, dietro a tutto */
   back: string;
 }
@@ -89,7 +79,6 @@ const ARCHITECTURE: Record<Destination, (tall: number) => Architecture> = {
     return {
       opening,
       back: "#ffdfe6",
-      sign: { y: 5.35 + up, z: 0.75, plate: CLR.white },
       build(group) {
         const wall = arch(4.7, 4.65 + up, BASE);
         wall.holes.push(hole(arch(3.3, 3.7 + up, HOLE)));
@@ -148,7 +137,6 @@ const ARCHITECTURE: Record<Destination, (tall: number) => Architecture> = {
     return {
       opening,
       back: "#efe9ff",
-      sign: { y: 5.75 + tall, z: 0.7, plate: CLR.white },
       build(group) {
         // tre cornici sfalsate: ogni strato è una revisione del precedente
         const frames: [number, number, number, number, number, string][] = [
@@ -203,7 +191,6 @@ const ARCHITECTURE: Record<Destination, (tall: number) => Architecture> = {
     return {
       opening,
       back: "#fff0c9",
-      sign: { y: 5.0, z: 0.75, plate: CLR.white },
       build(group) {
         const outer = new THREE.Shape();
         // corpo tondo, con la codina del fumetto a terra
@@ -242,10 +229,8 @@ export interface Portal {
   dest: Destination;
   /** al suo posto nel mondo (sale dalla terra all'apparizione) */
   group: THREE.Group;
-  /** insegna: serve per appoggiarci il bottone HTML */
-  sign: THREE.Object3D;
-  /** mezza larghezza e mezza altezza dell'insegna */
-  signHalf: [number, number];
+  /** apertura nel sistema del portale: ci si appoggia il bottone HTML */
+  door: { half: number; top: number };
   /** superfici cliccabili (facciata e apertura) */
   hit: THREE.Mesh[];
   back: string;
@@ -259,10 +244,6 @@ export function createPortalSystem(
 ) {
   const group = new THREE.Group();
   const portals = {} as Record<Destination, Portal>;
-  const signMats = {} as Record<
-    Destination,
-    { plate: THREE.MeshStandardMaterial; text: THREE.MeshStandardMaterial }
-  >;
   const dots: THREE.Object3D[] = [];
 
   for (const dest of DESTINATIONS) {
@@ -317,59 +298,19 @@ export function createPortalSystem(
     }
     hit.push(write);
 
-    /* ---------- insegna ---------- */
-    const size = 0.74;
-    const text = text3d(LABEL[dest], size, 0.2, 0.025);
-    text.computeBoundingBox();
-    const tw = (text.boundingBox?.max.x ?? 1) - (text.boundingBox?.min.x ?? 0);
-    const h = 1;
-    const w = tw + 0.85;
-    const plateMat = clay(arc.sign.plate, 0.45);
-    const textMat = clay(CLR.ink, 0.5);
-    signMats[dest] = { plate: plateMat, text: textMat };
-    const sign = new THREE.Group();
-    sign.position.set(0, arc.sign.y, arc.sign.z);
-    sign.userData.y = arc.sign.y;
-    sign.add(
-      mesh(
-        extrude(roundedRect(w, h, h / 2), 0.26, 0.08),
-        plateMat,
-        [0, 0, -0.26],
-      ),
-      mesh(text, textMat, [
-        -(
-          ((text.boundingBox?.max.x ?? 0) + (text.boundingBox?.min.x ?? 0)) /
-          2
-        ),
-        (-CAP_HEIGHT * size) / 2,
-        -0.06,
-      ]),
-    );
-    // due perni: l'insegna è avvitata alla facciata, non sospesa
-    for (const x of [-w * 0.26, w * 0.26])
-      g.add(
-        mesh(cylinder(0.055, 0.055, 1.1, 14), clay(CLR.ink, 0.5), [
-          x,
-          arc.sign.y - 0.75,
-          arc.sign.z - 0.16,
-        ]),
-      );
-    g.add(sign);
+    openGeo.computeBoundingBox();
+    const box = openGeo.boundingBox as THREE.Box3;
     group.add(g);
     portals[dest] = {
       dest,
       group: g,
-      sign,
-      signHalf: [w / 2, h / 2],
+      door: { half: box.max.x, top: box.max.y },
       hit,
       back: arc.back,
       focus: 0,
     };
   }
 
-  const plateOn = new THREE.Color(CLR.violet);
-  const textOn = new THREE.Color(CLR.white);
-  const base = new THREE.Color();
   return {
     group,
     portals,
@@ -391,14 +332,8 @@ export function createPortalSystem(
         p.group.visible = t > 0;
         const on = state.selected === dest ? 1 : 0;
         p.focus = THREE.MathUtils.damp(p.focus, on, 9, state.dt);
-        p.sign.position.y =
-          (p.sign.userData.y as number) + (state.still ? 0 : 0.12 * p.focus);
-        p.sign.scale.setScalar(
-          (1 + (state.still ? 0 : 0.07) * p.focus) * smooth(0.6, 1, t) || 1e-3,
-        );
-        const m = signMats[dest];
-        m.plate.color.copy(base.set(CLR.white)).lerp(plateOn, p.focus);
-        m.text.color.copy(base.set(CLR.ink)).lerp(textOn, p.focus);
+        // la porta scelta si fa un po' più grande, da terra
+        p.group.scale.setScalar(1 + (state.still ? 0 : 0.045) * p.focus);
       });
       for (const d of dots) {
         const k = d.userData.bounce as number;

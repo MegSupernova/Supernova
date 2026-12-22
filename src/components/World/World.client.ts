@@ -23,7 +23,7 @@ export function setupClientWorld() {
     if (live) window.dispatchEvent(new CustomEvent("world:go", { detail: d }));
     else {
       pending = d;
-      root.scrollIntoView({ block: "end" });
+      window.dispatchEvent(new CustomEvent("pupo:drop"));
       if (document.querySelector(".Pupo.is-fallback")) openFlat(ui, d);
     }
   };
@@ -88,7 +88,8 @@ export function setupClientWorld() {
 function openFlat(ui: HTMLElement, d: Destination | null) {
   for (const p of ui.querySelectorAll<HTMLElement>("[data-world-panel]")) {
     p.hidden = p.dataset.worldPanel !== d;
-    if (!p.hidden) p.querySelector<HTMLElement>("h3")?.focus();
+    if (!p.hidden)
+      p.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
   }
   const nav = ui.querySelector<HTMLElement>("[data-world-nav]");
   const back = ui.querySelector<HTMLElement>("[data-world-back]");

@@ -1,17 +1,19 @@
+import type { Push } from "./CharacterController";
 import { DESTINATIONS, type Destination } from "./config";
 
 /*
- * Scelta della porta: bottoni HTML veri, appoggiati sulle insegne 3D.
- * La scelta è il focus (o il mouse sopra): le frecce spostano il focus tra i bottoni,
- * INVIO e SPAZIO li premono come qualunque bottone. Chi non vede il 3D ha tre bottoni
- * normali con lo stesso nome.
+ * Scelta della porta: bottoni HTML veri, appoggiati sulle aperture 3D.
+ * Le frecce, tenute premute, portano il pupo lungo le strade fin dentro la porta. Chi non
+ * può tenerle premute ha la stessa cosa in un colpo solo: TAB sceglie la porta (il focus),
+ * INVIO e SPAZIO la confermano, e ci sono le voci del menu.
+ * Con il movimento ridotto le frecce spostano solo il focus tra le porte.
  */
 
 const KEYS: Record<string, Destination | null> = {
   ArrowLeft: "ciao",
   ArrowUp: "lavori",
   ArrowRight: "contatti",
-  ArrowDown: null, // nessuna porta: il pupo torna a guardarti
+  ArrowDown: null, // indietro
 };
 const SCROLL_KEYS = new Set([
   " ",
@@ -31,6 +33,10 @@ export function createPortalNavigation(
     onBack: () => void;
     /** le frecce valgono solo quando i portali sono in scena */
     canChoose: () => boolean;
+    /** le frecce guidano il pupo (altrimenti spostano la scelta) */
+    canDrive: () => boolean;
+    /** è per strada, portato dalle frecce */
+    isDriving: () => boolean;
     /** in viaggio o in una stanza: la pagina non scorre */
     isAway: () => boolean;
   },
@@ -58,6 +64,13 @@ export function createPortalNavigation(
     for (const d of DESTINATIONS)
       buttons[d].classList.toggle("is-selected", d === selected);
     events.onSelect(selected);
+  };
+
+  // frecce premute, l'ultima comanda
+  const held: string[] = [];
+  const letGo = (key?: string) => {
+    if (!key) held.length = 0;
+    else if (held.includes(key)) held.splice(held.indexOf(key), 1);
   };
 
   const abort = new AbortController();
@@ -100,7 +113,8 @@ export function createPortalNavigation(
       if (target.closest?.("input, textarea, select, [contenteditable]"))
         return;
       if (events.isAway()) {
-        if (e.key === "Escape") {
+        // in una stanza la freccia giù fa uscire
+        if (e.key === "Escape" || (e.key === "ArrowDown" && !e.repeat)) {
           e.preventDefault();
           events.onBack();
         } else if (
@@ -110,8 +124,21 @@ export function createPortalNavigation(
           e.preventDefault();
         return;
       }
+      if (e.key === "Escape" && events.isDriving()) {
+        e.preventDefault();
+        letGo();
+        events.onBack();
+        return;
+      }
       if (e.shiftKey || !(e.key in KEYS) || !events.canChoose()) return;
       const d = KEYS[e.key];
+      if (events.canDrive()) {
+        // giù, dal centro del prato: resta un normale scorrimento
+        if (!d && !events.isDriving()) return;
+        e.preventDefault();
+        if (!held.includes(e.key)) held.push(e.key);
+        return;
+      }
       // freccia giù senza una scelta attiva: resta un normale scorrimento
       if (!d && !selected) return;
       e.preventDefault();
@@ -123,8 +150,18 @@ export function createPortalNavigation(
     { signal },
   );
 
+  window.addEventListener("keyup", (e) => letGo(e.key), { signal });
+  // la finestra perde il focus: il tasto rilasciato altrove non si saprebbe
+  window.addEventListener("blur", () => letGo(), { signal });
+  document.addEventListener("visibilitychange", () => letGo(), { signal });
+
   const api = {
     buttons,
+    /** dove spingono le frecce adesso */
+    get push(): Push {
+      const key = held[held.length - 1];
+      return key ? (KEYS[key] ?? "back") : null;
+    },
     get selected() {
       return selected;
     },
@@ -137,13 +174,14 @@ export function createPortalNavigation(
       hovered = focused = null;
       refresh();
     },
-    /** In viaggio verso una stanza: spariscono i bottoni, il focus va al titolo della stanza */
-    enter(d: Destination) {
+    /** In viaggio verso una stanza: spariscono i bottoni, il focus va al titolo della stanza
+     *  (sempre, se ci si è arrivati con le frecce) */
+    enter(d: Destination, byKeys = false) {
       ui.dataset.place = d;
       const hadFocus = nav?.contains(document.activeElement) ?? false;
       for (const other of DESTINATIONS) panels[other].hidden = other !== d;
       if (back) back.hidden = false;
-      if (hadFocus)
+      if (hadFocus || byKeys)
         panels[d]
           .querySelector<HTMLElement>("h3")
           ?.focus({ preventScroll: true });

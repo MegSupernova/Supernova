@@ -170,6 +170,11 @@ export function createWorldDirector(
   const cam = createCameraController(() => layout);
   let wanted: Destination | null = null; // scelta fatta prima che il mondo sia pronto
   const hero = createCharacterController(() => paths, {
+    onEnter(d) {
+      leftFrom = d;
+      lock();
+      nav.enter(d, true);
+    },
     onArrive(d) {
       nav.arrived(d);
     },
@@ -184,7 +189,9 @@ export function createWorldDirector(
   let leftFrom: Destination | null = null;
   let selected: Destination | null = null;
 
-  const away = () => hero.mode !== "meadow";
+  const driving = () => hero.mode === "driving";
+  /** in viaggio da solo o in una stanza */
+  const away = () => hero.mode !== "meadow" && !driving();
   const nav = createPortalNavigation(ui, {
     onSelect(d) {
       selected = d;
@@ -194,6 +201,8 @@ export function createWorldDirector(
     onConfirm: (d) => confirm(d),
     onBack: () => goHome(),
     canChoose: () => active && intro > 0.75 && keep > 0.9 && !away(),
+    canDrive: () => !still(),
+    isDriving: driving,
     isAway: away,
   });
 
@@ -232,8 +241,16 @@ export function createWorldDirector(
       toMeadow();
       return;
     }
-    if (hero.dest === d && hero.mode !== "leaving") return;
-    if (away()) {
+    if (hero.dest === d && hero.mode !== "leaving" && !driving()) return;
+    if (driving() && hero.dest === d) {
+      // era già per strada: da qui prosegue da solo
+      leftFrom = d;
+      lock();
+      nav.enter(d);
+      hero.finish();
+      return;
+    }
+    if (hero.dest) {
       wanted = d;
       goHome(d);
       return;
@@ -251,7 +268,7 @@ export function createWorldDirector(
     stage.invalidate();
   }
   function goHome(next: Destination | null = null) {
-    if (!away()) return;
+    if (!hero.dest) return;
     wanted = next;
     if (still()) {
       cut(() => {
@@ -266,12 +283,9 @@ export function createWorldDirector(
     } else hero.leave();
     stage.invalidate();
   }
-  const pageBottom = () =>
-    document.documentElement.scrollHeight - window.innerHeight;
+  /** La stessa discesa che parte con lo scroll: la pagina la muove la caduta */
   function toMeadow() {
-    const l = getLenis();
-    if (l) l.scrollTo(pageBottom(), { duration: 0.8 });
-    else window.scrollTo({ top: pageBottom() });
+    window.dispatchEvent(new CustomEvent("pupo:drop"));
   }
 
   /* ---------- la tela: dal riquadro del pupo a tutta la sezione, e ritorno ---------- */
@@ -291,7 +305,7 @@ export function createWorldDirector(
     canvas.style.height = `${view}px`;
     renderer.setSize(W, view, false);
     // telefono ruotato: la disposizione cambia. In viaggio si aspetta il ritorno
-    if (layoutFor(W / H) !== layout && !away() && planted) {
+    if (layoutFor(W / H) !== layout && !hero.dest && planted) {
       plant();
       if (wantPortals) build();
     }
@@ -308,7 +322,7 @@ export function createWorldDirector(
     if (!active) return;
     active = false;
     intro = 0;
-    if (away()) {
+    if (hero.dest) {
       hero.place(null);
       cam.snap(0);
       nav.leave(null);
@@ -362,7 +376,7 @@ export function createWorldDirector(
     }
   };
 
-  /* ---------- mouse sui portali (non solo sulle insegne) ---------- */
+  /* ---------- mouse sui portali ---------- */
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const portalAt = (e: PointerEvent | MouseEvent): Destination | null => {
@@ -436,27 +450,27 @@ export function createWorldDirector(
     camera.updateMatrixWorld();
   };
 
-  /** Bottoni HTML sopra le insegne 3D */
-  const placeButtons = (portals: PortalSystem) => {
+  /** Bottoni HTML sopra le aperture 3D */
+  const placeButtons = (portals: PortalSystem, lift: number) => {
     for (const d of DESTINATIONS) {
-      const { sign, signHalf } = portals.portals[d];
+      const { group, door } = portals.portals[d];
       let x0 = 1e9;
       let x1 = -1e9;
       let y0 = 1e9;
       let y1 = -1e9;
-      sign.updateWorldMatrix(true, false);
+      group.updateWorldMatrix(true, false);
       for (const sx of [-1, 1])
-        for (const sy of [-1, 1]) {
+        for (const y of [0, door.top]) {
           corner
-            .set(sx * signHalf[0], sy * signHalf[1], 0.1)
-            .applyMatrix4(sign.matrixWorld)
+            .set(sx * door.half, y, 0.1)
+            .applyMatrix4(group.matrixWorld)
             .project(camera);
-          const x = (corner.x * 0.5 + 0.5) * W;
-          const y = (0.5 - corner.y * 0.5) * H;
-          x0 = Math.min(x0, x);
-          x1 = Math.max(x1, x);
-          y0 = Math.min(y0, y);
-          y1 = Math.max(y1, y);
+          const px = (corner.x * 0.5 + 0.5) * W;
+          const py = (0.5 - corner.y * 0.5) * view - lift;
+          x0 = Math.min(x0, px);
+          x1 = Math.max(x1, px);
+          y0 = Math.min(y0, py);
+          y1 = Math.max(y1, py);
         }
       // mai più piccoli di 44 px: si toccano bene anche da lontano
       const w = Math.max(44, x1 - x0);
@@ -485,7 +499,7 @@ export function createWorldDirector(
         : 0
       : smooth(0.46 * vh, 0.04 * vh, top);
     // quasi in cima: se la pagina si sposta mentre si è in una stanza si torna al prato
-    if (away() && top > 0.3 * vh) {
+    if (hero.dest && top > 0.3 * vh) {
       hero.place(null);
       cam.snap(0);
       nav.leave(null);
@@ -499,11 +513,14 @@ export function createWorldDirector(
       ? Number(ready)
       : Math.min(1, Math.max(0, (t - 0.45) / 2.3)) * keep;
     const pull = still() ? 1 : easeInOut(Math.min(1, t / 2.6)) * keep;
-    if (!still() && (intro < 1 || away())) stage.invalidate();
+    if (!still() && (intro < 1 || hero.dest)) stage.invalidate();
 
     const open = intro > 0.75 && keep > 0.9;
     ui.classList.toggle("is-open", open);
-    if (open && wanted && !away()) {
+    // per strada con le frecce e si torna su con la pagina: rotola a casa
+    if (driving() && top > 0.03 * vh) hero.leave();
+    if (!still()) hero.steer(open && !wanted ? nav.push : null);
+    if (open && wanted && !hero.dest) {
       const w = wanted;
       wanted = null;
       confirm(w);
@@ -527,7 +544,7 @@ export function createWorldDirector(
     pose.moving = hero.busy;
     // quanto è girato rispetto a chi guarda: oltre un po' non può più guardarti
     pose.turned = Math.min(1, Math.abs(Math.sin(hero.yaw / 2)) * 1.6);
-    pose.gaze.set(0, selected && !away() ? 0.1 : 0.02);
+    pose.gaze.set(0, selected && !hero.dest ? 0.1 : 0.02);
     const path = hero.dest ? paths[hero.dest] : null;
     const heading = path ? path.at(hero.s).heading : 0;
     // aria contraria al movimento: il pelo resta indietro
@@ -545,7 +562,7 @@ export function createWorldDirector(
       path,
       view: hero.dest ? specs[hero.dest].view : null,
       arrived: hero.mode === "inside",
-      selected: away() ? null : selected,
+      selected: hero.dest ? null : selected,
       aspect: W / H,
       still: still(),
     });
@@ -609,7 +626,7 @@ export function createWorldDirector(
         still: still(),
       });
     }
-    if (portals) placeButtons(portals);
+    if (portals) placeButtons(portals, lift);
     return pose;
   };
 

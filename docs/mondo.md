@@ -26,7 +26,7 @@ Le misure sono in `world/config.ts`. Sotto il rapporto 1:1 si usa la disposizion
 - **Lavori** Tre cornici sfalsate, come revisioni dello stesso foglio. Dentro, un limbo da studio con PORTFOLIO in lettere vere (MuseoModerno ExtraBold). Dalla reference Behance viene l'idea dell'oggetto-personaggio al posto della prima o e dei pochi accenti di colore su lettere nere; il pupino è estruso con lo stesso spessore e la stessa linea di base delle lettere.
 - **Contatti** Un fumetto con la codina. Dentro, una stanza tonda, predisposta.
 
-Linguaggio comune: superfici opache come argilla, spigoli smussati, palette del pupo, luce calda da sinistra, insegne uguali.
+Linguaggio comune: superfici opache come argilla, spigoli smussati, palette del pupo, luce calda da sinistra.
 
 ## 4. Proposte per Contatti
 
@@ -43,11 +43,13 @@ I plastici delle quattro idee sono nella stanza, sui piedistalli.
 
 ## 5. Navigazione e movimento
 
-- La scelta è il focus dei bottoni HTML appoggiati sulle insegne. Frecce: sinistra Ciao!, su Lavori, destra Contatti, giù toglie la scelta. INVIO, SPAZIO, clic o tocco confermano. Vanno bene anche il clic sulla facciata e le voci del menu.
-- Stati del pupo (`CharacterController`): `meadow`, `turning`, `rolling`, `inside`, `leaving`. Confermata la porta va da solo.
+- Le frecce, tenute premute, portano il pupo: sinistra verso Ciao!, su verso Lavori, destra verso Contatti. Per strada la freccia opposta (o giù) torna indietro; lasciandole il pupo si ferma dov'è. Passata la soglia entra da solo; nella stanza la freccia giù fa uscire.
+- Alternativa senza tenere premuto: TAB sulle porte e INVIO o SPAZIO, un clic o un tocco sulla porta, le voci del menu. I bottoni HTML sono appoggiati sulle aperture.
+- Stati del pupo (`CharacterController`): `meadow`, `driving` (frecce), `turning`, `rolling`, `inside`, `leaving`. Confermata la porta va da solo.
 - Il rotolamento è strada diviso raggio, con giri interi sul percorso: nessuno slittamento e arrivo dritto.
 - In viaggio e nelle stanze la pagina è ferma. Si esce con "Torna sul prato" o Esc.
-- Movimento ridotto: niente viaggio, si cambia stanza con una dissolvenza.
+- Dal menu, stando nella hero, parte la stessa caduta dello scroll (evento `pupo:drop`).
+- Movimento ridotto: le frecce spostano solo il focus tra le porte; niente viaggio, si cambia stanza con una dissolvenza.
 - Senza WebGL: tre pillole che aprono il testo della stanza.
 
 ## 6. Scelte tecniche

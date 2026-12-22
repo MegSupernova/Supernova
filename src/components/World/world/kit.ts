@@ -161,21 +161,6 @@ export function letters3d(
   });
 }
 
-/** Testo in una geometria sola */
-export function text3d(
-  text: string,
-  size: number,
-  depth: number,
-  bevel: number,
-) {
-  return merge(
-    letters3d(text, size, depth, bevel, { curveSegments: 6 }).map(
-      ({ geometry, x }) =>
-        (geometry as THREE.BufferGeometry).translate(x, 0, 0),
-    ),
-  );
-}
-
 /** Istanze da una lista di trasformazioni (e colori) */
 export function instances(
   geometry: THREE.BufferGeometry,

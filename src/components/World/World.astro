@@ -2,7 +2,7 @@
 /*
  * Il mondo del pupo: dopo la caduta cresce un prato con tre portali (ciao!, lavori,
  * contatti). Il 3D è in ./world (si carica dopo la prima schermata); qui c'è la parte
- * accessibile: i bottoni veri appoggiati sulle insegne, i testi delle stanze, il ritorno.
+ * accessibile: i bottoni veri appoggiati sulle porte, i testi delle stanze, il ritorno.
  * Senza WebGL i bottoni sono normali pillole e aprono il testo della stanza.
  */
 import "./World.scss";
@@ -46,7 +46,8 @@ const doors = [
         ))
       }
       <p class="World__Hint" id="mondo-aiuto">
-        <span class="World__HintKeys">Scegli una porta: frecce e invio, o un clic</span>
+        <span class="World__HintKeys">Porta il pupo in una stanza: frecce, o un clic su una porta</span>
+        <span class="World__HintStill">Scegli una porta: frecce e invio, o un clic</span>
         <span class="World__HintTouch">Tocca una porta</span>
       </p>
     </div>

@@ -175,6 +175,7 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
   let camStart = 0;
   let fallFrom = 0; // quota da cui parte la caduta (0 = dalla hero)
   let fallAgain = false; // mentre risale l'utente è tornato a scendere: ricade
+  let dropAsked = false; // il menu ha chiesto di scendere mentre risaliva
   let returnTop = false; // nel ritorno: arrivato in cima, ora si posa
   let locked = false;
   // molle secondarie: deformazione elastica, dondolio laterale, cenno in avanti
@@ -250,7 +251,7 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
     impactT = -1;
     impacts = 0;
     wasContact = false;
-    fallAgain = false;
+    fallAgain = dropAsked = false;
     camStart = window.scrollY;
     if (phaseBefore === "RETURN") {
       // ricade da dov'è: lo slancio verso l'alto si smorza e la gravità lo riprende
@@ -296,6 +297,21 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
     if (sy < m.camEnd - 0.6 * window.innerHeight) startReturn();
   };
 
+  /** Discesa chiesta da un comando (menu): la stessa caduta che parte con lo scroll */
+  const onDrop = () => {
+    measure();
+    if (phase === "IDLE") {
+      fallOrSettle(window.scrollY);
+      if (reducedMotion.matches) setScroll(m.camEnd);
+    } else if (phase === "RETURN") dropAsked = true;
+    else if (phase === "LANDED") {
+      const l = lenis();
+      if (l) l.scrollTo(m.camEnd, { duration: 0.8 });
+      else window.scrollTo(0, m.camEnd);
+    }
+  };
+  window.addEventListener("pupo:drop", onDrop);
+
   let lastScrollY = window.scrollY;
   const onScroll = () => {
     const sy = window.scrollY;
@@ -318,8 +334,14 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
   window.addEventListener("scroll", onScroll, { passive: true });
 
   const onResize = () => {
+    const wasThere = Math.abs(window.scrollY - m.camEnd) < 4;
     measure();
-    if (phase === "LANDED") settleOnFloor();
+    if (phase === "LANDED") {
+      settleOnFloor();
+      // era sul prato: ci resta anche con la nuova altezza
+      // (scroll nativo: Lenis qui ha ancora il limite di prima)
+      if (wasThere) window.scrollTo(0, m.camEnd);
+    }
     write();
   };
   const ro = new ResizeObserver(onResize);
@@ -478,7 +500,8 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
       yDraw = prevY + (y - prevY) * (acc / STEP);
       // lo scroll può aver cambiato direzione durante la sequenza
       if (phase === "LANDED") returnIfAbove(window.scrollY);
-      else if (fallAgain && y < 0.6 * m.yLand) fallOrSettle(window.scrollY);
+      else if ((fallAgain || dropAsked) && y < 0.6 * m.yLand)
+        fallOrSettle(window.scrollY);
     } else {
       acc = 0;
       yDraw = y;
@@ -557,6 +580,7 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
       cancelAnimationFrame(raf);
       unlock();
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pupo:drop", onDrop);
       ro.disconnect();
     },
   };

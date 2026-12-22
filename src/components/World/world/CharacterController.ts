@@ -10,31 +10,44 @@ import type { WorldPath } from "./WorldPath";
  * sopra e si ferma nella stanza. Confermata la destinazione va da solo fino in fondo.
  *
  *   meadow   sulla radura; se c'è una scelta si gira a guardarla
+ *   driving  lo portano le frecce: avanti, indietro, fermo dove lo si lascia
  *   turning  confermata: si orienta verso la strada
  *   rolling  in viaggio verso la stanza
  *   inside   arrivato, si volta verso chi guarda
  *   leaving  torna indietro per la stessa strada
  */
 export type CharacterMode =
-  "meadow" | "turning" | "rolling" | "inside" | "leaving";
+  "meadow" | "driving" | "turning" | "rolling" | "inside" | "leaving";
 
 const V_MAX = 8.2; // raggi al secondo
 const ACCEL = 7.5;
 const BRAKE = 7;
+const V_DRIVE = 6.4; // con le frecce: un po' più piano, si guida meglio
+const THRESHOLD = 0.7; // da qui alla porta entra da solo
 const PI = Math.PI;
 
 /** Differenza d'angolo più corta */
 const arc = (from: number, to: number) =>
   ((((to - from + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI;
 
+/** Freccia premuta: verso una porta, indietro, nessuna */
+export type Push = Destination | "back" | null;
+
 export function createCharacterController(
   paths: () => Record<Destination, WorldPath>,
-  events: { onArrive: (d: Destination) => void; onHome: () => void },
+  events: {
+    /** passata la soglia guidando: da qui finisce lui */
+    onEnter: (d: Destination) => void;
+    onArrive: (d: Destination) => void;
+    onHome: () => void;
+  },
 ) {
   const rolling = createRollingAnimation();
   let mode: CharacterMode = "meadow";
   let dest: Destination | null = null;
   let selected: Destination | null = null;
+  let push: Push = null;
+  let idle = 0; // secondi senza frecce
   let s = 0;
   let v = 0;
   let yaw = 0;
@@ -76,7 +89,12 @@ export function createCharacterController(
       return yaw;
     },
     get busy() {
-      return mode === "turning" || mode === "rolling" || mode === "leaving";
+      return (
+        mode === "turning" ||
+        mode === "rolling" ||
+        mode === "leaving" ||
+        (mode === "driving" && (!!push || Math.abs(v) > 0.05))
+      );
     },
     position() {
       if (!dest) return { x: 0, z: 0 };
@@ -85,6 +103,22 @@ export function createCharacterController(
     },
     select(d: Destination | null) {
       selected = d;
+    },
+    /** Frecce tenute premute, a ogni frame */
+    steer(p: Push) {
+      push = p;
+      if (mode !== "meadow" || !p || p === "back") return;
+      dest = p;
+      mode = "driving";
+      s = v = 0;
+      idle = 0;
+    },
+    /** Da dove l'hanno lasciato le frecce prosegue da solo fino alla stanza */
+    finish() {
+      if (mode !== "driving" || !dest) return;
+      lastHeading = paths()[dest].at(s).heading;
+      mode = "rolling";
+      since = 0;
     },
     go(d: Destination) {
       if (mode !== "meadow") return false;
@@ -96,7 +130,7 @@ export function createCharacterController(
       return true;
     },
     leave() {
-      if (mode === "inside" || mode === "rolling" || mode === "turning") {
+      if (mode !== "meadow" && mode !== "leaving") {
         mode = "leaving";
         since = 0;
       }
@@ -126,7 +160,38 @@ export function createCharacterController(
       } else {
         const radius = rollRadius(path.length);
         const heading = path.at(s).heading;
-        if (mode === "turning") {
+        if (mode === "driving") {
+          // sulla strada di una porta: la sua freccia e quella in su vanno avanti,
+          // le altre riportano indietro (e dal centro si prende un'altra strada)
+          const ahead = push === dest || push === "lavori";
+          idle = push ? 0 : idle + dt;
+          const strayed = !push && s < 0.3 && idle > 0.5; // appena mosso: si rimette
+          turnTo(heading, dt, 70);
+          // parte solo quando è girato dalla parte giusta
+          const aligned = Math.max(0, Math.cos(arc(yaw, heading))) ** 2;
+          const limit = Math.sqrt(2 * BRAKE * Math.max(0, s)) + 0.04;
+          const goal = !push
+            ? strayed
+              ? -Math.min(1, limit)
+              : 0
+            : ahead
+              ? V_DRIVE * (s < 0.5 ? aligned : 1)
+              : -Math.min(V_DRIVE, limit);
+          // spinta decisa, poi per inerzia rotola ancora un po'
+          const rate = !push ? 10 : goal * v < 0 ? 16 : 9;
+          v += clamp(goal - v, -rate * dt, rate * dt);
+          if (v < 0) v = Math.max(v, -limit);
+          s += v * dt;
+          if (s <= 0.004 && (v < 0 || (strayed && s <= 0.004))) {
+            s = v = 0;
+            mode = "meadow";
+            dest = null;
+            events.onHome();
+          } else if (s > path.door - THRESHOLD) {
+            api.finish();
+            events.onEnter(dest);
+          }
+        } else if (mode === "turning") {
           turnTo(heading, dt, 40);
           lastHeading = heading;
           if (Math.abs(arc(yaw, heading)) < 0.12 || since > 1.4) {
@@ -159,6 +224,11 @@ export function createCharacterController(
         } else if (mode === "inside") {
           // prima si assesta, poi si volta
           if (since > 0.35) turnTo(api.facing(dest), dt, 18);
+        } else if (v > 0) {
+          // stava andando avanti: prima frena
+          v = Math.max(0, v - 16 * dt);
+          s += v * dt;
+          since = 0;
         } else {
           // indietro: si rimette sulla strada e rotola all'inverso, verso chi guarda
           if (Math.abs(arc(yaw, heading)) > 0.14 && v === 0 && since < 1.3) {

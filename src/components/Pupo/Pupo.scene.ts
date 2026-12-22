@@ -558,7 +558,8 @@ export function createPupoScene(
     // cerca i link: la testa si gira verso l'elemento, gli occhi lo guardano
     if (focusEl?.isConnected) {
       const r = focusEl.getBoundingClientRect();
-      const c = canvas.getBoundingClientRect();
+      // in aria la tela è già tutto lo schermo: si guarda dal riquadro del pupo
+      const c = (fallState?.grounded ? canvas : root).getBoundingClientRect();
       const cx = r.left + r.width / 2;
       const cy = r.top + r.height / 2;
       pointerTarget.set(

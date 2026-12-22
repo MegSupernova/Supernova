@@ -1,5 +1,5 @@
 // Il mondo occupa tutta la sezione d'arrivo. Finché il 3D non c'è (o se non può partire)
-// i bottoni sono pillole normali; con .is-live si appoggiano, trasparenti, sulle insegne.
+// i bottoni sono pillole normali; con .is-live si appoggiano, trasparenti, sulle porte.
 .World {
   position: absolute;
   inset: 0;
@@ -103,13 +103,15 @@
     }
   }
 
-  // sull'insegna 3D: il bottone è trasparente, il testo resta per chi non la vede
+  // sull'apertura 3D: il bottone è trasparente e il mouse passa alla tela, che riconosce
+  // la porta; restano il nome per gli screen reader e il focus da tastiera
   &__Ui.is-live &__Door {
     position: absolute;
     top: 0;
     left: 0;
     padding: 0;
     background: none;
+    pointer-events: none;
     visibility: hidden;
   }
 
@@ -119,7 +121,7 @@
 
   &__Ui.is-live &__Door:focus-visible {
     outline-offset: 5px;
-    border-radius: 99rem;
+    border-radius: var(--radius);
   }
 
   &__Ui.is-live &__DoorLabel {
@@ -153,12 +155,24 @@
     translate: -50% 0;
   }
 
-  &__HintTouch {
+  &__HintTouch,
+  &__HintStill {
     display: none;
   }
 
-  @media (pointer: coarse) {
+  @media (prefers-reduced-motion: reduce) {
     &__HintKeys {
+      display: none;
+    }
+
+    &__HintStill {
+      display: inline;
+    }
+  }
+
+  @media (pointer: coarse) {
+    &__HintKeys,
+    &__HintStill {
       display: none;
     }
 
