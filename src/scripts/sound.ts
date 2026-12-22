@@ -127,6 +127,12 @@ export function setupSound() {
   } catch {
     enabled = false;
   }
+  // l'interruttore può essersi disegnato prima di questa lettura: va riallineato, o
+  // entrando con l'audio già acceso dalla visita precedente resterebbe spento
+  if (enabled)
+    window.dispatchEvent(
+      new CustomEvent("sound:change", { detail: { enabled } }),
+    );
 
   // il contesto audio nasce (o si sblocca) solo dentro un gesto dell'utente
   const unlock = () => {
@@ -167,6 +173,8 @@ function wake() {
     master = ctx.createGain();
     master.gain.value = 0;
     master.connect(ctx.destination);
+    // il contesto nasce al primo gesto: chi aspettava per suonare ora può (ambience.ts)
+    window.dispatchEvent(new CustomEvent("sound:ready"));
   }
   window.clearTimeout(suspendTimer);
   const ac = ctx;

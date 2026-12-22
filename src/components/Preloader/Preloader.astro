@@ -22,11 +22,19 @@ const {
   enterWithSound = "Entra con l'audio",
   enterSilent = "Entra senza audio",
 } = Astro.props;
+
+// In sviluppo il preloader si salta: si entra subito, senza scelta dell'audio.
+// Per vederlo: `/?preloader` (o `/?lento=8`). Nella build c'è sempre.
+const skippable = import.meta.env.DEV;
 ---
 
-<script is:inline>
+<script is:inline define:vars={{ skippable }}>
+  // a ogni caricamento si parte dalla hero, non da dove si era rimasti
+  history.scrollRestoration = "manual";
+  window.scrollTo(0, 0);
   // prima del primo disegno: il sito resta coperto e fermo finché non si entra
-  document.documentElement.classList.add("is-preloading");
+  if (!skippable || /[?&](preloader|lento)\b/.test(location.search))
+    document.documentElement.classList.add("is-preloading");
   // rete di sicurezza: se lo script del preloader non arriva, il sito si mostra lo stesso
   setTimeout(() => {
     if (!window.__preloader) document.documentElement.classList.remove("is-preloading");

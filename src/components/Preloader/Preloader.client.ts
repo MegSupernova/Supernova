@@ -1,6 +1,11 @@
 import gsap from "gsap";
 import { getLenis } from "../../scripts/lenis";
-import { loadProgress, loadTask, onLoadProgress } from "../../scripts/loading";
+import {
+  expectTask,
+  loadProgress,
+  loadTask,
+  onLoadProgress,
+} from "../../scripts/loading";
 import { playEnter, setSound } from "../../scripts/sound";
 
 declare global {
@@ -52,6 +57,9 @@ export function setupClientPreloader() {
   ];
   for (const el of covered) el.inert = true;
 
+  // il pupo apre il suo compito poco dopo: il posto si tiene da subito, altrimenti la media
+  // parte alta e poi si ferma ad aspettarlo
+  expectTask("pupo", 5);
   trackFirstScreen(root);
   if (import.meta.env.DEV) simulateSlowNetwork();
 
@@ -76,13 +84,22 @@ export function setupClientPreloader() {
   let segment: Animation[] = [];
   let finished = false;
 
+  // Il compositore va avanti anche quando il thread principale è bloccato (scena 3D, shader),
+  // l'orologio delle animazioni letto da qui no: senza rimetterlo all'ora vera il tratto
+  // nuovo partirebbe più indietro di quello che si vede, e la linea sembrerebbe ricominciare.
+  const catchUp = () => {
+    for (const a of segment)
+      if (a.startTime != null && a.playState === "running")
+        a.currentTime = performance.now() - Number(a.startTime);
+  };
   const shownNow = () => {
     const progress = segment[0]?.effect?.getComputedTiming().progress;
     return progress == null ? to : from + (to - from) * progress;
   };
 
   const run = (target: number) => {
-    from = shownNow();
+    catchUp();
+    from = Math.max(from, shownNow());
     to = target;
     const timing: KeyframeAnimationOptions = {
       duration: Math.max(MIN_SEGMENT, (to - from) / SPEED) * 1000,
@@ -125,11 +142,18 @@ export function setupClientPreloader() {
   };
   window.addEventListener("resize", onResize);
 
-  const stopListening = onLoadProgress(() => {
+  // un tratto nuovo al massimo per frame, all'inizio del frame: chi avvisa sta spesso per
+  // bloccare il thread, e il tratto resterebbe in attesa
+  let queued = 0;
+  const follow = () => {
+    queued = 0;
     const target = Math.min(1, loadProgress());
-    if (target > to) run(target);
+    if (target > to && !finished) run(target);
+  };
+  const stopListening = onLoadProgress(() => {
+    if (!queued) queued = requestAnimationFrame(follow);
   });
-  run(Math.min(1, loadProgress()));
+  queued = requestAnimationFrame(follow);
 
   // lo sticker arruffato appena parte (solo lettura, nessuno stile per frame)
   const tick = () => {
@@ -272,7 +296,13 @@ export function setupClientPreloader() {
         start.focus({ preventScroll: true });
       }
     }
-    getLenis()?.start();
+    // il prato si sta ancora preparando (dispositivi lenti): si scorre appena c'è,
+    // il pupo non deve cadere nel vuoto
+    if (html.classList.contains("is-growing"))
+      window.addEventListener("world:grown", () => getLenis()?.start(), {
+        once: true,
+      });
+    else getLenis()?.start();
     window.dispatchEvent(new CustomEvent("site:enter"));
   }
 

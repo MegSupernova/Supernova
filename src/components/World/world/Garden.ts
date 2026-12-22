@@ -7,21 +7,31 @@ import {
   bigFlower,
   blend,
   canopyLeaf,
+  daisy,
   join,
+  lavender,
   plantMaterial,
+  rosemary,
   solid,
-  succulent,
   tulip,
 } from "./flora";
+import {
+  type Accent,
+  footprints,
+  type GardenPlan,
+  type Leafage,
+  type Petal,
+  type Tone,
+  type TreeKind,
+  type TreeTone,
+} from "./gardenPlan";
 import { clay, disposeTree, instances } from "./kit";
-import { portalToWorld, type WorldPath } from "./WorldPath";
+import type { WorldPath } from "./WorldPath";
 
 /*
- * Il giardino: alberi, cespugli, tulipani, fiori grandi, foglie ornamentali, piante grasse.
- *
- * Non è una semina a caso: ogni gruppo ha un posto scelto (accanto alle strade, ai lati
- * delle facciate, lungo il ruscello, sulla duna) e intorno alla radura l'erba resta libera.
- * Dentro al gruppo il caso decide solo le piccole differenze. Tutto per istanze.
+ * Il giardino messo a dimora: prende il progetto (`gardenPlan.ts`: cosa, dove e perché) e
+ * ne fa alberi, cespugli, aromatiche, tulipani, margherite, foglie ornamentali.
+ * Dentro a ogni gruppo il caso decide solo le piccole differenze. Tutto per istanze.
  */
 
 type Items = Parameters<typeof instances>[2];
@@ -33,6 +43,7 @@ export interface Ground {
   open: (x: number, z: number) => boolean;
   /** distanza dal bagnasciuga: negativa a terra */
   coast: (x: number, z: number) => number;
+  paths: Record<Destination, WorldPath>;
 }
 
 /** Palla di una chioma: centro e raggi */
@@ -41,26 +52,51 @@ interface Lobe {
   r: THREE.Vector3;
 }
 
-const GREEN = ["#7fbf8b", "#93cf93", "#6db187"];
-const LILAC = ["#c6b0f2", "#b79fe9", "#d8c7fa"];
-const BLUE = ["#6fb5a4", "#86c7b2", "#5fa596"];
-const OLIVE = ["#b3cf7c", "#c6dc90", "#9dc074"];
+const SHRUB: Record<Tone, string[]> = {
+  verde: ["#7fbf8b", "#93cf93", "#6db187"],
+  lilla: ["#c6b0f2", "#b79fe9", "#d8c7fa"],
+  blu: ["#6fb5a4", "#86c7b2", "#5fa596"],
+  oliva: ["#a9c47a", "#bdd48c", "#93b56f"],
+};
+const PETAL: Record<Petal, string[]> = {
+  rosaChiaro: ["#ffb8da", "#ffc6e1"],
+  rosaScuro: ["#ee4f9a", "#f762a8"],
+  rosso: ["#f2564f", "#e8434f"],
+  giallo: ["#ffe04d", "#ffd83a"],
+};
+const LEAFAGE: Record<Leafage, string[]> = {
+  giungla: ["#4fa57c", "#6bbd86", "#3f9680", "#8acb7f"],
+  laguna: ["#4f9fa0", "#74bcae", "#5eb097"],
+};
+const ACCENT: Record<Accent, string[]> = {
+  corallo: ["#ff8a72", "#ffb19b"],
+  cobalto: ["#6b8ff0", "#8fb0ff"],
+  prugna: ["#b48cf0", "#d3b6ff"],
+  limone: ["#ffd65a", "#ffe89a"],
+  rosa: ["#ff83b8", "#ffb5d6"],
+};
+const REED = ["#9ccb7a", "#7fbd84", "#b9d98a"];
+/** Chiome: ombra, mezzo, luce */
+const CANOPY: Record<TreeTone, [string, string, string]> = {
+  foglia: ["#4d9078", "#7fbf83", "#cfe59a"],
+  fresco: ["#5b9c74", "#9bcf7e", "#e6eea0"],
+  pino: ["#3f8279", "#62a988", "#b5d99c"],
+  cipresso: ["#4a9088", "#6db197", "#b3dba6"],
+  fiore: ["#d877ac", "#ffa9cf", "#fff0f3"],
+};
 
 export function createGarden(
   options: { portrait: boolean; lowPower: boolean },
-  paths: Record<Destination, WorldPath>,
+  plan: GardenPlan,
   ground: Ground,
   breeze: Breeze,
 ) {
   const { portrait, lowPower } = options;
-  const { height, open, coast } = ground;
+  const { height, open, coast, paths } = ground;
   const group = new THREE.Group();
   const rnd = random(21);
   const more = random(903);
   const around = (n: number) => (more() - 0.5) * 2 * n;
-  const at = (d: Destination, x: number, z: number) =>
-    portalToWorld(paths[d].place, x, z);
-
   const shadows: Items = []; // ombre di contatto alla base
   const contact = (x: number, z: number, r: number) =>
     shadows.push({ p: [x, height(x, z) + 0.035, z], s: [r, 1, r] });
@@ -171,40 +207,7 @@ export function createGarden(
       `#${new THREE.Color(c).lerp(new THREE.Color(to), k).getHexString()}`;
     return [shade(t[2], "#3f6f86", 0.28), t[0], shade(t[1], "#fff8d0", 0.34)];
   };
-  // accanto alle facciate
-  const beside: [Destination, number, number, number, string[]][] = [
-    ["ciao", -2.7, 0.9, 0.62, GREEN],
-    ["ciao", 2.75, 0.6, 0.5, LILAC],
-    ["lavori", portrait ? -4.3 : -5.1, 0.7, 0.8, GREEN],
-    ["lavori", portrait ? 4.35 : 5.15, 0.5, 0.66, LILAC],
-    ["contatti", 2.75, 0.8, 0.66, GREEN],
-    ["contatti", -2.8, 0.5, 0.48, LILAC],
-    ["ciao", -3.7, 0.1, 0.8, BLUE],
-    ["contatti", 3.75, 0.1, 0.72, OLIVE],
-  ];
-  for (const [dest, x, z, size, tint] of beside) {
-    // in verticale quelli interni finirebbero dietro al pupo, come due orecchie
-    if (portrait && dest !== "lavori" && x * paths[dest].place.x < 0) continue;
-    const p = at(dest, x, z);
-    bush(p.x, p.z, size, tint);
-  }
-  const hedges: [number, number, number, string[]][] = portrait
-    ? [
-        [-6.6, -12.2, 1, OLIVE],
-        [-5.2, -17.6, 1.1, BLUE],
-        [5.4, -12.6, 0.8, GREEN],
-      ]
-    : [
-        [-13.5, -4, 1.1, GREEN],
-        [13.6, -3.4, 1, GREEN],
-        [-6.2, -14.5, 1.2, GREEN],
-        [6.4, -15, 1.3, GREEN],
-        [-12.4, -7.6, 1, OLIVE],
-        [-9.2, -15.6, 1, BLUE],
-        [-14.8, -1.2, 0.9, BLUE],
-        [12.2, -0.4, 0.75, OLIVE],
-      ];
-  for (const h of hedges) bush(...h);
+  for (const [x, z, size, tone] of plan.shrubs) bush(x, z, size, SHRUB[tone]);
   const bushMesh = instances(
     new THREE.IcosahedronGeometry(0.93, 3),
     clay("#d9e2dc", 0.95),
@@ -251,19 +254,8 @@ export function createGarden(
       ),
     );
   };
-  type Tree = {
-    x: number;
-    z: number;
-    /** scala */
-    s: number;
-    kind: "tondo" | "slanciato" | "pino" | "fiorito" | "doppio";
-    tones: [string, string, string];
-  };
   /** Chiome disegnate a mano: [x, y, z, raggio, schiacciamento] per ogni volume */
-  const CROWN: Record<
-    Tree["kind"],
-    [number, number, number, number, number][]
-  > = {
+  const CROWN: Record<TreeKind, [number, number, number, number, number][]> = {
     tondo: [
       [0.1, 4.1, 0, 1.45, 0.88],
       [-1.25, 3.55, 0.25, 1.05, 0.86],
@@ -304,10 +296,11 @@ export function createGarden(
       [0.75, 4.75, 0.05, 0.66, 0.92],
     ],
   };
-  const BRANCH: Record<Tree["kind"], V3[][]> = {
+  // la base sta ben sotto terra: sulle colline il terreno disegnato è più grezzo di `height`
+  const BRANCH: Record<TreeKind, V3[][]> = {
     tondo: [
       [
-        [0, -0.2, 0],
+        [0, -0.9, 0],
         [0.12, 1.2, 0],
         [-0.08, 2.4, 0],
         [0.1, 3.9, 0],
@@ -325,7 +318,7 @@ export function createGarden(
     ],
     slanciato: [
       [
-        [0, -0.2, 0],
+        [0, -0.9, 0],
         [0.05, 1, 0],
         [0, 2.6, 0],
         [0, 4.6, 0],
@@ -333,7 +326,7 @@ export function createGarden(
     ],
     pino: [
       [
-        [-0.5, -0.2, 0],
+        [-0.5, -0.9, 0],
         [-0.1, 1.5, 0],
         [0.45, 3, 0],
         [0.4, 4.8, 0],
@@ -351,7 +344,7 @@ export function createGarden(
     ],
     fiorito: [
       [
-        [0.2, -0.2, 0],
+        [0.2, -0.9, 0],
         [0, 0.9, 0],
         [-0.22, 1.9, 0],
         [-0.1, 3.2, 0],
@@ -369,43 +362,21 @@ export function createGarden(
     ],
     doppio: [
       [
-        [-0.1, -0.2, 0],
+        [-0.1, -0.9, 0],
         [-0.3, 1, 0],
         [-0.75, 2, 0],
         [-0.95, 3, 0],
       ],
       [
-        [0.05, -0.2, 0.05],
+        [0.05, -0.9, 0.05],
         [0.25, 1.2, 0],
         [0.8, 2.5, 0],
         [1.05, 3.9, 0],
       ],
     ],
   };
-  const LEAF: [string, string, string] = ["#4d9078", "#7fbf83", "#cfe59a"];
-  const FRESH: [string, string, string] = ["#5b9c74", "#9bcf7e", "#e6eea0"];
-  const SEA_PINE: [string, string, string] = ["#3f8279", "#62a988", "#b5d99c"];
-  const CYPRESS: [string, string, string] = ["#4a9088", "#6db197", "#b3dba6"];
-  const BLOSSOM: [string, string, string] = ["#d877ac", "#ffa9cf", "#fff0f3"];
-  const TREES: Tree[] = portrait
-    ? [
-        { x: -6.9, z: -15.6, s: 1.02, kind: "tondo", tones: LEAF },
-        { x: -9, z: -21, s: 1.1, kind: "slanciato", tones: CYPRESS },
-        { x: -5.4, z: -24, s: 0.95, kind: "fiorito", tones: BLOSSOM },
-        { x: 5.6, z: -18.5, s: 0.98, kind: "pino", tones: SEA_PINE },
-      ]
-    : [
-        { x: -14.6, z: -10.4, s: 1.12, kind: "tondo", tones: LEAF },
-        { x: -11.4, z: -16.4, s: 1.05, kind: "slanciato", tones: CYPRESS },
-        { x: -12.9, z: -17.2, s: 0.82, kind: "slanciato", tones: CYPRESS },
-        { x: -6.9, z: -17.6, s: 1.02, kind: "fiorito", tones: BLOSSOM },
-        { x: -18.5, z: -16.5, s: 1.2, kind: "doppio", tones: FRESH },
-        { x: -17.6, z: -4.2, s: 1.05, kind: "doppio", tones: FRESH },
-        { x: 5.5, z: -18, s: 1.06, kind: "pino", tones: SEA_PINE },
-        { x: 12.9, z: -6.6, s: 0.84, kind: "pino", tones: SEA_PINE },
-        { x: 14.6, z: 0.6, s: 0.86, kind: "tondo", tones: FRESH },
-      ];
-  TREES.forEach(({ x, z, s, kind, tones: tint }, i) => {
+  plan.trees.forEach(({ x, z, s, kind, tone }, i) => {
+    const tint = CANOPY[tone];
     const y = height(x, z);
     // ognuno girato e deformato a modo suo: nessuna silhouette ripetuta
     const turn = ((i * 1.7) % 0.9) - 0.45;
@@ -472,73 +443,105 @@ export function createGarden(
   /* ---------- fiori e foglie, a gruppi ---------- */
   const tulipsA: Items = [];
   const tulipsB: Items = [];
+  const daisies: Items = [];
   const cosmos: Items = [];
   const dahlias: Items = [];
   const spires: Items = [];
   const broad: Items = [];
   const strap: Items = [];
-  const rosettes: Items = [];
-  // il centro resta libero: qui atterra il pupo
-  const free = (x: number, z: number) => open(x, z) && Math.hypot(x, z) > 2.7;
+  const taken = footprints(plan);
+  // il centro resta libero (qui atterra il pupo) e nessun fiore spunta dentro a una pianta
+  const free = (x: number, z: number, lawn = 2.7) =>
+    open(x, z) &&
+    coast(x, z) < -5.2 &&
+    Math.hypot(x, z) > lawn &&
+    !taken.some((t) => Math.hypot(x - t.x, z - t.z) < t.r + 0.08);
 
-  const TULIP = {
-    rosa: ["#ff8fc4", "#ffb3d9", "#ff6fae"],
-    rosso: ["#f2564f", "#ff7a66", "#e8434f"],
-    giallo: ["#ffd23f", "#ffe07a", "#ffbf2e"],
-    tenue: ["#ffd9c7", "#fff1dc", "#e7d3ff"],
+  const planted: [number, number][] = [];
+  const tulipAt = (px: number, pz: number, h: number, petals: Petal) => {
+    const tint = PETAL[petals];
+    const s = h * (0.9 + more() * 0.2);
+    planted.push([px, pz]);
+    (more() > 0.4 ? tulipsA : tulipsB).push({
+      p: [px, height(px, pz), pz],
+      r: [around(0.09), more() * 6.283, around(0.09)],
+      s: [s, s * (0.94 + more() * 0.14), s],
+      c: tint[Math.floor(more() * tint.length)],
+    });
   };
-  const tulips = (
-    x: number,
-    z: number,
-    n: number,
-    spread: number,
-    main: keyof typeof TULIP,
-    guest: keyof typeof TULIP,
-  ) => {
-    const put: [number, number][] = [];
-    for (let tries = 0; put.length < n && tries < n * 9; tries++) {
-      // più fitti al centro, qualcuno scappa
-      const a = more() * 6.283;
-      const r = spread * more() ** 0.7;
-      const px = x + Math.cos(a) * r * 1.25;
-      const pz = z + Math.sin(a) * r * 0.8;
-      if (!free(px, pz)) continue;
-      if (put.some(([qx, qz]) => Math.hypot(px - qx, pz - qz) < 0.24)) continue;
-      put.push([px, pz]);
-      const tint = TULIP[more() > 0.24 ? main : guest];
-      const s = (0.72 + more() * 0.46) * (1.08 - (r / spread) * 0.24);
-      (more() > 0.45 ? tulipsA : tulipsB).push({
-        p: [px, height(px, pz), pz],
-        r: [around(0.09), more() * 6.283, around(0.09)],
-        s: [s, s * (0.92 + more() * 0.2), s],
-        c: tint[Math.floor(more() * tint.length)],
-      });
+  const outside = (Object.keys(paths) as Destination[]).map((dest) => ({
+    dest,
+    points: paths[dest].outside,
+  }));
+  /** lontano dalle altre strade: vicino al pupo partono tutte dallo stesso punto */
+  const apart = (dest: Destination, x: number, z: number) =>
+    outside.every(
+      (o) =>
+        o.dest === dest ||
+        o.points.every((p) => Math.hypot(x - p.x, z - p.z) > 1.9),
+    );
+  for (const { along, colors, h, step } of plan.tulipRows) {
+    const path = paths[along];
+    for (const side of [-1, 1]) {
+      let i = side > 0 ? 1 : 0; // i due lati sfalsati
+      for (let s = 2.6; s < path.door - 0.9; s += step) {
+        const at = path.at(s + around(0.07));
+        // il bordo della strada ondeggia: ci si sposta in fuori finché c'è prato
+        for (let off = 1.05; off < 1.7; off += 0.08) {
+          const d = side * (off + 0.05 + around(0.05));
+          const x = at.x + Math.cos(at.heading) * d;
+          const z = at.z - Math.sin(at.heading) * d;
+          if (!free(x, z) || !apart(along, x, z)) continue;
+          tulipAt(x, z, h, colors[i++ % 2]);
+          break;
+        }
+      }
     }
-  };
+  }
+
   const flowers = (
     to: Items,
-    x: number,
-    z: number,
-    n: number,
-    spread: number,
-    colors: string[],
-    size: number,
+    [x, z, size, accent, n]: GardenPlan["spires"][number],
   ) => {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 6.283 + around(0.5);
-      const r = n > 1 ? spread * (0.45 + more() * 0.55) : 0;
+      const r = 0.62 * (0.45 + more() * 0.55);
       const px = x + Math.cos(a) * r;
       const pz = z + Math.sin(a) * r * 0.7;
       if (!free(px, pz)) continue;
-      const s = size * (0.8 + more() * 0.36);
+      planted.push([px, pz]);
       to.push({
         p: [px, height(px, pz), pz],
         r: [0, around(0.6), around(0.08)],
-        s,
-        c: colors[i % colors.length],
+        s: size * (0.78 + more() * 0.4),
+        c: ACCENT[accent][i % 2],
       });
     }
   };
+  for (const f of plan.spires) flowers(spires, f);
+  for (const f of plan.dahlias) flowers(dahlias, f);
+  for (const f of plan.cosmos) flowers(cosmos, f);
+
+  // maglia a quinconce, ogni margherita un po' fuori posto: uniforme, ma non in fila
+  const { gap, x: across, z: deep } = plan.daisies;
+  for (let row = 0, z = deep[0]; z < deep[1]; row++, z += gap * 0.866)
+    for (let x = across[0] + (row % 2) * gap * 0.5; x < across[1]; x += gap) {
+      const px = x + around(gap * 0.2);
+      const pz = z + around(gap * 0.2);
+      const s = 0.42 + more() * 0.16;
+      if (!free(px, pz, 2.1)) continue;
+      // si fermano dove l'erba comincia a sfumare (vedi `edge` in GrassSystem)
+      if (Math.hypot(px, pz + 4) > 13.6 + more() * 1.2) continue;
+      if (planted.some(([qx, qz]) => Math.hypot(px - qx, pz - qz) < 0.3))
+        continue;
+      daisies.push({
+        p: [px, height(px, pz), pz],
+        r: [around(0.1), around(0.9), around(0.12)],
+        s: [s, s * (0.85 + more() * 0.3), s],
+        c: ["#ffffff", "#ffffff", "#fffaf0", "#fff0f6"][Math.floor(more() * 4)],
+      });
+    }
+
   /** Ciuffo di foglie: le interne più dritte, le esterne ricadono */
   const tuft = (
     to: Items,
@@ -563,93 +566,29 @@ export function createGarden(
     }
     contact(x, z, size * 0.85);
   };
-  const rosette = (x: number, z: number, s: number, c: string) => {
-    if (!open(x, z)) return;
-    rosettes.push({
-      p: [x, height(x, z) + 0.02, z],
-      r: [0.16, more() * 6, 0],
-      s,
-      c,
+
+  for (const [x, z, size, tone] of plan.leaves)
+    tuft(broad, x, z, 9, size, LEAFAGE[tone]);
+  for (const [x, z, size] of plan.reeds) tuft(strap, x, z, 15, size, REED);
+
+  /* aromatiche: ogni pianta girata e proporzionata a modo suo */
+  const herbs = (spots: GardenPlan["lavender"], colors?: string[]) =>
+    spots.map(([x, z, size], i) => {
+      contact(x, z, size * 0.95);
+      return {
+        p: [x, height(x, z) - 0.02, z] as V3,
+        r: [0, i * 2.1 + more(), 0] as V3,
+        s: [
+          size,
+          size * (0.9 + more() * 0.2),
+          size * (0.92 + more() * 0.16),
+        ] as V3,
+        c: colors?.[i % colors.length],
+      };
     });
-    contact(x, z, s * 0.6);
-  };
+  const lavenders = herbs(plan.lavender, ["#8e6be0", "#a184ec", "#7d5fd6"]);
+  const rosemaries = herbs(plan.rosemary);
 
-  const JUNGLE = ["#4fa57c", "#6bbd86", "#3f9680", "#8acb7f"];
-  const LAGOON = ["#4f9fa0", "#74bcae", "#5eb097"];
-  const REED = ["#9ccb7a", "#7fbd84", "#b9d98a"];
-  const CORAL = ["#ff8a72", "#ffb19b"];
-  const COBALT = ["#6b8ff0", "#8fb0ff"];
-  const PLUM = ["#b48cf0", "#d3b6ff"];
-  const LEMON = ["#ffd65a", "#ffe89a"];
-  const ROSE = ["#ff83b8", "#ffb5d6"];
-
-  if (portrait) {
-    tulips(-2.7, 1.2, 9, 0.95, "rosa", "tenue");
-    tulips(3.1, 2.2, 9, 0.95, "giallo", "rosso");
-    tulips(-4.6, 4.4, 10, 1.1, "rosso", "rosa");
-    tulips(1.9, -7.6, 7, 0.8, "rosa", "giallo");
-    tulips(-1.9, -8.8, 7, 0.8, "tenue", "rosa");
-    tulips(4.4, 6.4, 8, 1, "tenue", "rosa");
-    tuft(broad, -6.1, -0.6, 9, 1.65, JUNGLE);
-    tuft(broad, 6.3, -0.4, 8, 1.45, LAGOON);
-    tuft(broad, -5.7, 6.6, 9, 1.6, LAGOON);
-    tuft(broad, -4.7, -11.2, 8, 1.4, JUNGLE);
-    tuft(strap, 5.4, 4, 15, 1.35, REED);
-    tuft(strap, -5.4, 1.9, 14, 1.2, REED);
-    tuft(strap, 5.6, -9.8, 14, 1.3, REED);
-    flowers(cosmos, -4.7, 0.2, 3, 0.6, CORAL, 1.15);
-    flowers(dahlias, 4.8, 1.1, 3, 0.6, COBALT, 1.1);
-    flowers(spires, 5.4, -2, 3, 0.6, PLUM, 1.35);
-    flowers(spires, -4.3, 6.6, 3, 0.6, PLUM, 1.25);
-    flowers(cosmos, 3.6, 4.6, 3, 0.7, LEMON, 1.05);
-    rosette(-3.4, 3, 0.8, "#8fcdb8");
-    rosette(4.2, 3.2, 0.72, "#b9a5e8");
-    rosette(2.2, 5.2, 0.66, "#f2a6b8");
-    rosette(-2.4, 6, 0.74, "#9fd3a6");
-  } else {
-    // lungo le strade
-    tulips(-4.9, -1.9, 11, 1.05, "rosa", "tenue");
-    tulips(5.1, -2, 11, 1.05, "giallo", "rosso");
-    tulips(-2.7, -6.9, 9, 0.9, "rosso", "giallo");
-    tulips(3.6, -7.6, 9, 0.9, "tenue", "rosa");
-    // ai margini
-    tulips(-9.4, -1, 12, 1.2, "giallo", "rosa");
-    tulips(9.8, -1.2, 12, 1.2, "rosa", "rosso");
-    tulips(-4.4, 3.2, 8, 0.9, "tenue", "rosa");
-    tulips(4.9, 2.7, 8, 0.9, "rosso", "tenue");
-    tulips(-7.6, -12.2, 10, 1.1, "rosa", "tenue");
-    tulips(7.3, -12.6, 9, 1, "giallo", "tenue");
-    tulips(-14.6, -6.6, 9, 1.1, "rosso", "rosa");
-    // punti di interesse: foglie grandi con un fiore accanto
-    tuft(broad, -7.6, 1, 10, 1.75, JUNGLE);
-    tuft(broad, 7.9, 0.7, 9, 1.6, LAGOON);
-    tuft(broad, -11.8, -4.4, 10, 1.9, LAGOON);
-    tuft(broad, 11.7, -4.5, 9, 1.55, JUNGLE);
-    tuft(broad, -5.9, -11.2, 9, 1.55, JUNGLE);
-    tuft(broad, 6, -11, 8, 1.3, LAGOON);
-    tuft(strap, -6.4, 0.2, 16, 1.25, REED);
-    tuft(strap, 6.7, -0.4, 15, 1.2, REED);
-    tuft(strap, -10.6, -2.8, 16, 1.4, REED);
-    tuft(strap, 10.9, -2.8, 15, 1.35, REED);
-    tuft(strap, -4.9, -9.9, 13, 1, REED);
-    flowers(cosmos, -8.6, 0.1, 3, 0.65, CORAL, 1.25);
-    flowers(dahlias, 8.9, 0.1, 3, 0.65, COBALT, 1.2);
-    flowers(spires, -10.3, -4.2, 4, 0.7, PLUM, 1.45);
-    flowers(spires, 9.9, -3.6, 3, 0.6, ROSE, 1.35);
-    flowers(dahlias, -6.6, -9.4, 3, 0.6, LEMON, 1.05);
-    flowers(cosmos, 5.4, -9.4, 3, 0.6, ROSE, 1.05);
-    flowers(cosmos, -12.9, -2.4, 3, 0.8, LEMON, 1.25);
-    flowers(spires, 5.2, -13.9, 3, 0.6, PLUM, 1.3);
-    flowers(spires, -5, -13.6, 3, 0.6, COBALT, 1.35);
-    rosette(-6.1, 1.8, 0.85, "#8fcdb8");
-    rosette(6.3, 1.7, 0.8, "#b9a5e8");
-    rosette(5.5, 1.3, 0.55, "#f2a6b8");
-    rosette(-5.4, 1.4, 0.6, "#f5bfa8");
-    rosette(-3.9, -5.7, 0.62, "#9fd3a6");
-    rosette(4.7, -5.2, 0.66, "#8cc6cf");
-    rosette(-9.9, -3.6, 0.7, "#b9a5e8");
-    rosette(10.2, -4.2, 0.7, "#8fcdb8");
-  }
   // sul ruscello e sulla duna: canne ed erbe da spiaggia
   for (let i = 0; i < (portrait ? 9 : 15); i++) {
     const z = mix(portrait ? -2 : 0, -24, i / 14);
@@ -664,10 +603,13 @@ export function createGarden(
 
   const green = plantMaterial(breeze, 0.045);
   const petal = plantMaterial(breeze, 0.055, { roughness: 0.6 });
-  const plump = plantMaterial(breeze, 0, { roughness: 0.5 });
+  const herb = plantMaterial(breeze, 0.03, { roughness: 0.95 });
   const sets: [THREE.BufferGeometry, THREE.Material, Items, boolean][] = [
     [tulip(0.15), petal, tulipsA, true],
     [tulip(0.62), petal, tulipsB, true],
+    [daisy(), petal, daisies, false],
+    [lavender(!lowPower), herb, lavenders, true],
+    [rosemary(!lowPower), herb, rosemaries, true],
     [bigFlower(7, 1, false), petal, cosmos, true],
     [bigFlower(11, 3, true), petal, dahlias, true],
     [bellSpire(), petal, spires, true],
@@ -683,7 +625,6 @@ export function createGarden(
       strap,
       false,
     ],
-    [succulent(), plump, rosettes, true],
   ];
   for (const [geometry, material, list, cast] of sets) {
     if (!list.length) {

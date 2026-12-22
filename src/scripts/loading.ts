@@ -12,6 +12,8 @@
 interface Task {
   weight: number;
   value: number;
+  /** Ferma il limite di sicurezza (il compito è stato riaperto da chi lo svolge) */
+  release?: () => void;
 }
 
 interface LoadingState {
@@ -48,6 +50,7 @@ export function loadTask(
   timeout = TASK_TIMEOUT,
 ): LoadTask {
   const task: Task = { weight, value: 0 };
+  state().tasks.get(name)?.release?.();
   state().tasks.set(name, task);
   emit();
 
@@ -57,6 +60,8 @@ export function loadTask(
     set(1);
   }, timeout);
 
+  task.release = () => window.clearTimeout(timer);
+
   function set(value: number) {
     if (task.value >= 1) return;
     task.value = Math.max(task.value, Math.min(1, value));
@@ -65,6 +70,11 @@ export function loadTask(
   }
 
   return { progress: set, done: () => set(1) };
+}
+
+/** Tiene il posto a un compito che un altro script aprirà tra poco. */
+export function expectTask(name: string, weight = 1) {
+  if (!state().tasks.has(name)) loadTask(name, weight);
 }
 
 /** Compito che si chiude quando la promessa finisce, bene o male. */

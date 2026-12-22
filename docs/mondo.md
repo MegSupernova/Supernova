@@ -22,7 +22,7 @@ Le misure sono in `world/config.ts`. Sotto il rapporto 1:1 si usa la disposizion
 
 ## 3. Concept
 
-- **Ciao!** Una casetta ad arco, rosa, con la tenda a smerlo. Dentro: scrivania, pizza Rossini (uovo sodo e maionese), Mac, macchina fotografica, fiori.
+- **Ciao!** Una casetta ad arco, rosa. Dentro: scrivania, pizza Rossini (uovo sodo e maionese), Mac, macchina fotografica, fiori.
 - **Lavori** Tre cornici sfalsate, come revisioni dello stesso foglio. Dentro, un limbo da studio con PORTFOLIO in lettere vere (MuseoModerno ExtraBold). Dalla reference Behance viene l'idea dell'oggetto-personaggio al posto della prima o e dei pochi accenti di colore su lettere nere; il pupino è estruso con lo stesso spessore e la stessa linea di base delle lettere.
 - **Contatti** Un fumetto con la codina. Dentro, una stanza tonda, predisposta.
 
@@ -33,7 +33,8 @@ Linguaggio comune: superfici opache come argilla, spigoli smussati, palette del 
 Intorno al prato c'è un paesaggio illustrato: montagne tonde a sinistra, una cala con la spiaggia a destra, un ruscello, nuvole e ogni tanto uno stormo.
 
 - **`Landscape.ts`** Montagne (quattro quinte ad arco, sfumate verso il colore dell'orizzonte), boschetti, mare, ruscello, nuvole, uccelli. La linea di costa è una curva sola, `shoreX`, uguale nel terreno e negli shader (`SHORE_GLSL`): cambiandone una va cambiata l'altra.
-- **`Garden.ts`** Alberi, cespugli, tulipani, fiori, foglie grandi, piante grasse. I posti sono scelti a mano, in due elenchi (verticale e largo): il caso decide solo le piccole differenze. Il centro resta libero, lì atterra il pupo.
+- **`gardenPlan.ts`** Il progetto del giardino: solo posti e misure, con il motivo di ogni gruppo, in due versioni (larga e verticale). L'idea: a sinistra, verso le colline, è riparato (alberi, foglie larghe, spighe alte); a destra, verso il mare, è sole e sabbia (rosmarino, un'aiuola di fiori colorati, erbe basse, vista aperta). Il prato al centro resta vuoto per il pupo; le margherite sono sparse in modo uniforme su tutta l'erba (`daisies.gap`), i tulipani seguono le due strade laterali (`tulipRows`: rosa chiaro e scuro alternati verso ciao!, rossi e gialli verso contatti, nessuno verso il Portfolio), la lavanda è sparsa davanti al Portfolio. Per spostare una pianta si cambia qui.
+- **`Garden.ts`** Mette a dimora il progetto. Dentro ai gruppi il caso decide solo le piccole differenze. Sotto le piante a cuscino (`footprints`) non crescono né erba né fiori.
 - **`flora.ts`** Le forme. `aTint` dice quali vertici prendono il colore dell'istanza. Il vento è lo stesso dell'erba.
 - Il cielo azzurro è CSS (`.Landing::before`), acceso da `--sky` quando il pupo è a terra. Un velo chiaro tiene leggibile l'header.
 - Movimento ridotto: mare, ruscello, piante e nuvole fermi, niente uccelli. Dispositivi deboli: meno foglie, maglie più larghe, niente ombre dai fiori.
@@ -72,7 +73,7 @@ I plastici delle quattro idee sono nella stanza, sui piedistalli.
 - **Una `THREE.Scene` per stanza**, solo per avere luci proprie. Stesso spazio, stessa camera. Il numero di luci è uguale ovunque, così il pupo non ricompila gli shader passando.
 - **Dettaglio progressivo.** Gli elementi secondari si accendono avvicinandosi. Le ombre delle stanze sono ferme finché il pupo non arriva. Dentro si disegna solo la stanza.
 - **Niente modelli da scaricare.** Tutto è procedurale; le lettere vengono da `world/letters.json`, contorni estratti dal font. Per questo GLB, Draco e KTX2 non servono.
-- Il prato fa parte del caricamento iniziale (compito "prato" del preloader). Portali e stanze si costruiscono dopo l'ingresso, uno per volta.
+- A ogni caricamento si parte dalla hero, quindi il preloader non aspetta il prato: si prepara dietro, subito dopo il pupo. Se non è pronto quando si entra, `html.is-growing` tiene fermo lo scroll fino all'evento `world:grown` (il pupo non cade mai nel vuoto). Portali e stanze si costruiscono dopo l'ingresso, uno per volta.
 
 ## 7. Prossimi passi
 

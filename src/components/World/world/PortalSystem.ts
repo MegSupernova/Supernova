@@ -6,20 +6,11 @@ import {
   type Destination,
   type PortalPlace,
 } from "./config";
-import {
-  box,
-  clay,
-  cylinder,
-  disposeTree,
-  extrude,
-  instances,
-  mesh,
-  roundedRect,
-} from "./kit";
+import { box, clay, disposeTree, extrude, mesh, roundedRect } from "./kit";
 
 /*
  * I tre portali: facciate vere, con lo spessore, ognuna con la sua architettura.
- *   Ciao!     una casetta ad arco, intonaco rosa e tenda a smerlo: si entra in casa
+ *   Ciao!     una casetta ad arco, intonaco rosa: si entra in casa
  *   Lavori    tre cornici sfalsate, come fogli e passe-partout: si entra in un progetto
  *   Contatti  un fumetto: si entra in una conversazione
  *
@@ -89,43 +80,10 @@ const ARCHITECTURE: Record<Destination, (tall: number) => Architecture> = {
         group.add(
           mesh(extrude(trim, 0.16, 0.05, 28), clay(CLR.cream, 0.6), [0, 0, 1]),
         );
-        // tenda a smerlo: spicchi alternati lungo la metà alta dell'arco
-        const n = 9;
-        const petals: Parameters<typeof instances>[2] = [];
-        for (let i = 0; i < n; i++) {
-          const a = Math.PI * (0.1 + (0.8 * (i + 0.5)) / n);
-          petals.push({
-            p: [Math.cos(a) * 1.98, 2.05 + up + Math.sin(a) * 1.98, 1.24],
-            r: [0.35, 0, a - Math.PI / 2],
-            s: [0.34, 0.5, 0.16],
-            c: i % 2 ? CLR.cream : CLR.blush,
-          });
-        }
-        group.add(
-          instances(
-            new THREE.SphereGeometry(1, 24, 16),
-            clay("#ffffff", 0.7),
-            petals,
-          ),
-        );
-        // gradino e due vasi
+        // gradino
         group.add(
           mesh(box(3.9, 0.12, 0.7, 0.05), clay(CLR.cream), [0, 0, 1.3]),
         );
-        for (const x of [-2.1, 2.1]) {
-          group.add(
-            mesh(cylinder(0.27, 0.2, 0.42), clay("#f08f6c", 0.8), [
-              x,
-              0.21,
-              1.5,
-            ]),
-            mesh(
-              new THREE.IcosahedronGeometry(0.36, 3),
-              clay("#7fbf8b", 0.95),
-              [x, 0.68, 1.5],
-            ),
-          );
-        }
       },
     };
   },
@@ -158,14 +116,6 @@ const ARCHITECTURE: Record<Destination, (tall: number) => Architecture> = {
           );
           group.add(mesh(extrude(outer, d, 0.04), clay(color, 0.6), [x, 0, z]));
         }
-        // una sfera grande come una scultura
-        group.add(
-          mesh(new THREE.SphereGeometry(0.46, 40, 28), clay(CLR.blush, 0.5), [
-            -3.75 - wide / 2,
-            0.46,
-            1.35,
-          ]),
-        );
       },
     };
   },
@@ -193,16 +143,6 @@ const ARCHITECTURE: Record<Destination, (tall: number) => Architecture> = {
         group.add(
           mesh(extrude(lip, 0.14, 0.05, 40), clay(CLR.white, 0.5), [0, 0, 1]),
         );
-        // tre puntini: qualcuno sta scrivendo
-        for (let i = 0; i < 3; i++) {
-          const dot = mesh(
-            new THREE.SphereGeometry(0.2, 28, 20),
-            clay([CLR.blush, CLR.lilac, CLR.sky][i], 0.45),
-            [2.45 + i * 0.52, 0.2, 1.5 - i * 0.12],
-          );
-          dot.userData.bounce = i;
-          group.add(dot);
-        }
       },
     };
   },
@@ -227,7 +167,6 @@ export function createPortalSystem(
 ) {
   const group = new THREE.Group();
   const portals = {} as Record<Destination, Portal>;
-  const dots: THREE.Object3D[] = [];
 
   for (const dest of DESTINATIONS) {
     const place = places[dest];
@@ -236,9 +175,6 @@ export function createPortalSystem(
     g.position.set(place.x, 0, place.z);
     g.rotation.y = place.rot;
     arc.build(g);
-    g.traverse((o) => {
-      if (o.userData.bounce !== undefined) dots.push(o);
-    });
     const hit = [...g.children] as THREE.Mesh[];
 
     /* ---------- soglia: stencil, poi fondo e profondità azzerata ---------- */
@@ -300,7 +236,6 @@ export function createPortalSystem(
     /** rise: 0..1 per la salita dalla terra, sfalsata tra i tre */
     update(state: {
       dt: number;
-      time: number;
       rise: number;
       selected: Destination | null;
       still: boolean;
@@ -318,11 +253,6 @@ export function createPortalSystem(
         // la porta scelta si fa un po' più grande, da terra
         p.group.scale.setScalar(1 + (state.still ? 0 : 0.045) * p.focus);
       });
-      for (const d of dots) {
-        const k = d.userData.bounce as number;
-        const wave = Math.sin(state.time * 3.2 - k * 0.7);
-        d.position.y = 0.2 + (state.still ? 0 : Math.max(0, wave) ** 3 * 0.2);
-      }
     },
     dispose: () => disposeTree(group),
   };

@@ -1,6 +1,8 @@
 import * as THREE from "three";
+import { setAmbience } from "../../../scripts/ambience";
 import { getLenis } from "../../../scripts/lenis";
 import { isMotionPaused } from "../../../scripts/motion";
+import { playClick } from "../../../scripts/sound";
 import type { FallState } from "../../Pupo/Pupo.fall";
 import type { PupoDirector, PupoPose, PupoStage } from "../../Pupo/Pupo.scene";
 import { createCameraController } from "./CameraController";
@@ -332,6 +334,7 @@ export function createWorldDirector(
   const exit = () => {
     if (!active) return;
     setSky(0);
+    setAmbience(0);
     active = false;
     intro = 0;
     if (hero.dest) {
@@ -415,7 +418,9 @@ export function createWorldDirector(
   };
   const onClick = (e: MouseEvent) => {
     const d = portalAt(e);
-    if (d) confirm(d);
+    if (!d) return;
+    playClick(); // le porte 3D non sono elementi della pagina: il tic si chiede qui
+    confirm(d);
   };
   const onLeave = () => nav.hover(null);
   canvas.addEventListener("pointermove", onMove);
@@ -532,6 +537,9 @@ export function createWorldDirector(
       : Math.min(1, Math.max(0, (t - 0.45) / 2.3)) * keep;
     const pull = still() ? 1 : easeInOut(Math.min(1, t / 2.6)) * keep;
     setSky(pull);
+    // il mare si sente da quando il pupo tocca il prato, non a camera aperta; più lontano
+    // nelle stanze
+    setAmbience(landed ? keep * (1 - 0.6 * cam.inRoom) : 0);
     if (!still() && (intro < 1 || hero.dest)) stage.invalidate();
 
     const open = intro > 0.75 && keep > 0.9;
@@ -628,7 +636,6 @@ export function createWorldDirector(
     });
     portals?.update({
       dt,
-      time,
       rise,
       selected: path ? path.dest : selected,
       still: still(),

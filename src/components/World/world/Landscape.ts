@@ -249,17 +249,17 @@ export function createLandscape(
   const o = new THREE.Object3D();
   const color = new THREE.Color();
   for (let i = 0; i < copse.count; i++) {
-    const far = rnd() > 0.55;
-    const ridge = RIDGES[far ? 1 : 0];
-    // a gruppi: ogni sei chiome si cambia posto
+    // a boschetti stretti e ben piantati: una chioma sola sul pendio sembra sospesa
     const seat = Math.floor(i / 6);
-    const base = random(seat * 7 + (far ? 3 : 0));
-    const deg = -108 + base() * 98 + (rnd() - 0.5) * (far ? 3 : 4.4);
-    const v = 0.24 + base() * 0.5 + (rnd() - 0.5) * 0.1;
+    const base = random(seat * 7 + 3);
+    const far = base() > 0.62;
+    const ridge = RIDGES[far ? 1 : 0];
+    const deg = -108 + base() * 98 + (rnd() - 0.5) * (far ? 1.5 : 2);
+    const v = 0.24 + base() * 0.5 + (rnd() - 0.5) * 0.05;
     const [x, y, z] = ridgePoint(ridge, deg, v);
     const s = (far ? 0.62 : 0.46) * (0.6 + rnd() * 0.7);
     const tall = rnd() > 0.75 ? 1.45 : 0.92;
-    o.position.set(x, y + s * tall * 0.3, z);
+    o.position.set(x, y - s * tall * 0.1, z);
     o.scale.set(s, s * tall, s);
     o.rotation.y = rnd() * 6;
     o.updateMatrix();

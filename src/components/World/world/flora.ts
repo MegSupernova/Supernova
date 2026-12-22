@@ -359,54 +359,6 @@ export function bellSpire() {
   return join(parts);
 }
 
-/** Pianta grassa a rosetta, raggio circa 0,5 */
-export function succulent() {
-  const parts: THREE.BufferGeometry[] = [];
-  const rings: [number, number, number][] = [
-    [9, 0.34, 0.22],
-    [8, 0.27, 0.62],
-    [6, 0.19, 1.02],
-    [4, 0.11, 1.35],
-  ];
-  rings.forEach(([n, len, up], ring) => {
-    for (let k = 0; k < n; k++) {
-      const g = new THREE.SphereGeometry(1, 8, 6);
-      const p = g.getAttribute("position");
-      for (let i = 0; i < p.count; i++) {
-        const z = p.getZ(i);
-        const t = z * 0.5 + 0.5; // 0 attaccatura, 1 punta
-        const w = 0.42 + 0.75 * Math.sin(Math.PI * t * 0.8);
-        const tip = t > 0.93 ? 0.35 : 1;
-        p.setXYZ(
-          i,
-          p.getX(i) * w * 0.42 * tip,
-          p.getY(i) * 0.24 * tip,
-          t * 1.45,
-        );
-      }
-      parts.push(
-        move(
-          solid(
-            g,
-            (_x, _y, z) => {
-              const t = z / 1.45;
-              const e = 0.62 + 0.42 * t;
-              return [e + 0.16 * t ** 4, e, e];
-            },
-            1,
-          ),
-          {
-            p: [0, 0.05 + ring * 0.035, 0],
-            r: [-up, ((k + ring * 0.5) / n) * TAU, 0],
-            s: len,
-          },
-        ),
-      );
-    }
-  });
-  return join(parts);
-}
-
 /** Fogliolina delle chiome: a cucchiaio, punta verso y+, dorso verso z+ */
 export const canopyLeaf = () =>
   sheet(
@@ -422,3 +374,234 @@ export const canopyLeaf = () =>
     },
     1,
   );
+
+/* ---------- margherita e aromatiche (base a y = 0) ---------- */
+
+/** Dado deterministico delle forme: stessa pianta a ogni visita */
+const dice = (seed: number) => {
+  let n = seed;
+  return () => {
+    n = (n * 16807) % 2147483647;
+    return n / 2147483647;
+  };
+};
+
+/** Margherita: petali stretti e bianchi in un giro solo, cuore giallo bombato */
+export function daisy() {
+  const parts = [
+    stem(0.9, 0.04, 0.02),
+    ...[0.5, 2.5, 4.4].map((a) =>
+      move(archedLeaf(0.13, 2, 0, "#4d9a63", "#8cc97c", 4), {
+        r: [0, a, 0],
+        s: 0.34,
+      }),
+    ),
+  ];
+  const head: THREE.BufferGeometry[] = [];
+  const n = 13;
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * TAU;
+    const long = 0.27 * (0.92 + 0.12 * Math.sin(k * 2.7));
+    head.push(
+      sheet(
+        4,
+        2,
+        (u, v) => {
+          const d = 0.05 + u * long;
+          const w = v * 0.056 * Math.sin(Math.PI * (0.18 + 0.68 * u)) ** 0.7;
+          const y =
+            0.05 * Math.sin(u * 2.6) +
+            0.012 * Math.sin(k * 1.9) -
+            0.018 * v * v;
+          return [
+            Math.cos(a) * d - Math.sin(a) * w,
+            y,
+            Math.sin(a) * d + Math.cos(a) * w,
+          ];
+        },
+        (u, v) => {
+          const t = 0.8 + 0.2 * Math.min(1, u * 2.2) + (v === 0 ? 0 : 0.03);
+          return [t, t, t];
+        },
+        1,
+      ),
+    );
+  }
+  const heart = new THREE.SphereGeometry(0.1, 12, 7);
+  heart.scale(1, 0.62, 1);
+  heart.translate(0, 0.03, 0);
+  head.push(
+    solid(heart, (x, y, z) =>
+      blend(
+        "#f2b01e",
+        "#ffe45c",
+        0.25 + y * 9 + Math.sin(x * 150) * Math.sin(z * 150),
+      ),
+    ),
+  );
+  parts.push(move(join(head), { p: [0.04, 0.9, 0], r: [0.6, 0, 0] }));
+  return join(parts);
+}
+
+/** Punto su una linea che parte dal centro, sale e si apre: `out` quanto si allarga */
+const fan = (a: number, out: number, h: number, t: number): V3 => [
+  Math.cos(a) * out * (0.18 + 0.82 * t ** 1.25),
+  h * t ** 0.92,
+  Math.sin(a) * out * (0.18 + 0.82 * t ** 1.25),
+];
+
+/**
+ * Lavanda: cuscino tondo di foglie sottili grigio argento, da cui escono steli dritti
+ * con la spiga viola a verticilli (più stretta in cima, un anello staccato sotto).
+ */
+export function lavender(rich: boolean) {
+  const d = dice(77);
+  const parts: THREE.BufferGeometry[] = [];
+  const leafs = rich ? 210 : 100;
+  for (let i = 0; i < leafs; i++) {
+    const t = (i + 0.5) / leafs;
+    parts.push(
+      move(archedLeaf(0.036, 0.9, 0, "#6f9c7c", "#b4d0b0", 3), {
+        p: [Math.cos(i * 2.4) * 0.12 * t, 0, Math.sin(i * 2.4) * 0.12 * t],
+        r: [0.25 + t * 0.62, i * 2.39996 + d() * 0.5, 0],
+        s: 0.42 + d() * 0.3,
+      }),
+    );
+  }
+  const spikes = rich ? 44 : 26;
+  for (let i = 0; i < spikes; i++) {
+    const t = Math.sqrt((i + 0.5) / spikes);
+    const a = i * 2.39996 + d() * 0.4;
+    const out = 0.52 * t;
+    const h = (1 - 0.3 * t * t) * (0.86 + d() * 0.2);
+    // stelo: un filo a sezione triangolare
+    parts.push(
+      solid(
+        new THREE.TubeGeometry(
+          new THREE.CatmullRomCurve3(
+            [0, 0.5, 1].map((k) => new THREE.Vector3(...fan(a, out, h, k))),
+          ),
+          3,
+          0.0075,
+          3,
+        ),
+        (_x, y) => blend("#7c9f80", "#a9c39b", y),
+      ),
+    );
+    // spiga: corone di fiorellini, la prima staccata
+    const rows = 7;
+    for (let k = 0; k < rows; k++) {
+      const u = k ? 0.74 + 0.27 * (k / (rows - 1)) : 0.68;
+      const [x, y, z] = fan(a, out, h, u);
+      const r = (k ? 0.047 : 0.034) * (1 - 0.6 * (k / rows) ** 1.7);
+      const g = new THREE.IcosahedronGeometry(1, rich ? 1 : 0);
+      const p = g.getAttribute("position");
+      for (let q = 0; q < p.count; q++) {
+        // bordo a petali
+        const w =
+          1 + 0.22 * Math.cos(Math.atan2(p.getZ(q), p.getX(q)) * 5 + k * 1.3);
+        p.setXYZ(q, p.getX(q) * w, p.getY(q) * 0.82, p.getZ(q) * w);
+      }
+      parts.push(
+        move(
+          solid(
+            g,
+            (_x, py) => {
+              const c = 0.68 + 0.3 * (py * 0.5 + 0.5) + 0.1 * (k / rows);
+              return [c, c * 0.97, c];
+            },
+            1,
+          ),
+          { p: [x, y, z], r: [0, k * 0.7, 0], s: r },
+        ),
+      );
+    }
+  }
+  return join(parts);
+}
+
+/**
+ * Rosmarino: rami legnosi che partono bassi e risalgono, ognuno a modo suo, fitti di
+ * aghi verde scuro (chiari sotto); qualche fiorellino azzurro verso le punte.
+ */
+export function rosemary(rich: boolean) {
+  const d = dice(1312);
+  const parts: THREE.BufferGeometry[] = [];
+  const branches = rich ? 32 : 19;
+  const up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < branches; i++) {
+    const t = Math.sqrt((i + 0.3) / branches);
+    const a = i * 2.39996 + d() * 0.9;
+    const out = 0.62 * t * (0.75 + d() * 0.5);
+    const h = (1.02 - 0.42 * t * t) * (0.72 + d() * 0.45);
+    const twist = (d() - 0.5) * 0.3;
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(Math.cos(a) * 0.05, -0.04, Math.sin(a) * 0.05),
+      new THREE.Vector3(
+        Math.cos(a + twist) * out * 0.72,
+        h * 0.34,
+        Math.sin(a + twist) * out * 0.72,
+      ),
+      new THREE.Vector3(Math.cos(a) * out, h * 0.7, Math.sin(a) * out),
+      new THREE.Vector3(
+        Math.cos(a - twist) * out * 0.98,
+        h,
+        Math.sin(a - twist) * out * 0.98,
+      ),
+    ]);
+    parts.push(
+      solid(new THREE.TubeGeometry(curve, 6, 0.014, 4), (_x, y) =>
+        blend("#8a6a55", "#7f9a6a", y / h - 0.1),
+      ),
+    );
+    const needles = Math.round((rich ? 62 : 40) * (0.7 + 0.3 * h));
+    for (let k = 0; k < needles; k++) {
+      const u = 0.07 + 0.93 * (k / (needles - 1));
+      const c = curve.getPointAt(u);
+      const dir = curve.getTangentAt(u);
+      const side = new THREE.Vector3(1, 0, 0).applyAxisAngle(up, k * 2.4 + i);
+      const grow = side
+        .multiplyScalar(1 - 0.55 * u ** 5)
+        .addScaledVector(dir, 0.75 + 0.5 * u ** 4)
+        .normalize();
+      const len = 0.135 * (1 - 0.35 * u ** 3) * (0.85 + d() * 0.3);
+      const flat = new THREE.Vector3().crossVectors(grow, dir).normalize();
+      const shade = 0.25 + 0.55 * u + d() * 0.2;
+      parts.push(
+        sheet(
+          2,
+          1,
+          (s, v) => {
+            const w = 0.0125 * v * (s > 0.9 ? 0.35 : 1);
+            const q = c
+              .clone()
+              .addScaledVector(grow, s * len)
+              .addScaledVector(flat, w);
+            return [q.x, q.y - 0.02 * s * s, q.z];
+          },
+          (s) => blend("#2f6b52", "#7fae7c", shade * (0.55 + 0.45 * s)),
+        ),
+      );
+    }
+    // fiori: piccoli, a gruppetti, non su tutti i rami
+    if (i % 3 === 0)
+      for (let k = 0; k < 5; k++) {
+        const c = curve.getPointAt(0.66 + k * 0.065);
+        parts.push(
+          move(
+            solid(new THREE.IcosahedronGeometry(0.019, 0), () =>
+              blend("#a9b8f5", "#d5dcff", d()),
+            ),
+            {
+              p: [
+                c.x + Math.cos(k * 2.4) * 0.045,
+                c.y + 0.01,
+                c.z + Math.sin(k * 2.4) * 0.045,
+              ],
+            },
+          ),
+        );
+      }
+  }
+  return join(parts);
+}

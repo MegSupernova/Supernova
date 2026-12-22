@@ -9,6 +9,7 @@ import {
 } from "./config";
 import { createGarden } from "./Garden";
 import { createGrass } from "./GrassSystem";
+import { footprints, planFor } from "./gardenPlan";
 import { box, clay, disposeTree, instances } from "./kit";
 import {
   createLandscape,
@@ -297,14 +298,17 @@ export function createEnvironment(
   group.add(ground);
 
   /* ---------- erba ---------- */
-  const wet = (x: number, z: number) =>
-    coast(x, z) > -5.6 || streamFar(x, z) < 1.7;
+  const plan = planFor(portrait);
+  const beds = footprints(plan);
   const grass = createGrass(
     lowPower ? 42000 : 90000,
     { x: portrait ? 10 : 17, z0: -20, z1: portrait ? 16 : 11 },
     height,
     (x, z) =>
-      clearing(x, z) || streamFar(x, z) < 1.7
+      clearing(x, z) ||
+      streamFar(x, z) < 1.7 ||
+      // sotto le piante a cuscino niente fili che bucano le foglie
+      beds.some((b) => (b.x - x) ** 2 + (b.z - z) ** 2 < (b.r * 0.8) ** 2)
         ? 0
         : (1 - smooth(0.12, 0.6, amountAt(x, z))) * smooth(-5, -7, coast(x, z)),
   );
@@ -360,10 +364,11 @@ export function createEnvironment(
   const breeze = { uTime: grass.uniforms.uTime, uWind: grass.uniforms.uWind };
   const garden = createGarden(
     { portrait, lowPower },
-    paths,
+    plan,
     {
       height,
       coast,
+      paths,
       open: (x, z) => amountAt(x, z) < 0.05 && !clearing(x, z),
     },
     breeze,
@@ -374,41 +379,6 @@ export function createEnvironment(
     breeze,
   );
   group.add(garden.group, landscape.group);
-
-  /* ---------- margherite ---------- */
-  const plants = new THREE.Group();
-  group.add(plants);
-  const petals: Parameters<typeof instances>[2] = [];
-  const hearts: Parameters<typeof instances>[2] = [];
-  const tints = [CLR.white, CLR.pink, CLR.yellow, "#d9c8ff"];
-  for (let i = 0; i < (lowPower ? 60 : 130); i++) {
-    const x = (rnd() * 2 - 1) * (portrait ? 8 : 14);
-    const z = -15 + rnd() * 23;
-    if (amountAt(x, z) > 0.05 || clearing(x, z) || wet(x, z)) continue;
-    const y = height(x, z) + 0.3 + rnd() * 0.14;
-    const size = 0.07 + rnd() * 0.045;
-    const c = tints[Math.floor(rnd() * tints.length)];
-    hearts.push({
-      p: [x, y + size * 0.3, z],
-      s: size * 0.62,
-      c: c === CLR.yellow ? CLR.white : CLR.yellow,
-    });
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * 6.283 + i;
-      petals.push({
-        p: [x + Math.cos(a) * size, y, z + Math.sin(a) * size],
-        r: [0, -a, 0.35],
-        s: [size * 0.85, size * 0.28, size * 0.6],
-        c,
-      });
-    }
-  }
-  const dot = new THREE.SphereGeometry(1, 8, 6);
-  plants.add(
-    instances(dot, clay("#ffffff", 0.8), petals),
-    instances(dot.clone(), clay("#ffffff", 0.8), hearts),
-  );
-  for (const m of plants.children) m.castShadow = false;
 
   const pick = [0, 0, 0];
   let lastGap = 0;
