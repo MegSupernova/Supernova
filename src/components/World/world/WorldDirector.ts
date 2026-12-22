@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { getLenis } from "../../../scripts/lenis";
+import { isMotionPaused } from "../../../scripts/motion";
 import type { FallState } from "../../Pupo/Pupo.fall";
 import type { PupoDirector, PupoPose, PupoStage } from "../../Pupo/Pupo.scene";
 import { createCameraController } from "./CameraController";
@@ -61,6 +62,7 @@ export function createWorldDirector(
   let env: Environment;
   let portals: PortalSystem | null = null;
   let rooms: Rooms | null = null;
+  camera.far = 360; // il panorama arriva lontano
   const world = new THREE.Group(); // prato e portali, dentro la scena del pupo
   let planted = false; // il prato c'è
   let ready = false; // portali e stanze ci sono
@@ -318,8 +320,18 @@ export function createWorldDirector(
     resize();
     world.visible = true;
   };
+  /** Il cielo azzurro (CSS, dietro la tela) si apre insieme alla camera */
+  const land = layer.closest<HTMLElement>(".Landing");
+  let skyWas = -1;
+  const setSky = (k: number) => {
+    const v = Math.round(k * 100) / 100;
+    if (v === skyWas) return;
+    skyWas = v;
+    land?.style.setProperty("--sky", String(v));
+  };
   const exit = () => {
     if (!active) return;
+    setSky(0);
     active = false;
     intro = 0;
     if (hero.dest) {
@@ -411,6 +423,11 @@ export function createWorldDirector(
   canvas.addEventListener("pointerleave", onLeave);
   const onGo = (e: Event) => confirm((e as CustomEvent<Destination>).detail);
   window.addEventListener("world:go", onGo);
+  // in pausa il disegno si ferma: un tasto (le frecce che guidano il pupo) lo risveglia
+  const onKey = () => {
+    if (active) stage.invalidate();
+  };
+  window.addEventListener("keydown", onKey);
 
   /* ---------- ogni frame ---------- */
   let time = 0;
@@ -492,7 +509,8 @@ export function createWorldDirector(
     }
     if (!active) enter();
     const landed = fall.phase === "LANDED" || fall.phase === "SETTLING";
-    time += dt;
+    const paused = isMotionPaused();
+    if (!paused) time += dt;
     keep = still()
       ? top < 0.3 * vh
         ? 1
@@ -513,6 +531,7 @@ export function createWorldDirector(
       ? Number(ready)
       : Math.min(1, Math.max(0, (t - 0.45) / 2.3)) * keep;
     const pull = still() ? 1 : easeInOut(Math.min(1, t / 2.6)) * keep;
+    setSky(pull);
     if (!still() && (intro < 1 || hero.dest)) stage.invalidate();
 
     const open = intro > 0.75 && keep > 0.9;
@@ -605,6 +624,7 @@ export function createWorldDirector(
       selected: path ? path.dest : selected,
       dt,
       still: still(),
+      paused,
     });
     portals?.update({
       dt,
@@ -740,6 +760,7 @@ export function createWorldDirector(
       canvas.removeEventListener("click", onClick);
       canvas.removeEventListener("pointerleave", onLeave);
       window.removeEventListener("world:go", onGo);
+      window.removeEventListener("keydown", onKey);
     },
   };
 }

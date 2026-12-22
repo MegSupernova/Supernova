@@ -158,25 +158,8 @@ const ARCHITECTURE: Record<Destination, (tall: number) => Architecture> = {
           );
           group.add(mesh(extrude(outer, d, 0.04), clay(color, 0.6), [x, 0, z]));
         }
-        // squadra e cerchio: i ferri del mestiere, grandi come sculture
-        const tri = new THREE.Shape();
-        tri.moveTo(0, 0);
-        tri.lineTo(1.5, 0);
-        tri.lineTo(0, 2.1);
-        tri.closePath();
-        const cut = new THREE.Path();
-        cut.moveTo(0.3, 0.3);
-        cut.lineTo(0.92, 0.3);
-        cut.lineTo(0.3, 1.17);
-        cut.closePath();
-        tri.holes.push(cut);
+        // una sfera grande come una scultura
         group.add(
-          mesh(
-            extrude(tri, 0.2, 0.04),
-            clay(CLR.yellow, 0.55),
-            [3.5 + wide / 2, 0, 1.25],
-            [-0.06, -0.35, 0],
-          ),
           mesh(new THREE.SphereGeometry(0.46, 40, 28), clay(CLR.blush, 0.5), [
             -3.75 - wide / 2,
             0.46,

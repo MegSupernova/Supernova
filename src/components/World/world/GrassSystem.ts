@@ -88,7 +88,7 @@ export function createGrass(
     uDeep: { value: new THREE.Color(CLR.grassDeep) },
     uMid: { value: new THREE.Color(CLR.grass) },
     uTip: { value: new THREE.Color(CLR.grassTip) },
-    uFar: { value: new THREE.Color("#e4f3e2") },
+    uFar: { value: new THREE.Color(CLR.grassFar) },
   };
   const material = new THREE.ShaderMaterial({
     name: "erba",
@@ -103,8 +103,10 @@ export function createGrass(
       varying vec3 vTone;
       void main() {
         float t = position.y;
+        // distanza dal centro del prato (verso chi guarda conta meno)
+        float far = length(vec2(aPlace.x, min(aPlace.z + 4.0, (aPlace.z + 4.0) * 0.7)));
         // verso il bordo del mondo l'erba si abbassa e sfuma
-        float edge = 1.0 - smoothstep(14.0, 20.0, length(aPlace.xz - vec2(0.0, -4.0)));
+        float edge = 1.0 - smoothstep(14.0, 20.0, far);
         float h = 0.31 * aSeed.y * edge;
         float w = 0.042 * (0.7 + aSeed.w * 0.6) * step(0.01, h);
         vec2 dir = vec2(cos(aSeed.x), sin(aSeed.x));
@@ -122,7 +124,7 @@ export function createGrass(
         p.y *= 1.0 - 0.72 * press;
         vT = t;
         float sun = 1.0 - 0.42 * uShade * exp(-pow(length((aPlace.xz - uPupo) - vec2(0.45, -0.6)) / 1.15, 2.0) * 1.4);
-        vTone = vec3(aSeed.z, sun, smoothstep(9.0, 19.0, length(aPlace.xz - vec2(0.0, -4.0))));
+        vTone = vec3(aSeed.z, sun, smoothstep(9.0, 19.0, far));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(aPlace + p, 1.0);
       }
     `,

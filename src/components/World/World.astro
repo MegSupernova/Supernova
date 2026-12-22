@@ -29,6 +29,14 @@ const doors = [
     text: "Questa stanza è in costruzione: sui piedistalli ci sono i modellini delle idee.",
   },
 ];
+
+// tasti freccia, disposti come sulla tastiera
+const keys = [
+  { x: 47, y: 0, turn: 0 },
+  { x: 0, y: 46, turn: -90 },
+  { x: 47, y: 46, turn: 180 },
+  { x: 94, y: 46, turn: 90 },
+];
 ---
 
 <div class:list={["World", className]} data-world>
@@ -40,8 +48,16 @@ const doors = [
     <div class="World__Nav" role="group" aria-labelledby="mondo" aria-describedby="mondo-aiuto" data-world-nav>
       {
         doors.map(({ go, label }) => (
-          <button type="button" class="World__Door" data-world-go={go}>
+          <button type="button" class="World__Door" data-world-go={go} data-label={label}>
             <span class="World__DoorLabel">{label}</span>
+            <span class="World__Enter">
+              <span class="World__EnterIcon">
+                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                  <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+              </span>
+              <span class="World__EnterText">entra</span>
+            </span>
           </button>
         ))
       }
@@ -49,6 +65,17 @@ const doors = [
         <span class="World__HintKeys">Porta il pupo in una stanza: frecce, o un clic su una porta</span>
         <span class="World__HintStill">Scegli una porta: frecce e invio, o un clic</span>
         <span class="World__HintTouch">Tocca una porta</span>
+        <svg class="World__Arrows" viewBox="0 0 136 90" width="136" height="90" aria-hidden="true">
+          {
+            keys.map(({ x, y, turn }) => (
+              <g transform={`translate(${x} ${y})`}>
+                <rect class="World__KeySide" x="1" y="4" width="40" height="39" rx="10" />
+                <rect class="World__KeyTop" x="1" y="1" width="40" height="38" rx="10" />
+                <path class="World__KeyArrow" transform={`rotate(${turn} 21 20)`} d="M21 27V13M15 19l6-6 6 6" />
+              </g>
+            ))
+          }
+        </svg>
       </p>
     </div>
 

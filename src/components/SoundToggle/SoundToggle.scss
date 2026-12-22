@@ -75,6 +75,11 @@
     animation-play-state: running;
   }
 
+  // pausa delle animazioni (MotionToggle)
+  :root.is-motion-paused &.is-on &__Wave {
+    animation-play-state: paused;
+  }
+
   // ---- scritta "Sound off/on" ----
   &__Label {
     display: none;
@@ -99,7 +104,7 @@
   &__States {
     display: inline-grid;
     overflow: hidden;
-    color: color-mix(in srgb, currentColor 60%, transparent);
+    color: color-mix(in srgb, currentColor 85%, transparent);
   }
 
   &__State {

@@ -28,6 +28,17 @@ Le misure sono in `world/config.ts`. Sotto il rapporto 1:1 si usa la disposizion
 
 Linguaggio comune: superfici opache come argilla, spigoli smussati, palette del pupo, luce calda da sinistra.
 
+### Il giardino sul mare
+
+Intorno al prato c'è un paesaggio illustrato: montagne tonde a sinistra, una cala con la spiaggia a destra, un ruscello, nuvole e ogni tanto uno stormo.
+
+- **`Landscape.ts`** Montagne (quattro quinte ad arco, sfumate verso il colore dell'orizzonte), boschetti, mare, ruscello, nuvole, uccelli. La linea di costa è una curva sola, `shoreX`, uguale nel terreno e negli shader (`SHORE_GLSL`): cambiandone una va cambiata l'altra.
+- **`Garden.ts`** Alberi, cespugli, tulipani, fiori, foglie grandi, piante grasse. I posti sono scelti a mano, in due elenchi (verticale e largo): il caso decide solo le piccole differenze. Il centro resta libero, lì atterra il pupo.
+- **`flora.ts`** Le forme. `aTint` dice quali vertici prendono il colore dell'istanza. Il vento è lo stesso dell'erba.
+- Il cielo azzurro è CSS (`.Landing::before`), acceso da `--sky` quando il pupo è a terra. Un velo chiaro tiene leggibile l'header.
+- Movimento ridotto: mare, ruscello, piante e nuvole fermi, niente uccelli. Dispositivi deboli: meno foglie, maglie più larghe, niente ombre dai fiori.
+- Costo misurato su M2 Pro a 1440×900, densità 2: circa 1,5 ms a frame in più.
+
 ## 4. Proposte per Contatti
 
 I plastici delle quattro idee sono nella stanza, sui piedistalli.

@@ -38,7 +38,8 @@ const LANDSCAPE: WorldLayout = {
     lavori: { x: 0, z: -12.5, rot: 0, leave: [1.9, -4.2], approach: 4.6 },
     contatti: { x: 8.2, z: -7.6, rot: -0.5, leave: [1.2, -3.6], approach: 4.2 },
   },
-  camera: { pos: [0, 4.5, 12.2], target: [0, 1.7, -5], fov: 42 },
+  // un po' dall'alto: sopra le porte si devono vedere mare e colline
+  camera: { pos: [0, 5.6, 13], target: [0, 2.1, -5], fov: 42 },
 };
 
 /** Telefoni in verticale: i due laterali più vicini tra loro, Lavori dietro e più in alto
@@ -79,6 +80,7 @@ export const CLR = {
   grassDeep: "#69a783",
   grass: "#9dd1a0",
   grassTip: "#def0b8",
+  grassFar: "#a9d79c", // campi oltre l'erba
   soil: "#ecd9c6",
 } as const;
 

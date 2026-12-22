@@ -191,7 +191,7 @@ export function createPortalNavigation(
     },
     arrived(d: Destination) {
       if (status)
-        status.textContent = `Sei nella stanza ${buttons[d].textContent?.trim()}. Esc per tornare sul prato.`;
+        status.textContent = `Sei nella stanza ${buttons[d].dataset.label}. Esc per tornare sul prato.`;
     },
     /** Di nuovo sul prato: il focus torna alla porta da cui si è usciti */
     leave(d: Destination | null) {

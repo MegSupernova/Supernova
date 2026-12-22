@@ -2,13 +2,15 @@
 /*
  * Header fisso con la navbar.
  * Desktop: audio a sinistra, "Meg Supernova" al centro, menu a destra.
- * Mobile: "Meg Supernova" a sinistra, poi il menu e l'audio a destra.
+ * Mobile: "Meg Supernova" a sinistra, poi il menu, l'audio e la pausa a destra.
+ * Pausa delle animazioni (solo in home): da desktop è in basso a sinistra.
  * Le voci del menu restano sempre visibili: portano alle tre stanze del mondo
  * (evento `world:go`, lo ascolta World). Fuori dalla home sono link alla home.
  * Durante il preloader della home si vede solo il nome: audio e menu entrano
  * quando si apre il sito.
  */
 import "./Header.scss";
+import MotionToggle from "../MotionToggle/MotionToggle.astro";
 import RollLink from "../RollLink/RollLink.astro";
 import SoundToggle from "../SoundToggle/SoundToggle.astro";
 import type { HeaderProps } from "./Header.ts";
@@ -47,5 +49,7 @@ const isHome = Astro.url.pathname === "/";
         }
       </ul>
     </nav>
+
+    {isHome && <MotionToggle class="Header__Motion" />}
   </div>
 </header>

@@ -12,6 +12,20 @@
     inset: 0;
     transition: opacity 0.2s ease;
 
+    // velo chiaro dietro all'header: nome e menu si leggono anche quando passano gli alberi
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 6rem;
+      background: linear-gradient(
+        color-mix(in srgb, var(--clr-surface) 50%, transparent) 40%,
+        transparent
+      );
+      opacity: var(--sky, 0);
+      pointer-events: none;
+    }
+
     // movimento ridotto: si cambia stanza con una dissolvenza
     &.is-cutting {
       opacity: 0;
@@ -131,6 +145,85 @@
     opacity: 0;
   }
 
+  // porta scelta (mouse sopra o focus): un'icona tonda che pulsa e la scritta "entra"
+  &__Enter {
+    display: none;
+  }
+
+  &__Ui.is-live &__Enter {
+    position: absolute;
+    left: 50%;
+    top: 62%;
+    display: grid;
+    justify-items: center;
+    gap: 0.625rem;
+    opacity: 0;
+    translate: -50% -50%;
+    scale: 0.7;
+    transition:
+      opacity 0.25s ease,
+      scale 0.5s var(--ease-out);
+  }
+
+  // Lavori: più in basso, per lasciare leggibile PORTFOLIO
+  &__Ui.is-live [data-world-go="lavori"] &__Enter {
+    top: 68%;
+  }
+
+  &__Ui.is-live &__Door.is-selected &__Enter {
+    opacity: 1;
+    scale: 1;
+  }
+
+  &__EnterIcon {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: var(--clr-violet);
+    color: var(--clr-surface);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: 50%;
+      background: var(--clr-violet);
+      opacity: 0;
+    }
+  }
+
+  &__Door.is-selected &__EnterIcon::before {
+    animation: World-pulse 1.6s var(--ease-out) infinite;
+  }
+
+  :root.is-motion-paused &__EnterIcon::before {
+    animation-play-state: paused;
+  }
+
+  &__EnterText {
+    padding: 0.4rem 0.8rem 0.45rem;
+    border-radius: 99rem;
+    background: var(--clr-surface);
+    color: var(--clr-ink);
+    font-size: var(--fs-300);
+    line-height: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__Ui.is-live &__Enter {
+      scale: 1;
+      transition: none;
+    }
+
+    &__Door.is-selected &__EnterIcon::before {
+      animation: none;
+    }
+  }
+
   &__Hint {
     position: absolute;
     left: 50%;
@@ -160,6 +253,48 @@
     display: none;
   }
 
+  // mouse e tastiera: si vedono i tasti disegnati, la frase resta agli screen reader
+  &__Arrows {
+    display: block;
+    overflow: visible;
+  }
+
+  &__KeySide {
+    fill: var(--clr-violet);
+  }
+
+  &__KeyTop {
+    fill: var(--clr-surface);
+    stroke: var(--clr-violet);
+    stroke-width: 1.5px;
+  }
+
+  &__KeyArrow {
+    fill: none;
+    stroke: var(--clr-ink);
+    stroke-width: 2px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  @media not (pointer: coarse) {
+    &__Hint {
+      padding: 0;
+      border-radius: 0;
+      background: none;
+    }
+
+    &__HintKeys,
+    &__HintStill {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     &__HintKeys {
       display: none;
@@ -171,6 +306,7 @@
   }
 
   @media (pointer: coarse) {
+    &__Arrows,
     &__HintKeys,
     &__HintStill {
       display: none;
@@ -210,5 +346,17 @@
     &__Hint {
       translate: -50% 0;
     }
+  }
+}
+
+@keyframes World-pulse {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1.9);
   }
 }

@@ -1,0 +1,29 @@
+---
+/*
+ * Mette in pausa i movimenti che partono da soli (vedi scripts/motion.ts).
+ * Stesso cerchio dell'interruttore audio, con le due barre che diventano un triangolo.
+ * Il nome del bottone cambia con lo stato, quindi niente aria-pressed.
+ * Con "riduci movimento" nel sistema è tutto già fermo e il bottone non c'è.
+ */
+import "./MotionToggle.scss";
+import type { MotionToggleProps } from "./MotionToggle.ts";
+
+export interface Props extends MotionToggleProps {}
+
+const { class: className } = Astro.props;
+---
+
+<button type="button" class:list={["MotionToggle", className]}>
+  <svg class="MotionToggle__Svg" viewBox="0 0 25 25" aria-hidden="true" focusable="false">
+    <circle class="MotionToggle__Circle" cx="12.5" cy="12.5" r="12"></circle>
+    <path class="MotionToggle__Pause" d="M10 8.5v8M15 8.5v8"></path>
+    <path class="MotionToggle__Play" d="M10.2 8.3v8.4l6.6-4.2z"></path>
+  </svg>
+  <span class="MotionToggle__Label"><span class="MotionToggle__Text" data-motion-label>Ferma le animazioni</span></span>
+</button>
+
+<script>
+  import { setupClientMotionToggle } from "./MotionToggle.client";
+
+  setupClientMotionToggle();
+</script>

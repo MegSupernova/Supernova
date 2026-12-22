@@ -10,6 +10,19 @@
     color-mix(in srgb, var(--clr-sky) 26%, var(--clr-bg)) 52%
   );
 
+  // cielo aperto: azzurro in alto, chiaro sull'orizzonte. Lo accende il mondo quando il pupo
+  // è a terra (--sky, da 0 a 1), così mentre si scende non c'è stacco con la hero
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      color-mix(in srgb, var(--clr-sky) 78%, var(--clr-surface)),
+      color-mix(in srgb, var(--clr-sky) 28%, var(--clr-surface)) 27%
+    );
+    opacity: var(--sky, 0);
+  }
+
   // prato di riserva: sta sotto quello 3D, e si vede da solo se il 3D non parte
   &__Ground {
     position: absolute;

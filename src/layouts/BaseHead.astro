@@ -4,15 +4,17 @@
  * Usato da Layout.astro.
  */
 interface Props {
-	title: string;
-	description: string;
-	noindex?: boolean;
+  title: string;
+  description: string;
+  noindex?: boolean;
 }
 
 const { title, description, noindex = false } = Astro.props;
 
 // Disponibile solo se `site` è impostato in astro.config.mjs
-const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
+const canonical = Astro.site
+  ? new URL(Astro.url.pathname, Astro.site).href
+  : undefined;
 ---
 
 <meta charset="UTF-8" />

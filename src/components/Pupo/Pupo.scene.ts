@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { isMotionPaused } from "../../scripts/motion";
 import { type FallState, FRAME_RADIUS, type PupoFall } from "./Pupo.fall";
 import { type Brush, createGroom } from "./Pupo.groom";
 import { createLighting } from "./Pupo.lighting";
@@ -548,7 +549,8 @@ export function createPupoScene(
 
   const animate = (dt: number) => {
     const still = reducedMotion.matches;
-    time += dt;
+    // in pausa l'orologio dei movimenti spontanei si ferma dov'è (respiro, sguardo, pelo)
+    if (!isMotionPaused()) time += dt;
     fallState = fall ? fall.update(performance.now()) : null;
     const falling = fallState?.busy ?? false;
     pose = director?.update(dt, fallState) ?? null;
@@ -645,7 +647,7 @@ export function createPupoScene(
       Math.abs(staticVel) > 1e-3 ||
       Math.abs(squash) > 1e-3 ||
       surprise > 0.01 ||
-      smile[0] + smile[1] > 0 ||
+      Math.abs(smile[0] - smileTarget) > 5e-3 ||
       tapJoy > 0 ||
       petHover > 0.01 ||
       falling
@@ -922,7 +924,8 @@ export function createPupoScene(
       frameTimeSum = 0;
     }
 
-    if (reducedMotion.matches && --settleFrames <= 0) stop();
+    if ((reducedMotion.matches || isMotionPaused()) && --settleFrames <= 0)
+      stop();
   };
 
   const start = () => {
@@ -937,8 +940,9 @@ export function createPupoScene(
     renderer.setAnimationLoop(null);
   };
   function invalidate() {
-    // in reduced-motion bastano ~1.5s di frame per assestare i damping
-    settleFrames = 90;
+    // da fermi (movimento ridotto o pausa) bastano pochi secondi di frame per assestare
+    // i damping; in pausa di più, perché il pupo risponde ancora
+    settleFrames = isMotionPaused() ? 200 : 90;
     start();
   }
 
@@ -970,6 +974,7 @@ export function createPupoScene(
   fit();
   onScroll();
   reducedMotion.addEventListener("change", invalidate);
+  window.addEventListener("motion:change", invalidate);
 
   return {
     firstFrame,
@@ -996,6 +1001,7 @@ export function createPupoScene(
       stop();
       director?.dispose();
       coverObserver.disconnect();
+      window.removeEventListener("motion:change", invalidate);
       window.clearTimeout(returnTimer);
       timer.dispose();
       io.disconnect();

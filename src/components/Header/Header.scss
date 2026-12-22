@@ -1,5 +1,5 @@
 // Header fisso: tre colonne su desktop (audio | nome | menu),
-// su mobile il nome a sinistra, poi il menu e l'audio a destra.
+// su mobile il nome a sinistra, poi il menu, l'audio e la pausa a destra.
 .Header {
   position: fixed;
   inset: 0 0 auto;
@@ -16,11 +16,17 @@
 
   &__Inner {
     display: grid;
-    grid-template-columns: auto 1fr auto;
-    grid-template-areas: "brand nav sound";
+    grid-template-columns: auto 1fr auto auto;
+    grid-template-areas: "brand nav sound motion";
     align-items: center;
     gap: 0.5rem;
     padding: 1rem var(--space-page);
+
+    // telefoni stretti: tutto in una riga anche con la pausa
+    @media (width < 360px) {
+      gap: 0.25rem;
+      padding-inline: 0.75rem;
+    }
 
     @media (width >= 768px) {
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -40,6 +46,19 @@
 
     @media (width >= 768px) {
       justify-self: start;
+    }
+  }
+
+  // pausa delle animazioni: accanto all'audio, da desktop in basso a sinistra
+  &__Motion {
+    grid-area: motion;
+    margin-left: -0.375rem;
+
+    @media (width >= 768px) {
+      position: fixed;
+      left: calc(var(--space-page) - 0.125rem);
+      bottom: clamp(1rem, 3svh, 2rem);
+      margin: 0;
     }
   }
 
@@ -104,6 +123,7 @@
 
   // durante il preloader: entrano quando si apre il sito
   &__Sound,
+  &__Motion,
   &__Nav {
     transition:
       opacity 0.6s ease 0.5s,

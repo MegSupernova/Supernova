@@ -1,5 +1,5 @@
-import { mkdir, writeFile, existsSync } from "fs";
-import { join, dirname } from "path";
+import { existsSync, mkdir, writeFile } from "fs";
+import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 
 // Converti __dirname per ESM
@@ -60,12 +60,26 @@ const createComponent = async (name) => {
   mkdir(componentDir, { recursive: true }, (err) => {
     if (err) throw err;
 
-    writeFile(join(componentDir, `${name}.astro`), getComponentTemplate(name), () => {});
-    writeFile(join(componentDir, `${name}.scss`), getScssTemplate(name), () => {});
+    writeFile(
+      join(componentDir, `${name}.astro`),
+      getComponentTemplate(name),
+      () => {},
+    );
+    writeFile(
+      join(componentDir, `${name}.scss`),
+      getScssTemplate(name),
+      () => {},
+    );
     writeFile(join(componentDir, `${name}.ts`), getTsTemplate(name), () => {});
-    writeFile(join(componentDir, `${name}.client.ts`), getTsClientTemplate(name), () => {});
+    writeFile(
+      join(componentDir, `${name}.client.ts`),
+      getTsClientTemplate(name),
+      () => {},
+    );
 
-    console.log(`✅ Componente "${name}" creato con successo in src/components/${name}`);
+    console.log(
+      `✅ Componente "${name}" creato con successo in src/components/${name}`,
+    );
   });
 };
 
