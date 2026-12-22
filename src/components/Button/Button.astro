@@ -10,7 +10,13 @@ import type { ButtonProps } from "./Button.ts";
 
 export interface Props extends ButtonProps {}
 
-const { label = "Segui", href, variant = "Light", external = false, class: className } = Astro.props;
+const {
+  label = "Segui",
+  href,
+  variant = "Light",
+  external = false,
+  class: className,
+} = Astro.props;
 
 // id unico per il tracciato del testo (più bottoni nella stessa pagina)
 const pathId = `Button-arc-${Math.random().toString(36).slice(2, 9)}`;

@@ -1,0 +1,174 @@
+import { DESTINATIONS, type Destination } from "./config";
+
+/*
+ * Scelta della porta: bottoni HTML veri, appoggiati sulle insegne 3D.
+ * La scelta è il focus (o il mouse sopra): le frecce spostano il focus tra i bottoni,
+ * INVIO e SPAZIO li premono come qualunque bottone. Chi non vede il 3D ha tre bottoni
+ * normali con lo stesso nome.
+ */
+
+const KEYS: Record<string, Destination | null> = {
+  ArrowLeft: "ciao",
+  ArrowUp: "lavori",
+  ArrowRight: "contatti",
+  ArrowDown: null, // nessuna porta: il pupo torna a guardarti
+};
+const SCROLL_KEYS = new Set([
+  " ",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+  "ArrowUp",
+  "ArrowDown",
+]);
+
+export function createPortalNavigation(
+  ui: HTMLElement,
+  events: {
+    onSelect: (d: Destination | null) => void;
+    onConfirm: (d: Destination) => void;
+    onBack: () => void;
+    /** le frecce valgono solo quando i portali sono in scena */
+    canChoose: () => boolean;
+    /** in viaggio o in una stanza: la pagina non scorre */
+    isAway: () => boolean;
+  },
+) {
+  const nav = ui.querySelector<HTMLElement>("[data-world-nav]");
+  const back = ui.querySelector<HTMLButtonElement>("[data-world-back]");
+  const status = ui.querySelector<HTMLElement>("[data-world-status]");
+  const buttons = {} as Record<Destination, HTMLButtonElement>;
+  const panels = {} as Record<Destination, HTMLElement>;
+  for (const d of DESTINATIONS) {
+    buttons[d] = ui.querySelector(
+      `[data-world-go="${d}"]`,
+    ) as HTMLButtonElement;
+    panels[d] = ui.querySelector(`[data-world-panel="${d}"]`) as HTMLElement;
+  }
+
+  let focused: Destination | null = null;
+  let hovered: Destination | null = null;
+  let selected: Destination | null = null;
+  const refresh = () => {
+    // il mouse ha la precedenza; tolto, resta la scelta fatta da tastiera
+    const next = hovered ?? focused;
+    if (next === selected) return;
+    selected = next;
+    for (const d of DESTINATIONS)
+      buttons[d].classList.toggle("is-selected", d === selected);
+    events.onSelect(selected);
+  };
+
+  const abort = new AbortController();
+  const { signal } = abort;
+  for (const d of DESTINATIONS) {
+    const b = buttons[d];
+    b.addEventListener("click", () => events.onConfirm(d), { signal });
+    b.addEventListener(
+      "focus",
+      () => {
+        focused = d;
+        refresh();
+      },
+      { signal },
+    );
+    b.addEventListener(
+      "blur",
+      () => {
+        if (focused === d) focused = null;
+        refresh();
+      },
+      { signal },
+    );
+    b.addEventListener(
+      "pointerenter",
+      (e) => {
+        if (e.pointerType === "mouse") api.hover(d);
+      },
+      { signal },
+    );
+    b.addEventListener("pointerleave", () => api.hover(null), { signal });
+  }
+  back?.addEventListener("click", () => events.onBack(), { signal });
+
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+      const target = e.target as HTMLElement;
+      if (target.closest?.("input, textarea, select, [contenteditable]"))
+        return;
+      if (events.isAway()) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          events.onBack();
+        } else if (
+          SCROLL_KEYS.has(e.key) &&
+          !(e.key === " " && target.closest?.("button, a"))
+        )
+          e.preventDefault();
+        return;
+      }
+      if (e.shiftKey || !(e.key in KEYS) || !events.canChoose()) return;
+      const d = KEYS[e.key];
+      // freccia giù senza una scelta attiva: resta un normale scorrimento
+      if (!d && !selected) return;
+      e.preventDefault();
+      hovered = null;
+      if (d) buttons[d].focus({ preventScroll: true });
+      else if (focused) buttons[focused].blur();
+      refresh();
+    },
+    { signal },
+  );
+
+  const api = {
+    buttons,
+    get selected() {
+      return selected;
+    },
+    hover(d: Destination | null) {
+      if (hovered === d) return;
+      hovered = d;
+      refresh();
+    },
+    clear() {
+      hovered = focused = null;
+      refresh();
+    },
+    /** In viaggio verso una stanza: spariscono i bottoni, il focus va al titolo della stanza */
+    enter(d: Destination) {
+      ui.dataset.place = d;
+      const hadFocus = nav?.contains(document.activeElement) ?? false;
+      for (const other of DESTINATIONS) panels[other].hidden = other !== d;
+      if (back) back.hidden = false;
+      if (hadFocus)
+        panels[d]
+          .querySelector<HTMLElement>("h3")
+          ?.focus({ preventScroll: true });
+      if (nav) nav.hidden = true;
+      hovered = focused = null;
+      refresh();
+    },
+    arrived(d: Destination) {
+      if (status)
+        status.textContent = `Sei nella stanza ${buttons[d].textContent?.trim()}. Esc per tornare sul prato.`;
+    },
+    /** Di nuovo sul prato: il focus torna alla porta da cui si è usciti */
+    leave(d: Destination | null) {
+      delete ui.dataset.place;
+      const hadFocus =
+        !!document.activeElement &&
+        document.activeElement !== document.body &&
+        ui.contains(document.activeElement);
+      if (nav) nav.hidden = false;
+      if (d && hadFocus) buttons[d].focus({ preventScroll: true });
+      if (back) back.hidden = true;
+      for (const other of DESTINATIONS) panels[other].hidden = true;
+      if (status) status.textContent = d ? "Sei di nuovo sul prato." : "";
+    },
+    dispose: () => abort.abort(),
+  };
+  return api;
+}

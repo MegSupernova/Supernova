@@ -1,0 +1,79 @@
+---
+/*
+ * Il mondo del pupo: dopo la caduta cresce un prato con tre portali (ciao!, lavori,
+ * contatti). Il 3D è in ./world (si carica dopo la prima schermata); qui c'è la parte
+ * accessibile: i bottoni veri appoggiati sulle insegne, i testi delle stanze, il ritorno.
+ * Senza WebGL i bottoni sono normali pillole e aprono il testo della stanza.
+ */
+import "./World.scss";
+import type { WorldProps } from "./World.ts";
+
+export interface Props extends WorldProps {}
+
+const { class: className } = Astro.props;
+
+const doors = [
+  {
+    go: "ciao",
+    label: "ciao!",
+    text: "La stanza di Meg: una scrivania con la pizza Rossini, il Mac, la macchina fotografica e un vaso di fiori.",
+  },
+  {
+    go: "lavori",
+    label: "lavori",
+    text: "Una grande scritta tridimensionale, PORTFOLIO, in cui la prima O è il pupo. I progetti arriveranno qui.",
+  },
+  {
+    go: "contatti",
+    label: "contatti",
+    text: "Questa stanza è in costruzione: sui piedistalli ci sono i modellini delle idee.",
+  },
+];
+---
+
+<div class:list={["World", className]} data-world>
+  <div class="World__Layer" data-world-layer></div>
+
+  <div class="World__Ui" data-world-ui>
+    <h2 class="World__Title" id="mondo">Dove andiamo?</h2>
+
+    <div class="World__Nav" role="group" aria-labelledby="mondo" aria-describedby="mondo-aiuto" data-world-nav>
+      {
+        doors.map(({ go, label }) => (
+          <button type="button" class="World__Door" data-world-go={go}>
+            <span class="World__DoorLabel">{label}</span>
+          </button>
+        ))
+      }
+      <p class="World__Hint" id="mondo-aiuto">
+        <span class="World__HintKeys">Scegli una porta: frecce e invio, o un clic</span>
+        <span class="World__HintTouch">Tocca una porta</span>
+      </p>
+    </div>
+
+    {
+      doors.map(({ go, label, text }) => (
+        <div class="World__Panel" data-world-panel={go} hidden>
+          <h3 class="World__PanelTitle" tabindex="-1">
+            {label}
+          </h3>
+          <p>{text}</p>
+        </div>
+      ))
+    }
+
+    <button type="button" class="World__Back" data-world-back hidden>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path d="M13 8H3M7 3.5 2.5 8 7 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+      Torna sul prato
+    </button>
+    <p class="World__Status" role="status" data-world-status></p>
+  </div>
+</div>
+
+<script>
+  import { setupClientWorld } from "./World.client";
+
+  setupClientWorld();
+</script>

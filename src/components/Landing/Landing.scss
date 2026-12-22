@@ -4,24 +4,17 @@
 
   position: relative;
   min-height: 100svh;
-  background: var(--clr-bg);
+  // cielo: dal fondo della hero a un azzurro appena accennato sull'orizzonte
+  background: linear-gradient(
+    var(--clr-bg) 8%,
+    color-mix(in srgb, var(--clr-sky) 26%, var(--clr-bg)) 52%
+  );
 
-  // pavimento: una fascia che sfuma verso il fondo, con l'orizzonte morbido
+  // prato di riserva: sta sotto quello 3D, e si vede da solo se il 3D non parte
   &__Ground {
     position: absolute;
-    inset: 68% 0 0;
-    background:
-      radial-gradient(
-        70% 60% at 50% 45%,
-        color-mix(in srgb, var(--clr-lilac) 22%, transparent),
-        transparent 75%
-      ),
-      linear-gradient(
-        to bottom,
-        transparent,
-        color-mix(in srgb, var(--clr-lilac) 14%, var(--clr-bg)) 30%,
-        color-mix(in srgb, var(--clr-lilac) 24%, var(--clr-bg))
-      );
+    inset: 60% 0 0;
+    background: linear-gradient(to bottom, transparent, #c4e4c4 22%, #9dd1a0);
   }
 
   &__Contact {

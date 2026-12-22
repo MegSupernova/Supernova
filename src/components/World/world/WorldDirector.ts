@@ -1,0 +1,731 @@
+import * as THREE from "three";
+import { getLenis } from "../../../scripts/lenis";
+import type { FallState } from "../../Pupo/Pupo.fall";
+import type { PupoDirector, PupoPose, PupoStage } from "../../Pupo/Pupo.scene";
+import { createCameraController } from "./CameraController";
+import { createCharacterController } from "./CharacterController";
+import {
+  DESTINATIONS,
+  type Destination,
+  layoutFor,
+  smooth,
+  type WorldLayout,
+} from "./config";
+import { createEnvironment, type Environment } from "./EnvironmentManager";
+import { createPortalNavigation } from "./PortalNavigation";
+import { createPortalSystem, type PortalSystem, STENCIL } from "./PortalSystem";
+import type { Room, RoomSpec } from "./Room";
+import { CIAO, createRoomCiao } from "./RoomCiao";
+import { CONTACTS, createRoomContacts } from "./RoomContacts";
+import { createRoomPortfolio, PORTFOLIO } from "./RoomPortfolio";
+import { WorldPath } from "./WorldPath";
+
+/*
+ * Regia del mondo: mette insieme prato, portali, stanze, pupo e camera.
+ *
+ * Continuità con la caduta: stesso renderer, stessa scena, stesso pupo. Appena si lascia la
+ * hero la tela, che era il riquadro del pupo, si allarga a tutto lo schermo. Il prato è già
+ * nella sezione d'arrivo, inquadrato come sarà all'atterraggio; il pupo cade sopra, con la
+ * proiezione del suo riquadro. Stesso punto di vista per tutti e due, quindi la profondità
+ * è comune e a terra le due proiezioni coincidono. Poi la camera arretra e salgono i portali.
+ *
+ * Origine mobile: il pupo resta sempre in x = z = 0 e il mondo gli scorre intorno (le sue
+ * luci, il pelo, lo sguardo e il contatto a terra sono scritti per stare lì).
+ */
+
+const INTRO = 3; // secondi: camera, portali
+
+type Rooms = Record<Destination, Room>;
+
+export function createWorldDirector(
+  stage: PupoStage,
+  layer: HTMLElement,
+  ui: HTMLElement,
+): PupoDirector & {
+  /** il prato c'è: da qui il pupo può cadere */
+  meadow: Promise<void>;
+  /** costruisce portali e stanze (dopo l'ingresso nel sito) */
+  openPortals: () => Promise<void>;
+  go: (d: Destination) => void;
+  debug: () => unknown;
+} {
+  const { renderer, scene, camera, body, lighting, canvas, lowPower } = stage;
+  const home = canvas.parentElement as HTMLElement;
+  const homeNext = canvas.nextSibling;
+  const still = () => stage.reducedMotion.matches;
+
+  /* ---------- costruzione ---------- */
+  let layout: WorldLayout = layoutFor(layer.clientWidth / layer.clientHeight);
+  const paths = {} as Record<Destination, WorldPath>;
+  let specs = {} as Record<Destination, RoomSpec>;
+  let env: Environment;
+  let portals: PortalSystem | null = null;
+  let rooms: Rooms | null = null;
+  const world = new THREE.Group(); // prato e portali, dentro la scena del pupo
+  let planted = false; // il prato c'è
+  let ready = false; // portali e stanze ci sono
+  let wantPortals = false;
+  let building = 0;
+
+  const pause = () => new Promise((r) => setTimeout(r, 0));
+  /** Solo il prato: sta nel caricamento iniziale, perché il pupo ci cade sopra */
+  async function plant() {
+    const id = ++building;
+    ready = false;
+    if (planted) teardown();
+    layout = layoutFor(layer.clientWidth / layer.clientHeight);
+    const { portrait } = layout;
+    specs = {
+      ciao: CIAO(portrait),
+      lavori: PORTFOLIO(portrait),
+      contatti: CONTACTS(portrait),
+    };
+    for (const d of DESTINATIONS)
+      paths[d] = new WorldPath(d, layout.portals[d], specs[d].stop);
+    env = createEnvironment(paths, lowPower);
+    world.add(env.group);
+    scene.add(world);
+    if (!planted) {
+      // shader e texture pronti prima della caduta: nessuno scatto alla partenza
+      world.visible = true;
+      const job = renderer.compileAsync(scene, camera).catch(() => {});
+      world.visible = active;
+      await job;
+      if (id !== building) return;
+      world.visible = true;
+      renderer.render(scene, camera);
+      world.visible = active;
+      if (!active) renderer.render(scene, camera);
+    }
+    planted = true;
+    ui.classList.add("is-live");
+    stage.invalidate();
+  }
+  /** A pezzi, un ambiente per volta: la pagina resta fluida mentre si costruisce */
+  async function build() {
+    wantPortals = true;
+    if (!planted) return;
+    const id = building;
+    const { portrait } = layout;
+    await pause();
+    if (id !== building) return;
+    const made = createPortalSystem(layout.portals, portrait);
+    const tex = scene.environment;
+    const place = layout.portals;
+    const back = (d: Destination) => made.portals[d].back;
+    const make = {
+      ciao: () => createRoomCiao(place.ciao, back("ciao"), tex, lowPower),
+      lavori: () =>
+        createRoomPortfolio(
+          place.lavori,
+          back("lavori"),
+          tex,
+          lowPower,
+          portrait,
+        ),
+      contatti: () =>
+        createRoomContacts(
+          place.contatti,
+          back("contatti"),
+          tex,
+          lowPower,
+          portrait,
+        ),
+    };
+    const list = {} as Rooms;
+    const drop = () => {
+      made.dispose();
+      for (const d of DESTINATIONS) list[d]?.dispose();
+    };
+    for (const d of DESTINATIONS) {
+      await pause();
+      if (id !== building) return drop();
+      list[d] = make[d]();
+    }
+    // shader compilati in parallelo prima di mostrare qualcosa
+    await Promise.all([
+      renderer.compileAsync(made.group, camera, scene).catch(() => {}),
+      ...DESTINATIONS.map((d) =>
+        renderer.compileAsync(list[d].scene, camera).catch(() => {}),
+      ),
+    ]);
+    if (id !== building) return drop();
+    portals = made;
+    rooms = list;
+    world.add(portals.group);
+    ready = true;
+    stage.invalidate();
+  }
+  function teardown() {
+    scene.remove(world);
+    world.clear();
+    env.dispose();
+    portals?.dispose();
+    for (const d of DESTINATIONS) rooms?.[d]?.dispose();
+    portals = null;
+    rooms = null;
+  }
+
+  /* ---------- pupo, camera, scelta ---------- */
+  const cam = createCameraController(() => layout);
+  let wanted: Destination | null = null; // scelta fatta prima che il mondo sia pronto
+  const hero = createCharacterController(() => paths, {
+    onArrive(d) {
+      nav.arrived(d);
+    },
+    onHome() {
+      nav.leave(leftFrom);
+      unlock();
+      const next = wanted;
+      wanted = null;
+      if (next) confirm(next);
+    },
+  });
+  let leftFrom: Destination | null = null;
+  let selected: Destination | null = null;
+
+  const away = () => hero.mode !== "meadow";
+  const nav = createPortalNavigation(ui, {
+    onSelect(d) {
+      selected = d;
+      hero.select(d);
+      stage.invalidate();
+    },
+    onConfirm: (d) => confirm(d),
+    onBack: () => goHome(),
+    canChoose: () => active && intro > 0.75 && keep > 0.9 && !away(),
+    isAway: away,
+  });
+
+  let locked = false;
+  const lock = () => {
+    if (locked) return;
+    locked = true;
+    const l = getLenis();
+    if (l) l.stop();
+    else document.documentElement.classList.add("is-scroll-locked");
+  };
+  const unlock = () => {
+    if (!locked) return;
+    locked = false;
+    const l = getLenis();
+    if (l) l.start();
+    else document.documentElement.classList.remove("is-scroll-locked");
+  };
+
+  /** Dissolvenza al posto del viaggio, con prefers-reduced-motion */
+  const cut = (change: () => void) => {
+    layer.classList.add("is-cutting");
+    window.setTimeout(() => {
+      change();
+      stage.invalidate();
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => layer.classList.remove("is-cutting")),
+      );
+    }, 220);
+  };
+
+  function confirm(d: Destination) {
+    if (!active || intro < 0.75 || keep < 0.9) {
+      // dal menu, o prima che i portali siano arrivati: si scende e si parte appena pronti
+      wanted = d;
+      toMeadow();
+      return;
+    }
+    if (hero.dest === d && hero.mode !== "leaving") return;
+    if (away()) {
+      wanted = d;
+      goHome(d);
+      return;
+    }
+    leftFrom = d;
+    lock();
+    nav.enter(d);
+    if (still())
+      cut(() => {
+        hero.place(d);
+        cam.snap(1);
+        nav.arrived(d);
+      });
+    else hero.go(d);
+    stage.invalidate();
+  }
+  function goHome(next: Destination | null = null) {
+    if (!away()) return;
+    wanted = next;
+    if (still()) {
+      cut(() => {
+        hero.place(null);
+        cam.snap(0);
+        nav.leave(leftFrom);
+        unlock();
+        const w = wanted;
+        wanted = null;
+        if (w) confirm(w);
+      });
+    } else hero.leave();
+    stage.invalidate();
+  }
+  const pageBottom = () =>
+    document.documentElement.scrollHeight - window.innerHeight;
+  function toMeadow() {
+    const l = getLenis();
+    if (l) l.scrollTo(pageBottom(), { duration: 0.8 });
+    else window.scrollTo({ top: pageBottom() });
+  }
+
+  /* ---------- la tela: dal riquadro del pupo a tutta la sezione, e ritorno ---------- */
+  let active = false;
+  let intro = 0; // 0..1 nel tempo
+  let keep = 0; // 0..1 con lo scroll: 1 sulla sezione, 0 quando si torna su
+  let W = 1;
+  let H = 1;
+  let view = 1; // altezza della tela: tutto lo schermo, anche con la barra del browser chiusa
+
+  let seenW = 0;
+  const resize = () => {
+    W = Math.max(1, layer.clientWidth);
+    H = Math.max(1, layer.clientHeight);
+    view = Math.max(H, window.innerHeight, seenW === W ? view : 0);
+    seenW = W;
+    canvas.style.height = `${view}px`;
+    renderer.setSize(W, view, false);
+    // telefono ruotato: la disposizione cambia. In viaggio si aspetta il ritorno
+    if (layoutFor(W / H) !== layout && !away() && planted) {
+      plant();
+      if (wantPortals) build();
+    }
+  };
+  const enter = () => {
+    active = true;
+    layer.prepend(canvas);
+    renderer.autoClear = false;
+    renderer.info.autoReset = false;
+    resize();
+    world.visible = true;
+  };
+  const exit = () => {
+    if (!active) return;
+    active = false;
+    intro = 0;
+    if (away()) {
+      hero.place(null);
+      cam.snap(0);
+      nav.leave(null);
+      unlock();
+    }
+    nav.clear();
+    scene.add(body);
+    world.visible = false;
+    canvas.style.transform = canvas.style.height = "";
+    canvas.style.pointerEvents = "";
+    home.insertBefore(canvas, homeNext);
+    renderer.autoClear = true;
+    renderer.info.autoReset = true;
+    renderer.setClearColor(0x000000, 0);
+    setPupoStencil(0);
+    camera.clearViewOffset();
+    setShadow(0);
+    ui.classList.remove("is-open");
+    stage.fit();
+  };
+
+  /** Ombre: nella hero coprono solo il pupo, sul prato anche i portali */
+  const keyDir = lighting.key.position.clone();
+  const setShadow = (k: number) => {
+    const { key } = lighting;
+    const c = key.shadow.camera;
+    const size = THREE.MathUtils.lerp(1.4, 13, k);
+    c.left = c.bottom = -size;
+    c.right = c.top = size;
+    const far = THREE.MathUtils.lerp(1, 4.6, k);
+    key.target.position.set(0, 0, -5.5 * k);
+    key.position.copy(keyDir).multiplyScalar(far).add(key.target.position);
+    c.near = THREE.MathUtils.lerp(1, 4, k);
+    c.far = THREE.MathUtils.lerp(9, 48, k);
+    key.shadow.normalBias = THREE.MathUtils.lerp(0.012, 0.04, k);
+    c.updateProjectionMatrix();
+  };
+
+  /* ---------- stencil del pupo: dentro una stanza si vede solo attraverso l'apertura ---------- */
+  const pupoMats = new Set<THREE.Material>();
+  for (const m of stage.model.meshes)
+    for (const mat of [m.material].flat()) pupoMats.add(mat);
+  let pupoRef = 0;
+  const setPupoStencil = (ref: number) => {
+    if (ref === pupoRef) return;
+    pupoRef = ref;
+    for (const m of pupoMats) {
+      m.stencilWrite = ref > 0;
+      m.stencilRef = ref;
+      m.stencilFunc = ref ? THREE.EqualStencilFunc : THREE.AlwaysStencilFunc;
+    }
+  };
+
+  /* ---------- mouse sui portali (non solo sulle insegne) ---------- */
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const portalAt = (e: PointerEvent | MouseEvent): Destination | null => {
+    if (!active || !portals || away() || intro < 0.75 || keep < 0.9)
+      return null;
+    const r = canvas.getBoundingClientRect();
+    ndc.set(
+      ((e.clientX - r.left) / r.width) * 2 - 1,
+      -((e.clientY - r.top) / r.height) * 2 + 1,
+    );
+    ray.setFromCamera(ndc, camera);
+    // il pupo davanti: si accarezza lui
+    if (ray.ray.distanceSqToPoint(pupoCenter) < 1.25) return null;
+    for (const d of DESTINATIONS)
+      if (ray.intersectObjects(portals.portals[d].hit, false).length) return d;
+    return null;
+  };
+  const pupoCenter = new THREE.Vector3();
+  const onMove = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse" || !active) return;
+    const d = portalAt(e);
+    nav.hover(d);
+    canvas.style.cursor = d ? "pointer" : "";
+  };
+  const onClick = (e: MouseEvent) => {
+    const d = portalAt(e);
+    if (d) confirm(d);
+  };
+  const onLeave = () => nav.hover(null);
+  canvas.addEventListener("pointermove", onMove);
+  canvas.addEventListener("click", onClick);
+  canvas.addEventListener("pointerleave", onLeave);
+  const onGo = (e: Event) => confirm((e as CustomEvent<Destination>).detail);
+  window.addEventListener("world:go", onGo);
+
+  /* ---------- ogni frame ---------- */
+  let time = 0;
+  let floorY = -1.06;
+  const from = {
+    pos: new THREE.Vector3(),
+    target: new THREE.Vector3(),
+  };
+  const pos = new THREE.Vector3();
+  const target = new THREE.Vector3();
+  const TAN = Math.tan(THREE.MathUtils.degToRad(13)); // metà del campo della hero (26°)
+  const wind = new THREE.Vector3();
+  const pose: PupoPose = {
+    quaternion: hero.rolling.pose.quaternion,
+    hop: 0,
+    stretch: 1,
+    moving: false,
+    turned: 0,
+    gaze: new THREE.Vector2(),
+    wind,
+  };
+  const corner = new THREE.Vector3();
+  /** focale e centro ottico, in px della tela */
+  interface Lens {
+    f: number;
+    x: number;
+    y: number;
+  }
+  const lens: Lens = { f: 1, x: 0, y: 0 };
+  const air: Lens = { f: 1, x: 0, y: 0 };
+  let split = false; // prato e pupo con due proiezioni (in aria)
+  let gap = 0; // altezza da terra, in raggi del corpo
+  const aim = ({ f, x, y }: Lens) => {
+    const full = 2 * f * TAN;
+    camera.aspect = 1;
+    camera.setViewOffset(full, full, full / 2 - x, full / 2 - y, W, view);
+    camera.updateMatrixWorld();
+  };
+
+  /** Bottoni HTML sopra le insegne 3D */
+  const placeButtons = (portals: PortalSystem) => {
+    for (const d of DESTINATIONS) {
+      const { sign, signHalf } = portals.portals[d];
+      let x0 = 1e9;
+      let x1 = -1e9;
+      let y0 = 1e9;
+      let y1 = -1e9;
+      sign.updateWorldMatrix(true, false);
+      for (const sx of [-1, 1])
+        for (const sy of [-1, 1]) {
+          corner
+            .set(sx * signHalf[0], sy * signHalf[1], 0.1)
+            .applyMatrix4(sign.matrixWorld)
+            .project(camera);
+          const x = (corner.x * 0.5 + 0.5) * W;
+          const y = (0.5 - corner.y * 0.5) * H;
+          x0 = Math.min(x0, x);
+          x1 = Math.max(x1, x);
+          y0 = Math.min(y0, y);
+          y1 = Math.max(y1, y);
+        }
+      // mai più piccoli di 44 px: si toccano bene anche da lontano
+      const w = Math.max(44, x1 - x0);
+      const h = Math.max(44, y1 - y0);
+      const st = nav.buttons[d].style;
+      st.width = `${w.toFixed(1)}px`;
+      st.height = `${h.toFixed(1)}px`;
+      st.transform = `translate(${((x0 + x1 - w) / 2).toFixed(1)}px, ${((y0 + y1 - h) / 2).toFixed(1)}px)`;
+    }
+  };
+
+  const update = (dt: number, fall: FallState | null): PupoPose | null => {
+    const top = layer.getBoundingClientRect().top;
+    const vh = window.innerHeight;
+    // la hero ferma in cima: il pupo sta nel suo riquadro, il prato non si vede
+    if (!planted || !fall || (fall.home && window.scrollY <= 2)) {
+      exit();
+      return null;
+    }
+    if (!active) enter();
+    const landed = fall.phase === "LANDED" || fall.phase === "SETTLING";
+    time += dt;
+    keep = still()
+      ? top < 0.3 * vh
+        ? 1
+        : 0
+      : smooth(0.46 * vh, 0.04 * vh, top);
+    // quasi in cima: se la pagina si sposta mentre si è in una stanza si torna al prato
+    if (away() && top > 0.3 * vh) {
+      hero.place(null);
+      cam.snap(0);
+      nav.leave(null);
+      unlock();
+    }
+    if (!ready || !landed) intro = 0;
+    else intro = still() ? 1 : Math.min(1, intro + dt / INTRO);
+    const t = intro * INTRO;
+    // movimento ridotto: prato e portali sono un quadro fermo, la camera non si muove
+    const rise = still()
+      ? Number(ready)
+      : Math.min(1, Math.max(0, (t - 0.45) / 2.3)) * keep;
+    const pull = still() ? 1 : easeInOut(Math.min(1, t / 2.6)) * keep;
+    if (!still() && (intro < 1 || away())) stage.invalidate();
+
+    const open = intro > 0.75 && keep > 0.9;
+    ui.classList.toggle("is-open", open);
+    if (open && wanted && !away()) {
+      const w = wanted;
+      wanted = null;
+      confirm(w);
+    }
+
+    /* pupo */
+    hero.update(dt);
+    const p = hero.position();
+    floorY = fall.land.floor;
+    world.position.set(-p.x, floorY, -p.z);
+    if (rooms)
+      for (const d of DESTINATIONS)
+        rooms[d].offset.position.copy(world.position);
+    const box = home.getBoundingClientRect();
+    const own = layer.getBoundingClientRect();
+    const land = fall.land;
+    const landY = land.y - window.scrollY - own.top; // nella sezione
+    // si sta assestando: l'ultimo rimbalzo (un paio di pixel) lo fa il corpo, non la camera
+    pose.hop = hero.rolling.pose.hop + (landed ? land.floor - fall.floor : 0);
+    pose.stretch = hero.rolling.pose.stretch;
+    pose.moving = hero.busy;
+    // quanto è girato rispetto a chi guarda: oltre un po' non può più guardarti
+    pose.turned = Math.min(1, Math.abs(Math.sin(hero.yaw / 2)) * 1.6);
+    pose.gaze.set(0, selected && !away() ? 0.1 : 0.02);
+    const path = hero.dest ? paths[hero.dest] : null;
+    const heading = path ? path.at(hero.s).heading : 0;
+    // aria contraria al movimento: il pelo resta indietro
+    wind
+      .set(-Math.sin(heading), 0.1, -Math.cos(heading))
+      .multiplyScalar(hero.v * 0.13);
+
+    /* camera: dalla posa della caduta a quella del mondo */
+    stage.placeCamera(true);
+    from.pos.copy(camera.position);
+    from.target.copy(stage.target);
+    cam.update({
+      dt,
+      s: hero.s,
+      path,
+      view: hero.dest ? specs[hero.dest].view : null,
+      arrived: hero.mode === "inside",
+      selected: away() ? null : selected,
+      aspect: W / H,
+      still: still(),
+    });
+    const o = world.position;
+    pos.copy(cam.pose.pos).add(o);
+    target.copy(cam.pose.target).add(o);
+    pos.lerpVectors(from.pos, pos, pull);
+    target.lerpVectors(from.target, target, pull);
+    camera.position.copy(pos);
+    camera.lookAt(target);
+    // la tela segue la pagina, ma parte dal bordo alto dello schermo se la sezione è più giù
+    const lift = Math.max(0, own.top);
+    canvas.style.transform = `translateY(${-lift}px)`;
+    // nella hero i bottoni sotto la tela restano cliccabili
+    canvas.style.pointerEvents = top > 0.3 * vh ? "none" : "";
+    // proiezione: focale e centro ottico in pixel, dalla posa d'atterraggio a quella piena
+    const f0 = land.size / 2 / TAN;
+    const f1 = H / 2 / Math.tan(THREE.MathUtils.degToRad(cam.pose.fov / 2));
+    lens.f = Math.exp(THREE.MathUtils.lerp(Math.log(f0), Math.log(f1), pull));
+    lens.x = THREE.MathUtils.lerp(
+      box.left + box.width / 2 - own.left,
+      W / 2,
+      pull,
+    );
+    lens.y = THREE.MathUtils.lerp(landY, H / 2, pull) + lift;
+    // in aria il pupo ha la proiezione del suo riquadro
+    split = !landed;
+    air.f = box.width / 2 / TAN;
+    air.x = box.left + box.width / 2 - own.left;
+    air.y = box.top + box.height / 2 - own.top + lift;
+    aim(lens);
+
+    /* mondo */
+    setShadow(pull);
+    gap = split ? Math.max(0, land.floor - fall.floor) : 0;
+    env.update({
+      time,
+      gap,
+      pupo: p,
+      selected: path ? path.dest : selected,
+      dt,
+      still: still(),
+    });
+    portals?.update({
+      dt,
+      time,
+      rise,
+      selected: path ? path.dest : selected,
+      still: still(),
+    });
+    for (const d of rooms && portals ? DESTINATIONS : []) {
+      const here = hero.dest === d;
+      rooms?.[d].update({
+        time: still() ? 0 : time,
+        dt,
+        near: here
+          ? smooth(0, paths[d].door, hero.s) * 0.6 + 0.4 * cam.inRoom
+          : 0,
+        focus: portals?.portals[d].focus ?? 0,
+        live: here && hero.s > paths[d].door - 2,
+        still: still(),
+      });
+    }
+    if (portals) placeButtons(portals);
+    return pose;
+  };
+
+  /** Prato e pupo in due passate: stessa camera, due proiezioni, profondità in comune */
+  const renderInAir = () => {
+    const { shadowMap } = renderer;
+    const { shadow } = lighting.key;
+    const { contact } = stage;
+    const contactWas = contact.visible;
+    // l'ombra del pupo arriva sull'erba solo quando è vicino (la mappa è dell'ultimo frame)
+    contact.visible = body.visible = false;
+    shadowMap.autoUpdate = still();
+    shadow.intensity = still() ? 1 : smooth(1, 0, gap);
+    renderer.render(scene, camera);
+    if (still() && rooms)
+      for (const d of DESTINATIONS) renderer.render(rooms[d].scene, camera);
+    body.visible = true;
+    contact.visible = contactWas;
+    world.visible = false;
+    shadowMap.autoUpdate = true;
+    shadow.intensity = 1;
+    if (still()) setShadow(0);
+    stage.placeCamera();
+    aim(air);
+    renderer.render(scene, camera);
+    world.visible = true;
+  };
+
+  const render = () => {
+    renderer.info.reset();
+    const d = hero.dest;
+    const path = d ? paths[d] : null;
+    const inside = d && cam.isInside(hero.s, path) ? d : null;
+    const gl = renderer.state.buffers.stencil;
+    if (inside && rooms) {
+      // dentro: solo la stanza, a tutto schermo (lo stencil vale ovunque)
+      const room = rooms[inside];
+      renderer.setClearColor(room.back, 1);
+      gl.setClear(STENCIL[inside]);
+      renderer.clear();
+      gl.setClear(0);
+      room.scene.add(body);
+      setPupoStencil(STENCIL[inside]);
+      renderer.render(room.scene, camera);
+      return;
+    }
+    renderer.setClearColor(0x000000, 0);
+    gl.setClear(0);
+    renderer.clear();
+    if (split) {
+      renderInAir();
+      return;
+    }
+    const beyond = path ? hero.s - path.door : -9;
+    // a cavallo della soglia il pupo è metà sul prato e metà nella stanza
+    if (beyond < 1.25) scene.add(body);
+    else body.removeFromParent();
+    setPupoStencil(0);
+    renderer.render(scene, camera);
+    if (!rooms || (!still() && intro * INTRO < 0.45)) return;
+    for (const r of DESTINATIONS) {
+      const mine = r === d && beyond > -1.25;
+      if (mine) {
+        rooms[r].scene.add(body);
+        setPupoStencil(STENCIL[r]);
+      }
+      renderer.render(rooms[r].scene, camera);
+      if (mine) setPupoStencil(0);
+    }
+  };
+
+  const meadow = plant();
+
+  return {
+    meadow,
+    openPortals: build,
+    update,
+    render,
+    resize,
+    get active() {
+      return active;
+    },
+    go: confirm,
+    debug: () => ({
+      planted,
+      ready,
+      active,
+      split,
+      gap,
+      intro,
+      keep,
+      mode: hero.mode,
+      dest: hero.dest,
+      s: hero.s,
+      v: hero.v,
+      yaw: hero.yaw,
+      inRoom: cam.inRoom,
+      selected,
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      textures: renderer.info.memory.textures,
+      geometries: renderer.info.memory.geometries,
+      programs: renderer.info.programs?.length,
+    }),
+    dispose() {
+      building++;
+      exit();
+      if (planted) teardown();
+      nav.dispose();
+      canvas.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("click", onClick);
+      canvas.removeEventListener("pointerleave", onLeave);
+      window.removeEventListener("world:go", onGo);
+    },
+  };
+}
+
+const easeInOut = (t: number) =>
+  t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;

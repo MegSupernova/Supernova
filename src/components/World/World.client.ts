@@ -1,0 +1,98 @@
+import { loadTask } from "../../scripts/loading";
+import type { PupoScene } from "../Pupo/Pupo.scene";
+import type { Destination } from "./world/config";
+
+const isDestination = (v: unknown): v is Destination =>
+  v === "ciao" || v === "lavori" || v === "contatti";
+
+/**
+ * Il prato fa parte del caricamento iniziale: il pupo ci cade sopra al primo scroll.
+ * Portali e stanze si costruiscono dopo l'ingresso, per non allungarlo.
+ * Senza 3D i bottoni aprono i testi delle stanze.
+ */
+export function setupClientWorld() {
+  const root = document.querySelector<HTMLElement>("[data-world]");
+  const layer = root?.querySelector<HTMLElement>("[data-world-layer]");
+  const ui = root?.querySelector<HTMLElement>("[data-world-ui]");
+  if (!root || !layer || !ui) return;
+
+  // le voci del menu portano alle stanze (anche prima che il mondo sia pronto)
+  let pending: Destination | null = null;
+  let live = false;
+  const go = (d: Destination) => {
+    if (live) window.dispatchEvent(new CustomEvent("world:go", { detail: d }));
+    else {
+      pending = d;
+      root.scrollIntoView({ block: "end" });
+      if (document.querySelector(".Pupo.is-fallback")) openFlat(ui, d);
+    }
+  };
+  for (const link of document.querySelectorAll<HTMLElement>(
+    "[data-world-link]",
+  ))
+    link.addEventListener("click", (e) => {
+      const d = link.dataset.worldLink;
+      if (!isDestination(d) || link instanceof HTMLAnchorElement) return;
+      e.preventDefault();
+      go(d);
+    });
+
+  // senza 3D: la scelta mostra il testo della stanza
+  for (const b of ui.querySelectorAll<HTMLElement>("[data-world-go]"))
+    b.addEventListener("click", () => {
+      const d = b.dataset.worldGo;
+      if (!live && isDestination(d)) openFlat(ui, d);
+    });
+  ui.querySelector("[data-world-back]")?.addEventListener("click", () => {
+    if (!live) openFlat(ui, null);
+  });
+
+  const loading = loadTask("prato", 2);
+  const html = document.documentElement;
+  const entered = new Promise<void>((resolve) => {
+    if (!html.classList.contains("is-preloading")) resolve();
+    window.addEventListener("site:enter", () => resolve(), { once: true });
+  });
+  const start = async () => {
+    const pupo = (window as unknown as { pupo?: PupoScene }).pupo;
+    if (!pupo) return;
+    try {
+      const { createWorldDirector } = await import("./world/WorldDirector");
+      loading.progress(0.4);
+      const director = createWorldDirector(pupo.stage, layer, ui);
+      pupo.setDirector(director);
+      // utile per le prove da console
+      (window as unknown as { world?: typeof director }).world = director;
+      await director.meadow;
+      live = true;
+      loading.done();
+      await entered;
+      // l'apertura del preloader e l'ingresso del pupo non vanno disturbati
+      await new Promise((r) => setTimeout(r, 900));
+      await director.openPortals();
+      const asked = new URLSearchParams(location.search).get("vai");
+      const first = pending ?? (isDestination(asked) ? asked : null);
+      if (first) director.go(first);
+    } catch (error) {
+      console.error(error); // restano i bottoni normali
+    } finally {
+      loading.done();
+    }
+  };
+  window.addEventListener("pupo:ready", start, { once: true });
+  // il pupo 3D non parte (o è fuori schermo): il prato non si aspetta
+  window.addEventListener("pupo:skip", () => loading.done());
+  if (document.querySelector(".Pupo.is-fallback")) loading.done();
+}
+
+function openFlat(ui: HTMLElement, d: Destination | null) {
+  for (const p of ui.querySelectorAll<HTMLElement>("[data-world-panel]")) {
+    p.hidden = p.dataset.worldPanel !== d;
+    if (!p.hidden) p.querySelector<HTMLElement>("h3")?.focus();
+  }
+  const nav = ui.querySelector<HTMLElement>("[data-world-nav]");
+  const back = ui.querySelector<HTMLElement>("[data-world-back]");
+  if (nav) nav.hidden = !!d;
+  if (back) back.hidden = !d;
+  if (!d) nav?.querySelector("button")?.focus();
+}

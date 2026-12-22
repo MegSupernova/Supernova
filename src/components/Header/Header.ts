@@ -1,4 +1,4 @@
 export interface HeaderProps {
-  /** voci del menu (per ora senza destinazione) */
-  items?: string[];
+  /** Voci del menu: etichetta e stanza del mondo a cui portano */
+  items?: { label: string; go: string }[];
 }

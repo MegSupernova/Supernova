@@ -3,7 +3,8 @@
  * Header fisso con la navbar.
  * Desktop: audio a sinistra, "Meg Supernova" al centro, menu a destra.
  * Mobile: "Meg Supernova" a sinistra, poi il menu e l'audio a destra.
- * Le voci del menu restano sempre visibili; per ora non portano da nessuna parte.
+ * Le voci del menu restano sempre visibili: portano alle tre stanze del mondo
+ * (evento `world:go`, lo ascolta World). Fuori dalla home sono link alla home.
  * Durante il preloader della home si vede solo il nome: audio e menu entrano
  * quando si apre il sito.
  */
@@ -14,7 +15,14 @@ import type { HeaderProps } from "./Header.ts";
 
 export interface Props extends HeaderProps {}
 
-const { items = ["ciao!", "lavori", "contatti"] } = Astro.props;
+const {
+  items = [
+    { label: "ciao!", go: "ciao" },
+    { label: "lavori", go: "lavori" },
+    { label: "contatti", go: "contatti" },
+  ],
+} = Astro.props;
+const isHome = Astro.url.pathname === "/";
 ---
 
 <header class="Header">
@@ -28,7 +36,12 @@ const { items = ["ciao!", "lavori", "contatti"] } = Astro.props;
         {
           items.map((item) => (
             <li>
-              <RollLink class="Header__Link" label={item} />
+              <RollLink
+                class="Header__Link"
+                label={item.label}
+                href={isHome ? undefined : `/?vai=${item.go}`}
+                data-world-link={item.go}
+              />
             </li>
           ))
         }

@@ -62,6 +62,15 @@ export interface FallState {
   speed: number;
   /** pavimento rispetto al centro del corpo, in raggi del corpo (negativo: sotto) */
   floor: number;
+  /** posa a terra: il prato è disegnato per quella anche mentre il pupo è in aria */
+  land: {
+    /** lato del riquadro (px) */
+    size: number;
+    /** centro del riquadro (px, coordinate della pagina) */
+    y: number;
+    /** come `floor`, a riposo */
+    floor: number;
+  };
   /** deformazione verticale del corpo (1 = forma normale, <1 schiacciato) */
   stretch: number;
   /** viso: stupore (occhi aperti) e sorriso (occhi socchiusi, guance su), 0..1 */
@@ -188,6 +197,7 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
     grounded: false,
     speed: 0,
     floor: -100,
+    land: { size: 1, y: 0, floor: -1 },
     stretch: 1,
     surprise: 0,
     smile: 0,
@@ -490,6 +500,10 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
     out.speed = moving ? speedN : 0;
     out.floor =
       phase === "IDLE" || px <= 0 ? -100 : -(m.floor - (m.rest + yDraw)) / px;
+    const yRest = m.yLand + pRest();
+    out.land.size = m.size * m.landScale;
+    out.land.y = m.rest + BODY_LIFT * (m.size / 2) + yRest;
+    out.land.floor = -(m.floor - (m.rest + yRest)) / (m.R * m.landScale);
     const squash = clamp(p, 0, 0.4);
     out.stretch =
       (1 - 0.5 * squash) * (1 + wob) * (1 + 0.06 * Math.max(0, airN));

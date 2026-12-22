@@ -25,6 +25,7 @@ export function setupClientPupo() {
   const fallback = () => {
     root.classList.add("is-fallback");
     loading.done();
+    window.dispatchEvent(new CustomEvent("pupo:skip"));
   };
   if (!hasWebGL2()) {
     fallback();
@@ -36,6 +37,7 @@ export function setupClientPupo() {
       if (!entry.isIntersecting) {
         // fuori dalla prima schermata: non si aspetta
         loading.done();
+        window.dispatchEvent(new CustomEvent("pupo:skip"));
         return;
       }
       io.disconnect();
@@ -50,6 +52,8 @@ export function setupClientPupo() {
           requestAnimationFrame(() => {
             root.classList.add("is-ready");
             loading.done();
+            // il prato (World) si costruisce da qui in poi
+            window.dispatchEvent(new CustomEvent("pupo:ready"));
           }),
         );
         // utile per il profiling da console

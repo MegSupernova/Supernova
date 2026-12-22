@@ -1,0 +1,67 @@
+# Il mondo del pupo
+
+Il prato è già nella sezione sotto la hero e il pupo ci cade sopra. Quando è a terra compaiono tre portali. Si sceglie una porta, il pupo ci rotola dentro, la camera lo segue. Codice in `src/components/World/`.
+
+## 1. Scena di partenza
+
+- La caduta (`Pupo.fall.ts`) lavora in pixel della pagina: sposta e rimpicciolisce il riquadro del pupo con una trasformazione CSS. A terra il corpo è alto circa il 44% dello schermo, di fronte, col contatto all'84% dell'altezza.
+- La camera del pupo ha 26° di campo e guarda un riquadro quadrato. Quattro luci direzionali, una con ombre.
+- Pelo, sguardo e schiacciamento a terra sono scritti per un corpo che sta a x = z = 0.
+
+## 2. Spazio
+
+Unità: 1 = raggio del pupo. Origine nel punto di atterraggio, portali a z negativa.
+
+|          | Schermi larghi                  | Verticali              |
+| -------- | ------------------------------- | ---------------------- |
+| Ciao!   | x −8,2 · z −7,6 · girato di 29° | x −3,55 · z −5,2 · 17° |
+| Lavori   | x 0 · z −12,5                   | x 0 · z −15, più alto  |
+| Contatti | x 8,2 · z −7,6 · −29°           | x 3,55 · z −5,2 · −17° |
+
+Le misure sono in `world/config.ts`. Sotto il rapporto 1:1 si usa la disposizione verticale.
+
+## 3. Concept
+
+- **Ciao!** Una casetta ad arco, rosa, con la tenda a smerlo. Dentro: scrivania, pizza Rossini (uovo sodo e maionese), Mac, macchina fotografica, fiori.
+- **Lavori** Tre cornici sfalsate, come revisioni dello stesso foglio. Dentro, un limbo da studio con PORTFOLIO in lettere vere (MuseoModerno ExtraBold). Dalla reference Behance viene l'idea dell'oggetto-personaggio al posto della prima o e dei pochi accenti di colore su lettere nere; il pupino è estruso con lo stesso spessore e la stessa linea di base delle lettere.
+- **Contatti** Un fumetto con la codina. Dentro, una stanza tonda, predisposta.
+
+Linguaggio comune: superfici opache come argilla, spigoli smussati, palette del pupo, luce calda da sinistra, insegne uguali.
+
+## 4. Proposte per Contatti
+
+I plastici delle quattro idee sono nella stanza, sui piedistalli.
+
+|     | Concept         | Architettura                                                                    | Protagonista                                        | Comunicazione         | Limite                               |
+| --- | --------------- | ------------------------------------------------------------------------------- | --------------------------------------------------- | --------------------- | ------------------------------------ |
+| A   | **La busta**    | La stanza è l'interno di una busta: pareti piegate, la linguetta fa da soffitto | Il foglio che sale, col messaggio                   | Scrivere a qualcuno   | L'immagine più comune per "contatti" |
+| B   | **La cabina**   | Una cabina in mezzo a una piazza vuota                                          | La cornetta fuori posto, col filo a spirale         | Una chiamata in corso | Parla di telefonate, non di messaggi |
+| C   | **La cassetta** | Dentro una cassetta gigante, la luce entra dalla fessura                        | Le lettere che cadono, la bandierina                | Aspettare posta       | Vicina alla A                        |
+| D   | **Il filo**     | Stanza tonda attraversata da uno spago, da una parete all'altra                 | Due barattoli enormi: uno al pupo, uno a chi visita | Parlarsi, in due      | Va spiegata bene la seconda metà     |
+
+**Consiglio: D, il filo.** È l'unica in cui servono due persone, quindi racconta relazione e non solo invio. È giocosa come il pupo, non assomiglia ad altre pagine contatti e lo spago può vibrare quando si scrive o si passa il mouse. Il barattolo di chi visita può diventare il punto dove stanno email e link.
+
+## 5. Navigazione e movimento
+
+- La scelta è il focus dei bottoni HTML appoggiati sulle insegne. Frecce: sinistra Ciao!, su Lavori, destra Contatti, giù toglie la scelta. INVIO, SPAZIO, clic o tocco confermano. Vanno bene anche il clic sulla facciata e le voci del menu.
+- Stati del pupo (`CharacterController`): `meadow`, `turning`, `rolling`, `inside`, `leaving`. Confermata la porta va da solo.
+- Il rotolamento è strada diviso raggio, con giri interi sul percorso: nessuno slittamento e arrivo dritto.
+- In viaggio e nelle stanze la pagina è ferma. Si esce con "Torna sul prato" o Esc.
+- Movimento ridotto: niente viaggio, si cambia stanza con una dissolvenza.
+- Senza WebGL: tre pillole che aprono il testo della stanza.
+
+## 6. Scelte tecniche
+
+- **Una tela, un pupo.** Appena si lascia la hero la tela passa dal riquadro del pupo a tutto lo schermo, e il pupo resta sullo stesso pixel.
+- **Due proiezioni in aria.** Durante la caduta il prato è disegnato come si vedrà all'atterraggio, il pupo con la proiezione del suo riquadro. Il punto di vista è lo stesso, quindi la profondità è comune; a terra le due proiezioni coincidono.
+- **Origine mobile.** Il pupo resta a x = z = 0, il mondo gli scorre intorno: pelo, sguardo e contatto non cambiano.
+- **Aperture vere.** Due maschere sulla soglia scrivono lo stencil e azzerano la profondità, poi si disegna la stanza. L'interno può essere più grande della facciata.
+- **Una `THREE.Scene` per stanza**, solo per avere luci proprie. Stesso spazio, stessa camera. Il numero di luci è uguale ovunque, così il pupo non ricompila gli shader passando.
+- **Dettaglio progressivo.** Gli elementi secondari si accendono avvicinandosi. Le ombre delle stanze sono ferme finché il pupo non arriva. Dentro si disegna solo la stanza.
+- **Niente modelli da scaricare.** Tutto è procedurale; le lettere vengono da `world/letters.json`, contorni estratti dal font. Per questo GLB, Draco e KTX2 non servono.
+- Il prato fa parte del caricamento iniziale (compito "prato" del preloader). Portali e stanze si costruiscono dopo l'ingresso, uno per volta.
+
+## 7. Prossimi passi
+
+- Scegliere il concept di Contatti e costruirlo al posto di `maquettes` in `RoomContacts.ts`.
+- Lavori: proseguire con lo scroll verso i progetti, a partire da `view` in `RoomPortfolio.ts`.

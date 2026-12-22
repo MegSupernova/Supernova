@@ -1,8 +1,13 @@
 import * as THREE from "three";
-import { FRAME_RADIUS, type PupoFall } from "./Pupo.fall";
+import { type FallState, FRAME_RADIUS, type PupoFall } from "./Pupo.fall";
 import { type Brush, createGroom } from "./Pupo.groom";
 import { createLighting } from "./Pupo.lighting";
-import { buildPupo, QUALITY_HIGH, QUALITY_LOW } from "./Pupo.model";
+import {
+  buildPupo,
+  type PupoModel,
+  QUALITY_HIGH,
+  QUALITY_LOW,
+} from "./Pupo.model";
 
 /*
  * Scena del pupo rosa: luci, ombre, camera e animazione.
@@ -17,7 +22,58 @@ import { buildPupo, QUALITY_HIGH, QUALITY_LOW } from "./Pupo.model";
  * si deforma (schiacciamento, pavimento negli shader), il pelo sente l'aria e il viso reagisce.
  */
 
+/** Posa imposta dal mondo quando il pupo è sul prato (World/world/WorldDirector.ts) */
+export interface PupoPose {
+  /** orientamento del corpo: girarsi, rotolare */
+  quaternion: THREE.Quaternion;
+  hop: number;
+  /** schiacciamento lungo la verticale del mondo */
+  stretch: number;
+  /** in viaggio: non si accarezza e la testa non segue il mouse */
+  moving: boolean;
+  /** 0 di fronte, 1 di spalle: quanto non può più guardare chi guarda */
+  turned: number;
+  /** sguardo quando è girato */
+  gaze: THREE.Vector2;
+  /** aria nel pelo (mondo) */
+  wind: THREE.Vector3;
+}
+
+/** Chi prende la regia della tela appena si lascia la hero */
+export interface PupoDirector {
+  /** la tela è sua: misure, camera e disegno */
+  readonly active: boolean;
+  update: (dt: number, fall: FallState | null) => PupoPose | null;
+  render: () => void;
+  resize: () => void;
+  dispose: () => void;
+}
+
+/** Quello che la scena mette a disposizione della regia */
+export interface PupoStage {
+  canvas: HTMLCanvasElement;
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  /** punto a cui guarda la camera del pupo */
+  target: THREE.Vector3;
+  model: PupoModel;
+  /** contenitore del pupo: si sposta intero da una scena all'altra */
+  body: THREE.Group;
+  /** ombra di contatto della hero */
+  contact: THREE.Object3D;
+  lighting: ReturnType<typeof createLighting>;
+  lowPower: boolean;
+  reducedMotion: MediaQueryList;
+  /** camera del pupo; `front`: senza il giro fatto trascinando */
+  placeCamera: (front?: boolean) => void;
+  fit: () => void;
+  invalidate: () => void;
+}
+
 export interface PupoScene {
+  stage: PupoStage;
+  setDirector: (director: PupoDirector) => void;
   /** si risolve col primo frame disegnato (shader compilati) */
   firstFrame: Promise<void>;
   dispose: () => void;
@@ -50,6 +106,7 @@ export function createPupoScene(
     canvas,
     antialias: true,
     alpha: true,
+    stencil: true, // le stanze del mondo si vedono solo dentro le porte
     powerPreference: "high-performance",
   });
   const maxDpr = Math.min(window.devicePixelRatio, lowPower ? 1.5 : 2);
@@ -72,7 +129,12 @@ export function createPupoScene(
 
   /* ---------- modello ---------- */
   const model = buildPupo(lowPower ? QUALITY_LOW : QUALITY_HIGH, renderer);
-  scene.add(model.root);
+  // il corpo intero: schiacciamento nel mondo mentre rotola, e passaggio nelle stanze
+  const bodyGroup = new THREE.Group();
+  bodyGroup.add(model.root);
+  scene.add(bodyGroup);
+  let director: PupoDirector | null = null;
+  let pose: PupoPose | null = null;
 
   // Ombra di contatto: texture radiale morbida sotto il pupo, reagisce al galleggiamento
   const contact = createContactShadow();
@@ -87,10 +149,16 @@ export function createPupoScene(
   let camDist = 6;
   let baseY = 0;
   const fit = () => {
+    if (director?.active) {
+      director.resize();
+      invalidate();
+      return;
+    }
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
+    camera.fov = 26;
     camera.aspect = w / h;
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
@@ -115,13 +183,14 @@ export function createPupoScene(
   const RETURN_DELAY = 2.5; // secondi dal rilascio
   let releasedAt = Number.NEGATIVE_INFINITY;
   let returnTimer = 0;
-  function placeCamera() {
-    const pitch = BASE_PITCH + orbit.pitch;
+  function placeCamera(front = false) {
+    const pitch = BASE_PITCH + (front ? 0 : orbit.pitch);
+    const yaw = front ? 0 : orbit.yaw;
     camera.position
       .set(
-        Math.sin(orbit.yaw) * Math.cos(pitch),
+        Math.sin(yaw) * Math.cos(pitch),
         Math.sin(pitch),
-        Math.cos(orbit.yaw) * Math.cos(pitch),
+        Math.cos(yaw) * Math.cos(pitch),
       )
       .multiplyScalar(camDist)
       .add(TARGET);
@@ -130,6 +199,13 @@ export function createPupoScene(
   const onOrbitDown = (e: PointerEvent) => {
     // durante la caduta non si prende
     if (e.button !== 0 || fallState?.busy) return;
+    // sul prato la tela è tutta la sezione: niente orbita, il click vale solo sul pelo
+    if (director?.active) {
+      petClient = { x: e.clientX, y: e.clientY };
+      if (!pose?.moving && touchPoint()) onTap();
+      requestTilt();
+      return;
+    }
     dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
     pressStart = { x: e.clientX, y: e.clientY, t: e.timeStamp };
     orbit.velYaw = orbit.velPitch = 0;
@@ -256,7 +332,7 @@ export function createPupoScene(
 
   /** Punto del pelo sotto il puntatore, nello spazio della testa (null: fuori o sugli occhi) */
   const touchPoint = () => {
-    if (!petClient || fallState?.busy) return null;
+    if (!petClient || fallState?.busy || pose?.moving) return null;
     const rect = canvas.getBoundingClientRect();
     petNdc.set(
       ((petClient.x - rect.left) / rect.width) * 2 - 1,
@@ -475,6 +551,9 @@ export function createPupoScene(
     time += dt;
     fallState = fall ? fall.update(performance.now()) : null;
     const falling = fallState?.busy ?? false;
+    pose = director?.update(dt, fallState) ?? null;
+    // sul prato: quanto del comportamento "di fronte" resta (sguardo, testa col mouse)
+    const facing = pose ? 1 - pose.turned : 1;
 
     // cerca i link: la testa si gira verso l'elemento, gli occhi lo guardano
     if (focusEl?.isConnected) {
@@ -594,8 +673,21 @@ export function createPupoScene(
       fallState?.yaw ?? 0,
       fallState?.roll ?? 0,
     );
+    if (pose) {
+      model.root.quaternion.multiply(pose.quaternion);
+      model.root.position.y += pose.hop;
+      const w = 1 / Math.sqrt(pose.stretch);
+      bodyGroup.scale.set(w, pose.stretch, w);
+    } else bodyGroup.scale.setScalar(1);
 
-    // Orbita: inerzia dopo il rilascio, poi la camera si piazza
+    // Orbita: inerzia dopo il rilascio, poi la camera si piazza.
+    // Lasciata la hero torna subito di fronte: il prato si guarda da lì
+    const leaving = director?.active ?? false;
+    if (leaving) {
+      dragging = null;
+      releasedAt = Number.NEGATIVE_INFINITY;
+      canvas.classList.remove("is-dragging");
+    }
     if (!dragging) {
       const friction = Math.exp(-4 * dt);
       orbit.yaw += orbit.velYaw * dt;
@@ -611,12 +703,13 @@ export function createPupoScene(
       // ritorno di fronte: al giro intero più vicino (niente giri all'indietro)
       if ((performance.now() - releasedAt) / 1000 > RETURN_DELAY) {
         const front = Math.round(orbit.yaw / (Math.PI * 2)) * Math.PI * 2;
-        orbit.yaw = damp(orbit.yaw, front, 2.2, dt);
-        orbit.pitch = damp(orbit.pitch, 0, 2.2, dt);
+        const back = leaving ? 7 : 2.2;
+        orbit.yaw = damp(orbit.yaw, front, back, dt);
+        orbit.pitch = damp(orbit.pitch, 0, back, dt);
         orbit.velYaw = orbit.velPitch = 0;
       }
     }
-    placeCamera();
+    if (!pose) placeCamera();
     // l'ombra di contatto è un'ellisse rivolta alla camera: gira con lei, dietro al pupo
     contact.rotation.y = orbit.yaw;
     contact.position.x = -Math.sin(orbit.yaw) * 0.3;
@@ -654,6 +747,10 @@ export function createPupoScene(
     yaw += focusLook.x * 0.12 * focusAmount;
     // scroll: la testa "resta indietro" e si inclina nel verso del movimento
     pitch += scrollKick * 0.14;
+    if (pose) {
+      yaw *= pose.moving ? 0 : facing;
+      pitch *= pose.moving ? 0 : facing;
+    }
     // telefono: si raddrizza rispetto alla gravità vera e continua a guardarti
     const tiltRoll = tilt.x * 0.35;
     yaw -= tilt.x * 0.18;
@@ -692,14 +789,17 @@ export function createPupoScene(
     airFlow += airFlowVel * dt;
     gravity.set(0, airFlow, 0).applyQuaternion(headQuat);
     flowTarget.add(gravity);
+    if (pose) flowTarget.add(gravity.copy(pose.wind).applyQuaternion(headQuat));
     // telefono: il pelo cade dalla parte verso cui lo inclini
     flowTarget.x += tilt.x * 0.55;
     flowTarget.z -= tilt.y * 0.35;
     const flow = model.fur.uFlow.value;
     // molla morbida: il pelo insegue il movimento con un leggero ritardo
-    flow.x = damp(flow.x, flowTarget.x, 6, dt);
-    flow.y = damp(flow.y, flowTarget.y, 6, dt);
-    flow.z = damp(flow.z, flowTarget.z, 6, dt);
+    // (rotolando la direzione "in basso" gira col corpo: la insegue più in fretta)
+    const chase = pose?.moving ? 16 : 6;
+    flow.x = damp(flow.x, flowTarget.x, chase, dt);
+    flow.y = damp(flow.y, flowTarget.y, chase, dt);
+    flow.z = damp(flow.z, flowTarget.z, chase, dt);
     model.fur.uTime.value = still ? 0 : time;
 
     // Micro-saccadi quando il mouse è fermo: lo sguardo resta vivo
@@ -745,6 +845,8 @@ export function createPupoScene(
       // cerca i link: lo sguardo va sull'elemento
       look.x += focusLook.x * 0.35 * focusAmount;
       look.y += focusLook.y * 0.35 * focusAmount;
+      if (pose)
+        look.multiplyScalar(facing).addScaledVector(pose.gaze, 1 - facing);
       if (look.length() > PUPIL_MAX) look.setLength(PUPIL_MAX);
       gazeYaw[i] = damp(gazeYaw[i], look.x, 14, dt);
       gazePitch[i] = damp(gazePitch[i], look.y, 14, dt);
@@ -792,7 +894,8 @@ export function createPupoScene(
     timer.update();
     const dt = Math.min(timer.getDelta(), 1 / 20);
     animate(dt);
-    renderer.render(scene, camera);
+    if (director?.active) director.render();
+    else renderer.render(scene, camera);
     resolveFirstFrame();
 
     if (covered()) {
@@ -869,8 +972,28 @@ export function createPupoScene(
 
   return {
     firstFrame,
+    stage: {
+      canvas,
+      renderer,
+      scene,
+      camera,
+      target: TARGET,
+      model,
+      body: bodyGroup,
+      contact,
+      lighting,
+      lowPower,
+      reducedMotion,
+      placeCamera,
+      fit,
+      invalidate,
+    },
+    setDirector(next) {
+      director = next;
+    },
     dispose() {
       stop();
+      director?.dispose();
       coverObserver.disconnect();
       window.clearTimeout(returnTimer);
       timer.dispose();
