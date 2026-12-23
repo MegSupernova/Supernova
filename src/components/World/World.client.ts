@@ -65,6 +65,20 @@ export function setupClientWorld() {
 
   const html = document.documentElement;
   html.classList.add("is-growing");
+
+  // solo in sviluppo: ricaricando dentro una stanza si riapre lì, senza caduta né viaggio
+  const ROOM = "dev:stanza";
+  const stored = import.meta.env.DEV ? sessionStorage.getItem(ROOM) : null;
+  const reopen =
+    isDestination(stored) && !html.classList.contains("is-preloading")
+      ? stored
+      : null;
+  if (import.meta.env.DEV)
+    window.addEventListener("world:place", (e) => {
+      const { detail } = e as CustomEvent<Destination | null>;
+      if (detail) sessionStorage.setItem(ROOM, detail);
+      else sessionStorage.removeItem(ROOM);
+    });
   const grown = () => {
     if (!html.classList.contains("is-growing")) return;
     html.classList.remove("is-growing");
@@ -88,11 +102,12 @@ export function setupClientWorld() {
       grown();
       await entered;
       // l'apertura del preloader e l'ingresso del pupo non vanno disturbati
-      await new Promise((r) => setTimeout(r, 900));
+      if (!reopen) await new Promise((r) => setTimeout(r, 900));
       await director.openPortals();
       const asked = new URLSearchParams(location.search).get("vai");
       const first = pending ?? (isDestination(asked) ? asked : null);
-      if (first) director.go(first);
+      if (reopen && !first) director.reopen(reopen);
+      else if (first) director.go(first);
     } catch (error) {
       console.error(error); // restano i bottoni normali
     } finally {

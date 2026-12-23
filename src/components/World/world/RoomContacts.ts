@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import type { PortalPlace } from "./config";
+import { createSunbed, LOUNGE } from "./contact/lounge";
 import { createPaintedSea } from "./contact/PaintedSea";
 import { createRoom, type RoomSpec } from "./Room";
 
@@ -12,11 +13,20 @@ import { createRoom, type RoomSpec } from "./Room";
 export const CONTACTS = (portrait: boolean): RoomSpec => ({
   dest: "contatti",
   // da desktop il pupo sta a sinistra: da destra entra il pannello coi contatti. Su telefono il
-  // pannello sale dal basso, quindi il pupo resta nella metà alta
+  // pannello sale dal basso, quindi il pupo resta nella metà alta.
+  // La camera inquadra la sdraio, un salto più in là della fermata
   stop: portrait ? [0, -4.3] : [0.2, -3.4],
   view: portrait
-    ? { pos: [0, 3, 5.2], target: [0, -0.3, -8], fov: 58 }
-    : { pos: [2.5, 2.7, 6], target: [2.5, 2.1, -7], fov: 38 },
+    ? {
+        pos: [0, 3, 5.2 + LOUNGE.away],
+        target: [0, -0.3, -8 + LOUNGE.away],
+        fov: 58,
+      }
+    : {
+        pos: [2.5, 2.7, 6 + LOUNGE.away],
+        target: [2.5, 2.1, -7 + LOUNGE.away],
+        fov: 38,
+      },
 });
 
 export function createRoomContacts(
@@ -39,8 +49,14 @@ export function createRoomContacts(
     environment,
     lowPower,
     ({ add, onUpdate }) => {
-      const sea = createPaintedSea(place, portrait);
+      const [x, z] = CONTACTS(portrait).stop;
+      const spot = { x, z: z + LOUNGE.away, yaw: LOUNGE.yaw };
+      const sea = createPaintedSea(place, portrait, spot);
       add(sea.mesh);
+      const bed = createSunbed();
+      bed.position.set(spot.x, 0, spot.z);
+      bed.rotation.y = spot.yaw;
+      add(bed); // sempre: si vede già dalla porta, insieme alla sua ombra
       onUpdate(sea.update);
     },
   );

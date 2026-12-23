@@ -14,7 +14,9 @@ import {
   smooth,
   type WorldLayout,
 } from "./config";
+import { createSunglasses } from "./contact/lounge";
 import { createEnvironment, type Environment } from "./EnvironmentManager";
+import { disposeTree } from "./kit";
 import { createPortalNavigation } from "./PortalNavigation";
 import { createPortalSystem, type PortalSystem, STENCIL } from "./PortalSystem";
 import type { Room, RoomSpec } from "./Room";
@@ -51,6 +53,8 @@ export function createWorldDirector(
   /** costruisce portali e stanze (dopo l'ingresso nel sito) */
   openPortals: () => Promise<void>;
   go: (d: Destination) => void;
+  /** già dentro la stanza, senza caduta né viaggio (ricarica in sviluppo) */
+  reopen: (d: Destination) => void;
   debug: () => unknown;
 } {
   const { renderer, scene, camera, body, lighting, canvas, lowPower } = stage;
@@ -364,6 +368,21 @@ export function createWorldDirector(
     window.dispatchEvent(new CustomEvent("pupo:drop"));
   }
 
+  /** Direttamente dentro una stanza, a viaggio finito (ricarica in sviluppo) */
+  let jump: Destination | null = null;
+  const openJump = () => {
+    if (!jump) return;
+    const d = jump;
+    jump = null;
+    intro = 1;
+    leftFrom = d;
+    lock();
+    nav.enter(d);
+    hero.place(d);
+    cam.snap(1);
+    nav.arrived(d);
+  };
+
   /* ---------- la tela: dal riquadro del pupo a tutta la sezione, e ritorno ---------- */
   let active = false;
   let intro = 0; // 0..1 nel tempo
@@ -448,7 +467,9 @@ export function createWorldDirector(
   };
 
   /* ---------- stencil del pupo: dentro una stanza si vede solo attraverso l'apertura ---------- */
-  const pupoMats = new Set<THREE.Material>();
+  const shades = createSunglasses(stage.model.eyes);
+  stage.model.head.add(shades.group);
+  const pupoMats = new Set<THREE.Material>(shades.materials);
   for (const m of stage.model.meshes)
     for (const mat of [m.material].flat()) pupoMats.add(mat);
   let pupoRef = 0;
@@ -556,24 +577,30 @@ export function createWorldDirector(
     sheetH = sheet?.offsetHeight || sheetH;
     const below = sheetW > W * 0.9;
     const k = smooth(0, 1, cam.inRoom);
-    const BODY = 1.15; // raggio col pelo
+    // col pelo; sulla sdraio lo spazio è quello di tutti e due
+    const BODY = THREE.MathUtils.lerp(1.15, 1.4, hero.sit);
+    const WIDE = THREE.MathUtils.lerp(1.15, 1.95, hero.sit);
     const top = H * 0.1; // sotto la navbar
     const bottom = below ? H - sheetH - H * 0.045 : H; // aria per l'ombra
     const right = below ? W : W - sheetW;
-    const room = Math.min(bottom - top, right);
-    if (room < 60) return;
+    if (Math.min(bottom - top, right) < 60) return;
     const far = camera.position.length();
-    const fit = Math.min(1, (room * 0.45 * far) / (BODY * lens.f));
+    const most = Math.min(
+      ((bottom - top) * 0.45) / BODY,
+      (right * 0.47) / WIDE,
+    );
+    const fit = Math.min(1, (most * far) / lens.f);
     lens.f *= THREE.MathUtils.lerp(1, fit, k);
     aim(lens);
-    corner.set(0, 0, 0).project(camera);
+    corner.set(0, 0.25 * hero.sit, 0).project(camera);
+    const wide = (WIDE * lens.f) / far;
     const r = (BODY * lens.f) / far;
     const x = ((corner.x + 1) / 2) * W;
     const y = ((1 - corner.y) / 2) * view;
     const low = y + r - bottom;
     if (low > 0) lens.y -= low * k;
     // fuori dal suo spazio: si rimette al centro
-    if (x - r < 0 || x + r > right) lens.x += (right / 2 - x) * k;
+    if (x - wide < 0 || x + wide > right) lens.x += (right / 2 - x) * k;
   };
 
   /** Bottoni HTML sopra le aperture 3D */
@@ -634,6 +661,7 @@ export function createWorldDirector(
     }
     if (!ready || !landed) intro = 0;
     else intro = still() ? 1 : Math.min(1, intro + dt / INTRO);
+    if (jump && ready && landed && keep > 0.9) openJump();
     const t = intro * INTRO;
     // movimento ridotto: prato e portali sono un quadro fermo, la camera non si muove
     const rise = still()
@@ -670,7 +698,11 @@ export function createWorldDirector(
     const land = fall.land;
     const landY = land.y - window.scrollY - own.top; // nella sezione
     // si sta assestando: l'ultimo rimbalzo (un paio di pixel) lo fa il corpo, non la camera
-    pose.hop = hero.rolling.pose.hop + (landed ? land.floor - fall.floor : 0);
+    pose.hop =
+      hero.rolling.pose.hop +
+      hero.lift +
+      (landed ? land.floor - fall.floor : 0);
+    shades.wear(hero.shades);
     pose.stretch = hero.rolling.pose.stretch;
     pose.moving = hero.busy;
     // quanto è girato rispetto a chi guarda: oltre un po' non può più guardarti
@@ -845,6 +877,13 @@ export function createWorldDirector(
       return active;
     },
     go: confirm,
+    reopen(d: Destination) {
+      jump = d;
+      window.dispatchEvent(
+        new CustomEvent("pupo:drop", { detail: { now: true } }),
+      );
+      stage.invalidate();
+    },
     debug: () => ({
       planted,
       ready,
@@ -871,6 +910,8 @@ export function createWorldDirector(
       window.clearTimeout(relayTimer);
       exit();
       if (planted) teardown();
+      shades.group.removeFromParent();
+      disposeTree(shades.group);
       nav.dispose();
       scrollDoor.dispose();
       canvas.removeEventListener("pointermove", onMove);

@@ -4,17 +4,29 @@
   display: grid;
   justify-items: center;
   align-content: start;
-  padding: clamp(5rem, 14svh, 9rem) var(--space-page) 0;
+  padding: clamp(4.5rem, 11svh, 7.5rem) var(--space-page) 0;
   overflow: clip;
 
-  &__Title {
-    position: relative;
-    z-index: 1;
+  &__Name {
+    margin-bottom: 0.6em;
+    font-family: var(--ff-body);
+    font-size: var(--fs-600);
+    font-weight: var(--fw-regular);
+    line-height: 1.2;
 
     // riceve il focus all'uscita dal preloader (non è interattivo: niente anello)
     &:focus {
       outline: none;
     }
+
+    :root.is-preloading & {
+      opacity: 0;
+    }
+  }
+
+  &__Title {
+    position: relative;
+    z-index: 1;
     display: grid;
     justify-items: center;
     font-size: var(--fs-900);

@@ -1,6 +1,7 @@
 ---
 /*
- * Hero della home: il titolo sopra al centro. Il pupo che spunta dal bordo inferiore
+ * Hero della home: il nome (h1) e sotto, grande, il mestiere (h2). Finché il nome si vede
+ * qui, nella navbar non c'è (Hero.client.ts, Header.scss). Il pupo che spunta dal bordo inferiore
  * non è qui: vive nello Stage, sopra la hero e la sezione d'arrivo, perché ci cade.
  */
 import "./Hero.scss";
@@ -8,13 +9,15 @@ import type { HeroProps } from "./Hero.ts";
 
 export interface Props extends HeroProps {}
 
-const { lines = ["Creative", "Developer"] } = Astro.props;
+const { name = "Meg Supernova", lines = ["Creative", "Developer"] } =
+  Astro.props;
 ---
 
 <section class="Hero">
-  <h1 class="Hero__Title">
+  <h1 class="Hero__Name">{name}</h1>
+  <h2 class="Hero__Title">
     {lines.map((line) => <span class="Hero__Line">{line} </span>)}
-  </h1>
+  </h2>
 </section>
 
 <script>

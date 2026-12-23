@@ -271,21 +271,7 @@ export function setupClientPreloader() {
   // il sito parte: la hero entra (vedi Hero.scss e Stage.scss) e lo scroll si sblocca
   function reveal() {
     root?.classList.add("is-leaving");
-    // il nome dell'header: al centro durante il caricamento, sui telefoni poi
-    // va a sinistra; scivola invece di saltare
-    const brand = document.querySelector<HTMLElement>(".Header__Brand");
-    const from = brand?.getBoundingClientRect().left ?? 0;
     html.classList.remove("is-preloading");
-    if (brand && !reduced) {
-      const shift = from - brand.getBoundingClientRect().left;
-      if (Math.abs(shift) > 1)
-        gsap.from(brand, {
-          x: shift,
-          duration: 1.05,
-          ease: "power4.inOut",
-          clearProps: "transform",
-        });
-    }
     for (const el of covered) el.inert = false;
     // il bottone premuto sta per sparire: chi usa tastiera o screen reader
     // riparte dal titolo della pagina, non dal fondo del documento

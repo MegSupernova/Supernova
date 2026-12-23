@@ -86,7 +86,6 @@
     border-radius: 0;
     background: color-mix(in srgb, var(--clr-bg) 62%, transparent);
     translate: none;
-    // chiuso: lo apre world/contact/panel.ts, scoprendolo da destra verso sinistra
     clip-path: inset(0 0 0 100%);
   }
 
@@ -109,9 +108,9 @@
   }
 
   &__QuoteBy {
-    margin-top: 1.25rem;
-    font-size: var(--fs-500);
+    font-size: var(--fs-300);
     line-height: 1.4;
+    text-align: right;
   }
 
   &__Contacts {
@@ -119,7 +118,6 @@
     gap: 0.75rem;
   }
 
-  // i link sono quelli della navbar (RollLink): qui solo la misura
   &__Contacts &__Mail {
     font-size: var(--fs-500);
 
@@ -139,11 +137,34 @@
 
   // attorno al bottone gira la scritta: serve un po' d'aria
   &__PanelBack {
-    margin-top: 1rem;
     width: max-content;
 
     .Button {
       --size: 6rem;
+    }
+  }
+
+  // il QR code per portarsi il sito sul telefono: solo da desktop, sulla riga del bottone
+  &__PanelFoot {
+    display: contents;
+  }
+
+  &__PanelFoot &__Qr {
+    display: none;
+  }
+
+  @media (width > 1024px) and (height > 560px) and (
+      orientation: landscape
+    ) and (hover: hover) and (pointer: fine) {
+    &__PanelFoot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2rem;
+    }
+
+    &__PanelFoot &__Qr {
+      display: grid;
     }
   }
 
@@ -188,7 +209,6 @@
     // tablet: sotto ai contatti, a sinistra come il resto
     &__PanelBack {
       flex: 1 0 100%;
-      margin-top: 0;
     }
 
     &__PanelBack .Button {
@@ -200,6 +220,12 @@
   @media (orientation: portrait) and (width < 768px) {
     &__Ui.is-live &__Panel--Contact {
       column-gap: 0.75rem;
+
+      // telefoni bassi: il bottone si vede senza scorrere
+      @media (height <= 600px) {
+        row-gap: 0.75rem;
+        padding-block: 1.5rem;
+      }
     }
 
     &__PanelBack {
@@ -241,7 +267,6 @@
     }
 
     &__PanelBack {
-      margin-top: 0.25rem;
       margin-left: auto;
     }
   }

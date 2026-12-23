@@ -15,7 +15,7 @@
     // sopra al titolo: dove si toccano, il pelo copre le lettere
     // (la tela è trasparente, fuori dal pupo la scritta si vede intera)
     z-index: 2;
-    top: calc(100svh + var(--pupo-size) * 0.27 - var(--pupo-size));
+    top: calc(100svh + var(--pupo-size) * 0.32 - var(--pupo-size));
     left: 50%;
     width: var(--pupo-size);
     margin-left: calc(var(--pupo-size) * -0.5);

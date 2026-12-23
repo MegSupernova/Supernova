@@ -394,9 +394,13 @@ export function createPupoScene(
       brush.to.copy(petPos);
       brush.on = true;
 
-      // Elettricità statica: si carica con la strada fatta accarezzando
-      // (~7 s di carezze decise per la carica piena)
-      charge = Math.min(1, charge + Math.min(speed, 1.2) * dt * 0.12);
+      // Elettricità statica: si carica con la strada fatta accarezzando. Veloce, il pelo
+      // comincia a rizzarsi in meno di mezzo secondo ed è tutto dritto in un secondo e mezzo;
+      // piano ci vuole molto di più
+      charge = Math.min(
+        1,
+        charge + (Math.min(speed, 1.2) * 0.1 + fast * 0.6) * dt,
+      );
       petContact.copy(petPos);
       petAmount = Math.min(1, petAmount + moving * dt * 2.5);
     }
@@ -600,7 +604,7 @@ export function createPupoScene(
     // molla dell'elettricità: k 40, smorzamento ~0,6 del critico (un piccolo rimbalzo)
     const staticTarget = still
       ? 0
-      : THREE.MathUtils.smoothstep(charge, 0.35, 1);
+      : THREE.MathUtils.smoothstep(charge, 0.12, 0.9);
     staticVel += ((staticTarget - staticVis) * 40 - staticVel * 7.5) * dt;
     staticVis += staticVel * dt;
     // caduta: con la velocità il pelo si gonfia e si apre (l'aria passa tra le fibre)

@@ -63,6 +63,8 @@ export function createRollingAnimation() {
       /** quanto curva (rad/s) */
       turn: number;
       vMax: number;
+      /** appoggiato all'indietro (rad) */
+      lean: number;
     }) {
       const { dt, v } = s;
       time += dt;
@@ -92,7 +94,7 @@ export function createRollingAnimation() {
         1 + squash + (Math.cos(s.angle * 2) * 0.022 - 0.02) * speed;
       heading.setFromAxisAngle(Y, s.yaw);
       lean.setFromAxisAngle(Z, tilt + wobble);
-      roll.setFromAxisAngle(X, s.angle + rock);
+      roll.setFromAxisAngle(X, s.angle + rock - s.lean);
       pose.quaternion.copy(heading).multiply(lean).multiply(roll);
     },
     /** qualcosa si sta ancora muovendo */

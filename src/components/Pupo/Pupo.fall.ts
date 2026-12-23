@@ -298,8 +298,15 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
   };
 
   /** Discesa chiesta da un comando (menu): la stessa caduta che parte con lo scroll */
-  const onDrop = () => {
+  const onDrop = (e: Event) => {
     measure();
+    // `now`: già a terra, senza caduta (in sviluppo, ricaricando dentro una stanza)
+    if ((e as CustomEvent<{ now?: boolean } | null>).detail?.now) {
+      settleOnFloor();
+      write();
+      setScroll(m.camEnd);
+      return;
+    }
     if (phase === "IDLE") {
       fallOrSettle(window.scrollY);
       if (reducedMotion.matches) setScroll(m.camEnd);

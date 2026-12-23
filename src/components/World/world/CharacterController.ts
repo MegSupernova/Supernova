@@ -2,8 +2,9 @@ import {
   createRollingAnimation,
   rollRadius,
 } from "./CharacterRollingAnimation";
-import { clamp, type Destination } from "./config";
-import type { WorldPath } from "./WorldPath";
+import { clamp, type Destination, smooth } from "./config";
+import { LOUNGE } from "./contact/lounge";
+import { portalToWorld, type WorldPath } from "./WorldPath";
 
 /*
  * Il pupo sul prato: sa dove sono le tre strade, si gira verso quella scelta, ci rotola
@@ -13,7 +14,8 @@ import type { WorldPath } from "./WorldPath";
  *   driving  lo portano le frecce: avanti, indietro, fermo dove lo si lascia
  *   turning  confermata: si orienta verso la strada
  *   rolling  in viaggio verso la stanza
- *   inside   arrivato, si volta verso chi guarda
+ *   inside   arrivato, si volta verso chi guarda; in Contatti salta sulla sdraio, si gira
+ *            verso il sole e mette gli occhiali
  *   leaving  torna indietro per la stessa strada
  */
 export type CharacterMode =
@@ -54,6 +56,9 @@ export function createCharacterController(
   let yawV = 0;
   let since = 0;
   let lastHeading = 0;
+  let sit = 0; // 0 a terra, 1 sulla sdraio
+  let shades = 0; // occhiali: 0 tolti, 1 messi
+  const seated = () => smooth(0, 1, sit);
 
   /** Molla critica sull'angolo: segue i cambi di scelta senza scatti */
   const turnTo = (target: number, dt: number, stiffness: number) => {
@@ -99,7 +104,22 @@ export function createCharacterController(
     position() {
       if (!dest) return { x: 0, z: 0 };
       const { x, z } = paths()[dest].at(s);
-      return { x, z };
+      if (!sit) return { x, z };
+      const { place, stop } = paths()[dest];
+      const a = portalToWorld(place, stop[0], stop[1]);
+      const b = portalToWorld(place, stop[0], stop[1] + LOUNGE.away);
+      const k = seated();
+      return { x: x + (b.x - a.x) * k, z: z + (b.z - a.z) * k };
+    },
+    /** Quanto è sollevato da terra: il salto e poi la seduta */
+    get lift() {
+      return LOUNGE.seat * seated() + 1.15 * Math.sin(PI * sit);
+    },
+    get sit() {
+      return seated();
+    },
+    get shades() {
+      return shades;
     },
     select(d: Destination | null) {
       selected = d;
@@ -140,17 +160,17 @@ export function createCharacterController(
       dest = d;
       v = yawV = 0;
       s = d ? paths()[d].length : 0;
+      sit = shades = d === "contatti" ? 1 : 0;
       mode = d ? "inside" : "meadow";
       yaw = d ? api.facing(d) : 0;
       since = 9;
       rolling.reset();
     },
-    /** Nella stanza guarda verso la porta, cioè verso chi è entrato con lui */
+    /** Nella stanza guarda verso la porta, cioè verso chi è entrato con lui; al mare, il sole */
     facing(d: Destination) {
-      const { place, stop } = paths()[d];
-      // in Contatti, da desktop, sta a sinistra e la camera è alla sua destra
-      const aside = d === "contatti" && stop[0] > 0 ? 0.24 : 0;
-      return place.rot + (d === "ciao" ? 0.3 : aside);
+      const { place } = paths()[d];
+      if (d === "contatti") return place.rot + LOUNGE.yaw - LOUNGE.glance;
+      return place.rot + (d === "ciao" ? 0.3 : 0);
     },
     update(dt: number) {
       since += dt;
@@ -226,6 +246,26 @@ export function createCharacterController(
         } else if (mode === "inside") {
           // prima si assesta, poi si volta
           if (since > 0.35) turnTo(api.facing(dest), dt, 18);
+          if (dest === "contatti" && since > 0.45) {
+            if (sit < 1) {
+              sit = Math.min(1, sit + dt / 0.8);
+              if (sit === 1) {
+                rolling.kick(1.3); // il materassino cede e lo riprende
+                since = 0.5;
+              }
+            } else if (since > 0.95) shades = Math.min(1, shades + dt / 0.6);
+          }
+        } else if (sit > 0) {
+          // via gli occhiali, giù dalla sdraio, poi sulla strada
+          shades = Math.max(0, shades - dt / 0.22);
+          turnTo(heading, dt, 40);
+          if (shades < 0.4) sit = Math.max(0, sit - dt / 0.55);
+          if (!sit) {
+            shades = 0;
+            rolling.kick(0.9);
+          }
+          v = 0;
+          since = 0;
         } else if (v > 0) {
           // stava andando avanti: prima frena
           v = Math.max(0, v - 16 * dt);
@@ -256,7 +296,15 @@ export function createCharacterController(
         angle = s / radius;
       }
       yaw = clamp(yaw, -40, 40);
-      rolling.update({ dt, yaw, angle, v, turn, vMax: V_MAX });
+      rolling.update({
+        dt,
+        yaw,
+        angle,
+        v,
+        turn,
+        vMax: V_MAX,
+        lean: LOUNGE.lean * seated(),
+      });
     },
   };
   return api;

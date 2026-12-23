@@ -1,0 +1,40 @@
+---
+/*
+ * QR code disegnato in build (SVG, nessuno script nel sito), con una frase sotto.
+ * Moduli scuri su fondo chiaro pieno e il margine vuoto di 4 moduli che i lettori si aspettano:
+ * non togliere né l'uno né l'altro.
+ */
+import "./QrCode.scss";
+import { encode } from "uqr";
+import type { QrCodeProps } from "./QrCode.ts";
+
+export interface Props extends QrCodeProps {}
+
+const { url, caption, class: className, ...rest } = Astro.props;
+const { data, size } = encode(url, { ecc: "M", border: 4 });
+// un tratto per ogni fila di moduli accesi
+const d = data
+  .flatMap((row, y) =>
+    [
+      ...row
+        .map((on) => (on ? "1" : "0"))
+        .join("")
+        .matchAll(/1+/g),
+    ].map((run) => `M${run.index} ${y}h${run[0].length}v1h-${run[0].length}z`),
+  )
+  .join("");
+const host = new URL(url).host;
+---
+
+<figure class:list={["QrCode", className]} {...rest}>
+  <svg
+    class="QrCode__Code"
+    viewBox={`0 0 ${size} ${size}`}
+    role="img"
+    aria-label={`QR code: apre ${host} sul telefono`}
+    shape-rendering="crispEdges"
+  >
+    <path d={d} fill="currentColor"></path>
+  </svg>
+  {caption && <figcaption class="QrCode__Caption">{caption}</figcaption>}
+</figure>

@@ -56,7 +56,9 @@ Entrata (`contact/panel.ts`), quando lo schermo è tutto nella stanza (`is-arriv
 
 Il pupo resta sempre intero fuori dal pannello, anche ruotando il telefono: `clearSheet` in `WorldDirector.ts` ne legge le misure e, se serve, sposta e rimpicciolisce la scena. Da telefono "Torna sul prato" è piccolo, solo con la freccia.
 
-All'uscita si richiude. Con il movimento ridotto compare e basta.
+All'uscita si richiude.
+
+Il pupo si ferma, salta sulla sdraio (un po' più in là, verso il mare), si gira di tre quarti verso il sole, si appoggia e mette gli occhiali neri; uscendo li toglie, scende e riparte. Misure e forme in `contact/lounge.ts` (`LOUNGE`), tempi in `CharacterController` (`sit`, `shades`). La sdraio usa gli stessi colori, velature e grana del mare (`BRUSH_GLSL` in `PaintedSea.ts`) e la sua ombra è dipinta nella sabbia: si vedono insieme già dalla porta. Con il movimento ridotto compare e basta.
 
 ## 5. Navigazione e movimento
 

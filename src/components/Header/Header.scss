@@ -97,12 +97,33 @@
       font-size: var(--fs-400);
     }
 
-    // durante il preloader è da solo: al centro anche sui telefoni
-    // (all'ingresso scivola al suo posto, vedi Preloader.client.ts)
-    :root.is-preloading & {
+    // home: nella hero il nome è il titolo, qui compare appena la si lascia
+    &--Home {
+      transition:
+        opacity 0.4s ease,
+        translate 0.6s var(--ease-out),
+        visibility 0s;
+
+      :root:not(.is-past-hero, .is-preloading) & {
+        visibility: hidden;
+        opacity: 0;
+        transition-delay: 0s, 0s, 0.4s;
+
+        @media (prefers-reduced-motion: no-preference) {
+          translate: 0 -0.5rem;
+        }
+      }
+    }
+
+    // durante il preloader (e mentre si apre) è da solo: al centro anche sui telefoni
+    :root.is-preloading &,
+    :root:has(.Preloader.is-leaving) & {
       grid-row: 1;
       grid-column: 1 / -1;
       justify-self: center;
+    }
+
+    :root.is-preloading & {
       // entrata: sale da sotto un taglio, mentre il caricamento parte
       animation: header-brand-in 1s var(--ease-out) 0.15s both;
 

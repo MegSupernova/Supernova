@@ -36,12 +36,51 @@ const COLORS = Object.entries(PAINT)
   .map(([name, hex]) => `const vec3 ${name.toUpperCase()} = ${glsl(hex)};`)
   .join("\n");
 
-export function createPaintedSea(place: PortalPlace, portrait: boolean) {
+/** Colori e pennelli, gli stessi per tutto quello che sta nel dipinto */
+export const BRUSH_GLSL = /* glsl */ `
+      ${COLORS}
+      float hash(vec2 p) {
+        vec3 q = fract(vec3(p.xyx) * 0.1031);
+        q += dot(q, q.yzx + 33.33);
+        return fract((q.x + q.y) * q.z);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
+                   mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+      }
+      float wash(vec2 p) {
+        return noise(p) * 0.62 + noise(p * 2.03 + 11.7) * 0.27 + noise(p * 4.1 + 5.3) * 0.11;
+      }
+      // grana: più fitta dove c'è più pigmento
+      vec3 grain(vec3 c, float size) {
+        vec2 cell = floor(gl_FragCoord.xy / size);
+        float dust = hash(cell) + hash(cell + 71.3) - 1.0;
+        float pigment = 1.0 - min(c.r, min(c.g, c.b));
+        return c + dust * (0.018 + 0.13 * pigment);
+      }
+`;
+
+export function createPaintedSea(
+  place: PortalPlace,
+  portrait: boolean,
+  /** la sdraio: la sua ombra è dipinta sulla sabbia */
+  bed: { x: number; z: number; yaw: number },
+) {
   const uniforms = {
     uTime: { value: 0 },
     uEye: { value: new THREE.Vector3() },
     uPupo: { value: new THREE.Vector3() },
     uGrain: { value: 1 },
+    uBed: {
+      value: new THREE.Vector4(
+        bed.x,
+        bed.z,
+        Math.cos(bed.yaw),
+        Math.sin(bed.yaw),
+      ),
+    },
     uShore: { value: shoreShift(portrait) },
     /** la porta nel mondo: posizione, coseno e seno della rotazione */
     uPlace: {
@@ -67,26 +106,12 @@ export function createPaintedSea(place: PortalPlace, portrait: boolean) {
       }`,
     fragmentShader: /* glsl */ `
       uniform float uTime, uGrain, uSea;
-      uniform vec4 uPlace;
+      uniform vec4 uPlace, uBed;
       uniform vec3 uEye, uPupo;
       varying vec3 vPos;
-      ${COLORS}
       ${SHORE_GLSL}
 
-      float hash(vec2 p) {
-        vec3 q = fract(vec3(p.xyx) * 0.1031);
-        q += dot(q, q.yzx + 33.33);
-        return fract((q.x + q.y) * q.z);
-      }
-      float noise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-                   mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-      }
-      float wash(vec2 p) {
-        return noise(p) * 0.62 + noise(p * 2.03 + 11.7) * 0.27 + noise(p * 4.1 + 5.3) * 0.11;
-      }
+      ${BRUSH_GLSL}
       float blot(vec2 p, vec2 c, vec2 r) {
         vec2 d = (p - c) / r;
         return exp(-dot(d, d));
@@ -174,18 +199,21 @@ export function createPaintedSea(place: PortalPlace, portrait: boolean) {
 
           // ombra del pupo: una macchia di blu che sfuma nel lilla
           vec2 d = p - uPupo.xz - vec2(-0.25, -0.1);
-          float shade = exp(-dot(d, d) / 1.9);
+          // (sulla sdraio non tocca terra: resta quella della sdraio, leggera)
+          float down = smoothstep(0.6, 2.2, length(uPupo.xz - uBed.xy));
+          float shade = down * exp(-dot(d, d) / 1.9);
           ground = mix(ground, LILAC, 0.85 * shade);
-          ground = mix(ground, BLUE, 0.75 * exp(-dot(d, d) / 0.75));
+          ground = mix(ground, BLUE, 0.75 * down * exp(-dot(d, d) / 0.75));
+          // ombra della sdraio: lunga come lei, morbida sui bordi
+          vec2 b = p - uBed.xy - vec2(-0.25, -0.1);
+          b = abs(vec2(b.x * uBed.z - b.y * uBed.w, b.x * uBed.w + b.y * uBed.z)) - vec2(0.85, 1.6);
+          float under = 1.0 - smoothstep(-0.25, 0.85, length(max(b, 0.0)) + min(max(b.x, b.y), 0.0));
+          ground = mix(ground, LILAC, 0.4 * under);
+          ground = mix(ground, BLUE, 0.16 * under * under);
           c = mix(c, ground, smoothstep(0.0, mix(0.03, 0.006, step(0.0, w)), -ray.y));
         }
 
-        // grana: più fitta dove c'è più pigmento
-        vec2 cell = floor(gl_FragCoord.xy / uGrain);
-        float dust = hash(cell) + hash(cell + 71.3) - 1.0;
-        float pigment = 1.0 - min(c.r, min(c.g, c.b));
-        c += dust * (0.018 + 0.13 * pigment);
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(grain(c, uGrain), 1.0);
       }`,
   });
 

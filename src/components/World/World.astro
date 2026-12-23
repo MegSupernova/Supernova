@@ -8,12 +8,15 @@
 import "./World.scss";
 import { email, socials } from "../../data/contacts.ts";
 import Button from "../Button/Button.astro";
+import QrCode from "../QrCode/QrCode.astro";
 import RollLink from "../RollLink/RollLink.astro";
 import type { WorldProps } from "./World.ts";
 
 export interface Props extends WorldProps {}
 
 const { class: className } = Astro.props;
+// indirizzo pubblico (astro.config): il QR code funziona anche in sviluppo
+const site = Astro.site?.href ?? Astro.url.origin;
 
 const doors = [
   {
@@ -80,10 +83,10 @@ const keys = [
             </h3>
             <figure class="World__Quote">
               <blockquote class="World__QuoteText" data-title>La bellezza salverà il mondo</blockquote>
-              <figcaption class="World__QuoteBy" data-rise>Fëdor Dostoevskij</figcaption>
+              <figcaption class="World__QuoteBy" data-rise>F. Dostoevskij</figcaption>
             </figure>
             <div class="World__Contacts">
-              <div data-rise>Possiamo salvare il mondo costruendo qualcosa di meraviglioso insieme</div>
+              <div data-rise>Costruiamo qualcosa di meraviglioso insieme</div>
               <div data-rise="next">
                 <RollLink class="World__Mail" label={email} href={`mailto:${email}`} />
               </div>
@@ -101,8 +104,11 @@ const keys = [
                 ))}
               </ul>
             </div>
-            <div class="World__PanelBack" data-rise>
-              <Button label="Torna sul prato" variant="Lilac" back data-world-back />
+            <div class="World__PanelFoot">
+              <div class="World__PanelBack" data-rise>
+                <Button label="Torna sul prato" variant="Lilac" back data-world-back />
+              </div>
+              <QrCode class="World__Qr" url={site} caption="Portami con te" data-rise />
             </div>
           </div>
         ) : (

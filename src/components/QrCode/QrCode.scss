@@ -1,0 +1,22 @@
+.QrCode {
+  --size: 7rem;
+
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  margin: 0;
+
+  &__Code {
+    display: block;
+    width: var(--size);
+    height: var(--size);
+    border-radius: 0.75rem;
+    background: var(--clr-bg);
+    color: var(--clr-ink);
+  }
+
+  &__Caption {
+    font-size: var(--fs-300);
+    line-height: 1.4;
+  }
+}
