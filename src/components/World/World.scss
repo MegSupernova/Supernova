@@ -81,7 +81,7 @@
   &__Ui.is-live &__Panel--Contact {
     inset: 0 0 0 auto;
     justify-content: safe center;
-    width: 44%;
+    width: 50%;
     padding: 6rem var(--space-page) 6rem clamp(1.5rem, 4vw, 4rem);
     border-radius: 0;
     background: color-mix(in srgb, var(--clr-bg) 62%, transparent);
@@ -168,9 +168,9 @@
     }
   }
 
-  // finché è chiuso, link e bottone non si raggiungono col TAB
-  &__Ui.is-live:not(.is-arrived) &__Contacts,
-  &__Ui.is-live:not(.is-arrived) &__PanelBack {
+  // finché è chiuso (o ha finito di chiudersi), link e bottone non si raggiungono col TAB
+  &__Ui.is-live:not(.is-arrived, .is-closing) &__Contacts,
+  &__Ui.is-live:not(.is-arrived, .is-closing) &__PanelBack {
     visibility: hidden;
   }
 

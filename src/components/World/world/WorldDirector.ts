@@ -55,6 +55,9 @@ export function createWorldDirector(
   go: (d: Destination) => void;
   /** già dentro la stanza, senza caduta né viaggio (ricarica in sviluppo) */
   reopen: (d: Destination) => void;
+  /** Si va alla hero: chiude il pannello aperto e ferma tutto il resto finché la pagina non
+   *  è tornata in cima (`pupo:home`). La promessa si compie a pannello chiuso */
+  close: () => Promise<void>;
   debug: () => unknown;
 } {
   const { renderer, scene, camera, body, lighting, canvas, lowPower } = stage;
@@ -239,7 +242,7 @@ export function createWorldDirector(
       nav.enter(d, true);
     },
     onArrive(d) {
-      nav.arrived(d);
+      if (!closing) nav.arrived(d);
     },
     onHome() {
       nav.leave(leftFrom);
@@ -313,7 +316,10 @@ export function createWorldDirector(
     }, 220);
   };
 
+  let closing = false; // si sta andando alla hero: niente altri viaggi
+
   function confirm(d: Destination) {
+    if (closing) return;
     if (!active || intro < 0.75 || keep < 0.9) {
       // dal menu, o prima che i portali siano arrivati: si scende e si parte appena pronti
       wanted = d;
@@ -347,7 +353,7 @@ export function createWorldDirector(
     stage.invalidate();
   }
   function goHome(next: Destination | null = null) {
-    if (!hero.dest) return;
+    if (!hero.dest || closing) return;
     wanted = next;
     nav.depart();
     if (still()) {
@@ -422,6 +428,7 @@ export function createWorldDirector(
     land?.style.setProperty("--veil", over);
   };
   const exit = () => {
+    closing = false;
     if (!active) return;
     setSky(0, 0);
     setAmbience(0);
@@ -429,6 +436,7 @@ export function createWorldDirector(
     intro = 0;
     if (hero.dest) {
       hero.place(null);
+      shades.wear(0); // da qui in poi il pupo lo disegna la hero
       cam.snap(0);
       nav.leave(null);
       unlock();
@@ -730,7 +738,12 @@ export function createWorldDirector(
       still: still(),
     });
     // lo schermo è già tutto nella stanza: il pannello entra mentre il pupo si ferma
-    if (path && hero.mode === "rolling" && cam.isInside(hero.s, path))
+    if (
+      path &&
+      !closing &&
+      hero.mode === "rolling" &&
+      cam.isInside(hero.s, path)
+    )
       nav.arrived(path.dest);
     const o = world.position;
     pos.copy(cam.pose.pos).add(o);
@@ -883,6 +896,11 @@ export function createWorldDirector(
         new CustomEvent("pupo:drop", { detail: { now: true } }),
       );
       stage.invalidate();
+    },
+    async close() {
+      closing = true;
+      wanted = null;
+      if (hero.dest) await nav.depart();
     },
     debug: () => ({
       planted,

@@ -1,5 +1,12 @@
 import type { PupoScene } from "../Pupo/Pupo.scene";
 import type { Destination } from "./world/config";
+import type { createWorldDirector as create } from "./world/WorldDirector";
+
+type WorldDirector = ReturnType<typeof create>;
+
+const FADE_OUT = 550; // ms: la dissolvenza verso la hero
+const FADE_IN = 700;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const isDestination = (v: unknown): v is Destination =>
   v === "ciao" || v === "lavori" || v === "contatti";
@@ -66,19 +73,29 @@ export function setupClientWorld() {
   const html = document.documentElement;
   html.classList.add("is-growing");
 
-  // solo in sviluppo: ricaricando dentro una stanza si riapre lì, senza caduta né viaggio
-  const ROOM = "dev:stanza";
-  const stored = import.meta.env.DEV ? sessionStorage.getItem(ROOM) : null;
-  const reopen =
-    isDestination(stored) && !html.classList.contains("is-preloading")
-      ? stored
-      : null;
-  if (import.meta.env.DEV)
+  // solo in sviluppo: ricaricando si resta dove si era (una stanza o il prato), senza caduta né
+  // viaggio. Vale solo per la ricarica: arrivando da un link c'è la hero
+  let reopen: Destination | "prato" | null = null;
+  if (import.meta.env.DEV) {
+    const PLACE = "dev:posto";
+    const stored = sessionStorage.getItem(PLACE);
+    sessionStorage.removeItem(PLACE);
+    const [entry] = performance.getEntriesByType(
+      "navigation",
+    ) as PerformanceNavigationTiming[];
+    if (entry?.type === "reload" && !html.classList.contains("is-preloading"))
+      reopen = isDestination(stored) || stored === "prato" ? stored : null;
+
+    let room: Destination | null = null;
     window.addEventListener("world:place", (e) => {
-      const { detail } = e as CustomEvent<Destination | null>;
-      if (detail) sessionStorage.setItem(ROOM, detail);
-      else sessionStorage.removeItem(ROOM);
+      room = (e as CustomEvent<Destination | null>).detail;
     });
+    window.addEventListener("pagehide", () => {
+      const place =
+        room ?? (html.classList.contains("is-past-hero") ? "prato" : null);
+      if (place) sessionStorage.setItem(PLACE, place);
+    });
+  }
   const grown = () => {
     if (!html.classList.contains("is-growing")) return;
     html.classList.remove("is-growing");
@@ -88,12 +105,51 @@ export function setupClientWorld() {
     if (!html.classList.contains("is-preloading")) resolve();
     window.addEventListener("site:enter", () => resolve(), { once: true });
   });
+
+  // il nome nella navbar: si torna alla hero senza ricaricare. Prima si chiude il pannello,
+  // poi la pagina sfuma e riappare in cima. Senza 3D resta un link normale
+  const page = document.querySelector<HTMLElement>("main");
+  const brand = document.querySelector<HTMLElement>(".Header__Brand--Home");
+  let director: WorldDirector | null = null;
+  let homing = false;
+  const toHero = async (from: WorldDirector, main: HTMLElement) => {
+    homing = true;
+    await from.close();
+    const veil = main.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: FADE_OUT,
+      easing: "ease-in-out",
+      fill: "forwards",
+    });
+    await veil.finished;
+    window.dispatchEvent(new CustomEvent("pupo:home"));
+    // il pupo torna nel suo riquadro al prossimo disegno: si riappare solo dopo
+    for (let i = 0; i < 40 && from.active; i++) await wait(25);
+    await wait(50);
+    // il nome nella navbar sta per sparire: chi usa la tastiera riparte dal titolo
+    if (document.activeElement === brand)
+      document
+        .querySelector<HTMLElement>(".Hero__Name")
+        ?.focus({ preventScroll: true });
+    main.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: FADE_IN,
+      easing: "ease-out",
+    });
+    veil.cancel();
+    homing = false;
+  };
+  brand?.addEventListener("click", (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!live || !director || !page) return;
+    e.preventDefault();
+    if (!homing) toHero(director, page);
+  });
+
   const start = async () => {
     const pupo = (window as unknown as { pupo?: PupoScene }).pupo;
     if (!pupo) return grown();
     try {
       const { createWorldDirector } = await import("./world/WorldDirector");
-      const director = createWorldDirector(pupo.stage, layer, ui);
+      director = createWorldDirector(pupo.stage, layer, ui);
       pupo.setDirector(director);
       // utile per le prove da console
       (window as unknown as { world?: typeof director }).world = director;
@@ -106,8 +162,12 @@ export function setupClientWorld() {
       await director.openPortals();
       const asked = new URLSearchParams(location.search).get("vai");
       const first = pending ?? (isDestination(asked) ? asked : null);
-      if (reopen && !first) director.reopen(reopen);
-      else if (first) director.go(first);
+      if (first) director.go(first);
+      else if (reopen === "prato")
+        window.dispatchEvent(
+          new CustomEvent("pupo:drop", { detail: { now: true } }),
+        );
+      else if (reopen) director.reopen(reopen);
     } catch (error) {
       console.error(error); // restano i bottoni normali
     } finally {

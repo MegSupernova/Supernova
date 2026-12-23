@@ -206,15 +206,20 @@ export function createPortalNavigation(
       if (status)
         status.textContent = `Sei nella stanza ${buttons[d].dataset.label}. Esc per tornare sul prato.`;
     },
-    /** Si riparte: il pannello esce subito, senza aspettare il ritorno sul prato */
-    depart() {
+    /** Si riparte: il pannello esce subito, senza aspettare il ritorno sul prato.
+     *  La promessa si compie quando è chiuso */
+    async depart() {
       tell(null);
       if (!ui.classList.contains("is-arrived")) return;
       // link e bottone del pannello stanno per sparire: il focus passa al suo titolo
       const panel = document.activeElement?.closest("[data-world-panel]");
       panel?.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
       ui.classList.remove("is-arrived");
-      if (ui.dataset.place === "contatti") contact.close();
+      if (ui.dataset.place !== "contatti") return;
+      // testi e bottone restano finché lo sfondo si richiude su di loro
+      ui.classList.add("is-closing");
+      await contact.close();
+      ui.classList.remove("is-closing");
     },
     /** Di nuovo sul prato: il focus torna alla porta da cui si è usciti */
     leave(d: Destination | null) {

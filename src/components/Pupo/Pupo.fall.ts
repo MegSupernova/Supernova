@@ -319,6 +319,19 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
   };
   window.addEventListener("pupo:drop", onDrop);
 
+  /** Di nuovo nella hero in un colpo, senza risalita (la pagina è coperta da una dissolvenza) */
+  const onHome = () => {
+    unlock();
+    phase = "IDLE";
+    y = prevY = yDraw = v = 0;
+    wob = wobV = roll = rollV = pitch = pitchV = 0;
+    fallAgain = dropAsked = false;
+    impactT = -1;
+    write();
+    setScroll(0);
+  };
+  window.addEventListener("pupo:home", onHome);
+
   let lastScrollY = window.scrollY;
   const onScroll = () => {
     const sy = window.scrollY;
@@ -601,6 +614,7 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
       unlock();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("pupo:drop", onDrop);
+      window.removeEventListener("pupo:home", onHome);
       window.removeEventListener("resize", onWindow);
       ro.disconnect();
     },

@@ -28,7 +28,13 @@ export function createContactPanel(panel: HTMLElement) {
 
   let line: gsap.core.Timeline | null = null;
   let undo: (() => void)[] = [];
+  let shut: (() => void) | null = null; // chi aspetta che il pannello sia chiuso
+  const isShut = () => {
+    shut?.();
+    shut = null;
+  };
   const reset = () => {
+    isShut();
     line?.kill();
     line = null;
     for (const back of undo) back();
@@ -68,16 +74,23 @@ export function createContactPanel(panel: HTMLElement) {
         line?.add(revealLine(row).timeScale(PACE), at);
       });
     },
+    /** Si richiude come si è aperto; la promessa si compie a pannello chiuso */
     close() {
       line?.kill();
-      if (still.matches) return reset();
+      if (still.matches) {
+        reset();
+        return Promise.resolve();
+      }
       line = gsap
-        .timeline()
+        .timeline({ onComplete: isShut })
         .fromTo(
           panel,
           { clipPath: panel.style.clipPath || OPENED },
           { clipPath: closed(), duration: CLOSE, ease: "power2.inOut" },
         );
+      return new Promise<void>((resolve) => {
+        shut = resolve;
+      });
     },
     reset,
   };
