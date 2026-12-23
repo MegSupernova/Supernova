@@ -22,7 +22,7 @@
         color-mix(in srgb, var(--clr-surface) 50%, transparent) 40%,
         transparent
       );
-      opacity: var(--sky, 0);
+      opacity: var(--veil, 0);
       pointer-events: none;
     }
 
@@ -63,10 +63,194 @@
     translate: -50% 0;
   }
 
+  // Contatti: metà schermo a destra, un velo che lascia intravedere il mare dipinto.
+  // Senza 3D è un riquadro normale, come gli altri
+  &__Panel--Contact {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(1.75rem, 5svh, 3.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__Ui.is-live &__Panel--Contact {
+    inset: 0 0 0 auto;
+    justify-content: safe center;
+    width: 44%;
+    padding: 6rem var(--space-page) 6rem clamp(1.5rem, 4vw, 4rem);
+    border-radius: 0;
+    background: color-mix(in srgb, var(--clr-bg) 62%, transparent);
+    translate: none;
+    // chiuso: lo apre world/contact/panel.ts, scoprendolo da destra verso sinistra
+    clip-path: inset(0 0 0 100%);
+  }
+
+  &__Ui.is-live.is-arrived &__Panel--Contact {
+    clip-path: none;
+  }
+
+  &__Quote {
+    margin: 0;
+  }
+
+  &__QuoteText {
+    margin: 0;
+    font-family: var(--ff-display);
+    font-size: var(--fs-800);
+    font-weight: var(--fw-bold);
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  &__QuoteBy {
+    margin-top: 1.25rem;
+    font-size: var(--fs-500);
+    line-height: 1.4;
+  }
+
+  &__Contacts {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  // i link sono quelli della navbar (RollLink): qui solo la misura
+  &__Contacts &__Mail {
+    font-size: var(--fs-500);
+
+    @media (width < 360px) {
+      font-size: var(--fs-300);
+    }
+  }
+
+  &__Socials {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  // attorno al bottone gira la scritta: serve un po' d'aria
+  &__PanelBack {
+    margin-top: 1rem;
+    width: max-content;
+
+    .Button {
+      --size: 6rem;
+    }
+  }
+
+  // finché è chiuso, link e bottone non si raggiungono col TAB
+  &__Ui.is-live:not(.is-arrived) &__Contacts,
+  &__Ui.is-live:not(.is-arrived) &__PanelBack {
+    visibility: hidden;
+  }
+
+  // schermi verticali: il pannello sale dal basso, sopra resta il pupo
+  @media (orientation: portrait) {
+    &__Ui.is-live &__Panel--Contact {
+      inset: auto 0 0;
+      flex-flow: row wrap;
+      align-content: flex-start;
+      align-items: flex-end;
+      justify-content: flex-start;
+      gap: 1.25rem;
+      width: 100%;
+      max-height: 60%;
+      padding: 3rem var(--space-page);
+      clip-path: inset(100% 0 0 0);
+    }
+
+    &__Quote {
+      flex: 1 0 100%;
+    }
+
+    &__QuoteText {
+      font-size: var(--fs-700);
+    }
+
+    &__QuoteBy {
+      margin-top: 0.6rem;
+      font-size: var(--fs-400);
+    }
+
+    &__Ui.is-live.is-arrived &__Panel--Contact {
+      clip-path: none;
+    }
+
+    // tablet: sotto ai contatti, a sinistra come il resto
+    &__PanelBack {
+      flex: 1 0 100%;
+      margin-top: 0;
+    }
+
+    &__PanelBack .Button {
+      --size: 5rem;
+    }
+  }
+
+  // telefono: il bottone sta a destra, di fianco ai contatti
+  @media (orientation: portrait) and (width < 768px) {
+    &__Ui.is-live &__Panel--Contact {
+      column-gap: 0.75rem;
+    }
+
+    &__PanelBack {
+      flex: none;
+      margin-left: auto;
+    }
+
+    &__Contacts &__Mail {
+      font-size: var(--fs-400);
+
+      @media (width < 360px) {
+        font-size: var(--fs-300);
+      }
+    }
+
+    &__Socials {
+      column-gap: 1.25rem;
+    }
+  }
+
+  // telefono in orizzontale: tutto più raccolto, i contatti si vedono senza scorrere
+  @media (orientation: landscape) and (height <= 560px) {
+    &__Ui.is-live &__Panel--Contact {
+      gap: 0.75rem;
+      padding-block: 4rem 1.25rem;
+    }
+
+    &__QuoteText {
+      font-size: var(--fs-600);
+    }
+
+    &__QuoteBy {
+      margin-top: 0.25rem;
+      font-size: var(--fs-300);
+    }
+
+    &__Contacts &__Mail {
+      font-size: var(--fs-400);
+    }
+
+    &__PanelBack {
+      margin-top: 0.25rem;
+      margin-left: auto;
+    }
+  }
+
   // nascosti alla vista, non agli screen reader
   &__Title,
   &__Status,
-  &__Ui.is-live &__Panel {
+  &__PanelTitle--Hidden,
+  &__Ui.is-live &__Panel:not(&__Panel--Contact) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -93,8 +277,7 @@
     }
   }
 
-  &__Door,
-  &__Back {
+  &__Door {
     border: 0;
     border-radius: 99rem;
     background: var(--clr-surface);
@@ -105,9 +288,6 @@
     line-height: 1;
     cursor: pointer;
     pointer-events: auto;
-  }
-
-  &__Door {
     padding: 1rem 1.75rem;
 
     &:hover,
@@ -303,23 +483,52 @@
     outline: none;
   }
 
+  // Ciao! e Lavori: il bottone sta nell'angolo, lontano dal pupo
   &__Back {
     position: absolute;
-    left: 50%;
-    bottom: clamp(1rem, 3svh, 2rem);
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.9rem 1.4rem;
-    translate: -50% 0;
+    right: calc(var(--space-page) + 1rem);
+    bottom: 3rem;
+    pointer-events: auto;
+
+    .Button {
+      --size: 6rem;
+
+      @media (orientation: portrait) {
+        --size: 5rem;
+      }
+    }
 
     &[hidden] {
       display: none;
     }
+  }
 
-    &:hover {
-      background: var(--clr-violet);
-      color: var(--clr-surface);
+  // senza mouse la scritta lungo il cerchio si vede sempre
+  @media (hover: none) {
+    &__Back,
+    &__PanelBack {
+      .Button__Label {
+        opacity: 1;
+        rotate: 0deg;
+      }
+    }
+  }
+
+  // telefono: bottone piccolo, solo la freccia (il nome resta in aria-label)
+  @media (orientation: portrait) and (width < 768px),
+    (orientation: landscape) and (height <= 560px) {
+    &__Back .Button,
+    &__PanelBack .Button {
+      --size: 3.5rem;
+
+      .Button__Label {
+        display: none;
+      }
+    }
+
+    &__Back {
+      right: var(--space-page);
+      bottom: 2rem;
     }
   }
 

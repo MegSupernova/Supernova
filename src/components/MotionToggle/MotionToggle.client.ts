@@ -6,16 +6,16 @@ import {
 
 export function setupClientMotionToggle() {
   const button = document.querySelector<HTMLButtonElement>(".MotionToggle");
-  const label = button?.querySelector("[data-motion-label]");
-  if (!button || !label) return;
+  if (!button) return;
 
   const render = () => {
-    label.textContent = isMotionPaused()
-      ? "Riprendi le animazioni"
-      : "Ferma le animazioni";
+    const on = !isMotionPaused();
+    button.classList.toggle("is-on", on);
+    button.setAttribute("aria-pressed", String(on));
   };
 
   button.addEventListener("click", toggleMotion);
   window.addEventListener("motion:change", render);
   restoreMotion();
+  render();
 }

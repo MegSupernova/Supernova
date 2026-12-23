@@ -6,6 +6,9 @@
  * Senza WebGL i bottoni sono normali pillole e aprono il testo della stanza.
  */
 import "./World.scss";
+import { email, socials } from "../../data/contacts.ts";
+import Button from "../Button/Button.astro";
+import RollLink from "../RollLink/RollLink.astro";
 import type { WorldProps } from "./World.ts";
 
 export interface Props extends WorldProps {}
@@ -23,11 +26,7 @@ const doors = [
     label: "lavori",
     text: "Una grande scritta tridimensionale, PORTFOLIO, in cui la prima O è il pupo. I progetti arriveranno qui.",
   },
-  {
-    go: "contatti",
-    label: "contatti",
-    text: "Questa stanza è in costruzione: sui piedistalli ci sono i modellini delle idee.",
-  },
+  { go: "contatti", label: "contatti" },
 ];
 
 // tasti freccia, disposti come sulla tastiera
@@ -73,22 +72,53 @@ const keys = [
     </div>
 
     {
-      doors.map(({ go, label, text }) => (
-        <div class="World__Panel" data-world-panel={go} hidden>
-          <h3 class="World__PanelTitle" tabindex="-1">
-            {label}
-          </h3>
-          <p>{text}</p>
-        </div>
-      ))
+      doors.map(({ go, label, text }) =>
+        go === "contatti" ? (
+          <div class="World__Panel World__Panel--Contact" data-world-panel={go} data-lenis-prevent hidden>
+            <h3 class="World__PanelTitle World__PanelTitle--Hidden" tabindex="-1">
+              {label}
+            </h3>
+            <figure class="World__Quote">
+              <blockquote class="World__QuoteText" data-title>La bellezza salverà il mondo</blockquote>
+              <figcaption class="World__QuoteBy" data-rise>Fëdor Dostoevskij</figcaption>
+            </figure>
+            <div class="World__Contacts">
+              <div data-rise>Possiamo salvare il mondo costruendo qualcosa di meraviglioso insieme</div>
+              <div data-rise="next">
+                <RollLink class="World__Mail" label={email} href={`mailto:${email}`} />
+              </div>
+              <ul class="World__Socials" role="list">
+                {socials.map((s) => (
+                  <li data-rise="next">
+                    <RollLink
+                      label={s.label}
+                      href={s.href}
+                      target="_blank"
+                      rel="noopener"
+                      aria-label={`${s.label} (si apre in una nuova scheda)`}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div class="World__PanelBack" data-rise>
+              <Button label="Torna sul prato" variant="Lilac" back data-world-back />
+            </div>
+          </div>
+        ) : (
+          <div class="World__Panel" data-world-panel={go} hidden>
+            <h3 class="World__PanelTitle" tabindex="-1">
+              {label}
+            </h3>
+            <p>{text}</p>
+          </div>
+        ),
+      )
     }
 
-    <button type="button" class="World__Back" data-world-back hidden>
-      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-        <path d="M13 8H3M7 3.5 2.5 8 7 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
-      </svg>
-      Torna sul prato
-    </button>
+    <div class="World__Back" data-world-out hidden>
+      <Button label="Torna sul prato" variant="Lilac" back data-world-back />
+    </div>
     <p class="World__Status" role="status" data-world-status></p>
   </div>
 </div>

@@ -1,0 +1,30 @@
+---
+/*
+ * Interruttore tondo, uno stile solo per audio e animazioni. L'icona (nello slot) sta in un
+ * cerchio 25×25; al passaggio del mouse il cerchio si disegna e compare la scritta
+ * "Nome off/on". Acceso: classe `is-on` e aria-pressed, li mette lo script di chi lo usa.
+ */
+import "./Toggle.scss";
+import type { ToggleProps } from "./Toggle.ts";
+
+export interface Props extends ToggleProps {}
+
+const { name, class: className, ...rest } = Astro.props;
+---
+
+<button type="button" class:list={["Toggle", className]} lang="en" aria-label={name} aria-pressed="false" {...rest}>
+  <span class="Toggle__Icon" aria-hidden="true">
+    <svg class="Toggle__Svg" viewBox="0 0 25 25" focusable="false">
+      <circle class="Toggle__Circle" cx="12.5" cy="12.5" r="12"></circle>
+      <circle class="Toggle__Circle Toggle__Circle--Hover" cx="12.5" cy="12.5" r="12"></circle>
+      <slot />
+    </svg>
+  </span>
+  <span class="Toggle__Label" aria-hidden="true">
+    <span class="Toggle__Name">{name}</span>
+    <span class="Toggle__States">
+      <span class="Toggle__State Toggle__State--Off">off</span>
+      <span class="Toggle__State Toggle__State--On">on</span>
+    </span>
+  </span>
+</button>

@@ -334,7 +334,9 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
   window.addEventListener("scroll", onScroll, { passive: true });
 
   const onResize = () => {
-    const wasThere = Math.abs(window.scrollY - m.camEnd) < 4;
+    // finestra più bassa: il browser ha già accorciato lo scroll al nuovo fondo pagina
+    const end = document.documentElement.scrollHeight - window.innerHeight;
+    const wasThere = Math.abs(window.scrollY - Math.min(m.camEnd, end)) < 4;
     measure();
     if (phase === "LANDED") {
       settleOnFloor();
@@ -344,6 +346,17 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
     }
     write();
   };
+  // la finestra avvisa prima del disegno: la pagina è già al suo posto quando si ridisegna.
+  // (sul telefono la barra del browser cambia la finestra, non la sezione: non conta)
+  let stageW = stage.offsetWidth;
+  let stageH = stage.offsetHeight;
+  const onWindow = () => {
+    if (stage.offsetWidth === stageW && stage.offsetHeight === stageH) return;
+    stageW = stage.offsetWidth;
+    stageH = stage.offsetHeight;
+    onResize();
+  };
+  window.addEventListener("resize", onWindow);
   const ro = new ResizeObserver(onResize);
   ro.observe(stage);
 
@@ -581,6 +594,7 @@ export function createPupoFall(stage: HTMLElement): PupoFall | null {
       unlock();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("pupo:drop", onDrop);
+      window.removeEventListener("resize", onWindow);
       ro.disconnect();
     },
   };

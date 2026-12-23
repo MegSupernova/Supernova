@@ -26,6 +26,8 @@ export const shoreX = (z: number, shift: number) =>
   12 * smooth(-58, -92, z) +
   0.5 * Math.sin(z * 0.35) +
   0.4 * Math.sin(z * 0.13 + 1);
+/** Sugli schermi stretti la costa è più vicina */
+export const shoreShift = (portrait: boolean) => (portrait ? -3.6 : 0);
 /** La stessa curva per gli shader */
 export const SHORE_GLSL = /* glsl */ `
   uniform float uShore;

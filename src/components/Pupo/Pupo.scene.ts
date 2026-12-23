@@ -892,8 +892,15 @@ export function createPupoScene(
   let frames = 0;
   let frameTimeSum = 0;
   let fps = 0;
+  let needsFit = false; // la misura è cambiata: al prossimo frame
 
   const frame = () => {
+    // cambiare misura svuota la tela: si fa qui, e subito dopo si ridisegna
+    if (needsFit) {
+      needsFit = false;
+      if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
+      fit();
+    }
     timer.update();
     const dt = Math.min(timer.getDelta(), 1 / 20);
     animate(dt);
@@ -913,12 +920,10 @@ export function createPupoScene(
       fps = Math.round(frames / frameTimeSum);
       if (fps < 50 && dpr > 1) {
         dpr = Math.max(1, dpr - 0.25);
-        renderer.setPixelRatio(dpr);
-        fit();
+        needsFit = true;
       } else if (fps > 58 && dpr < maxDpr) {
         dpr = Math.min(maxDpr, dpr + 0.25);
-        renderer.setPixelRatio(dpr);
-        fit();
+        needsFit = true;
       }
       frames = 0;
       frameTimeSum = 0;
@@ -969,7 +974,14 @@ export function createPupoScene(
       invalidate();
     });
 
-  const ro = new ResizeObserver(fit);
+  // la finestra avvisa prima del frame, quindi tela e pagina cambiano insieme;
+  // l'osservatore copre i casi in cui cambia solo il riquadro
+  const askFit = () => {
+    needsFit = true;
+    invalidate();
+  };
+  window.addEventListener("resize", askFit);
+  const ro = new ResizeObserver(askFit);
   ro.observe(canvas);
   fit();
   onScroll();
@@ -1006,6 +1018,7 @@ export function createPupoScene(
       timer.dispose();
       io.disconnect();
       ro.disconnect();
+      window.removeEventListener("resize", askFit);
       window.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerdown", onOrbitDown);
       canvas.removeEventListener("pointermove", onOrbitMove);

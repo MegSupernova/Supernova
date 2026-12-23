@@ -1,112 +1,28 @@
-// Pausa delle animazioni (vedi MotionToggle.astro).
-// Da 768px sta sopra al prato: ha un fondo chiaro, e la scritta si apre al passaggio
-// del mouse o col focus. Su mobile è solo l'icona, accanto all'audio.
+// Icona della pausa: barre (in movimento) o triangolo (fermo), stesso tratto dell'onda
+// dell'audio. Cerchio, scritta e passaggio del mouse sono di Toggle.
 .MotionToggle {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.25rem;
-  border: 0;
-  border-radius: 99rem;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-
-  @media (width >= 768px) {
-    padding: 0.375rem;
-    background: var(--clr-surface);
-  }
-
   @media (prefers-reduced-motion: reduce) {
     display: none;
   }
 
-  &:focus-visible {
-    border-radius: 99rem;
-  }
-
-  &__Svg {
-    flex-shrink: 0;
-    width: 1.5rem;
-    max-width: none;
-    height: 1.5rem;
-    overflow: visible;
-  }
-
-  &__Circle,
-  &__Pause {
+  &__Bars,
+  &__Play {
     fill: none;
     stroke: currentColor;
     stroke-width: 1px;
+    stroke-linejoin: round;
+    transition: opacity var(--duration) var(--ease-out);
   }
 
-  &__Circle {
-    opacity: 0.4;
+  &__Bars {
+    opacity: 0;
   }
 
-  &__Pause {
-    stroke-width: 1.4px;
-    stroke-linecap: round;
+  &.is-on &__Bars {
+    opacity: 1;
   }
 
-  &__Play {
-    display: none;
-    fill: currentColor;
-  }
-
-  :root.is-motion-paused &__Pause {
-    display: none;
-  }
-
-  :root.is-motion-paused &__Play {
-    display: inline;
-  }
-
-  // chiusa la scritta resta il nome del bottone per gli screen reader
-  &__Label {
-    display: grid;
-    grid-template-columns: 0fr;
-    overflow: hidden;
-    font-size: 0.875rem;
-    line-height: 1.2;
-    white-space: nowrap;
-    transition: grid-template-columns 0.5s var(--ease-out);
-
-    @media (width < 768px) {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      clip-path: inset(50%);
-    }
-  }
-
-  &__Text {
-    min-width: 0;
-    overflow: hidden;
-
-    @media (width >= 768px) {
-      padding-inline: 0;
-    }
-  }
-
-  @media (width >= 768px) {
-    &:focus-visible &__Label {
-      grid-template-columns: 1fr;
-    }
-
-    &:focus-visible &__Text {
-      padding-inline: 0.5rem;
-    }
-  }
-
-  @media (width >= 768px) and (hover: hover) and (pointer: fine) {
-    &:hover &__Label {
-      grid-template-columns: 1fr;
-    }
-
-    &:hover &__Text {
-      padding-inline: 0.5rem;
-    }
+  &.is-on &__Play {
+    opacity: 0;
   }
 }

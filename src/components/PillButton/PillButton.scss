@@ -29,8 +29,7 @@
   -webkit-tap-highlight-color: transparent;
   transition:
     background-color 0.3s ease,
-    box-shadow 0.3s ease,
-    scale 0.25s var(--ease-out);
+    box-shadow 0.3s ease;
 
   // ---- colori ----
   &--Light {
@@ -111,10 +110,6 @@
     .PillButton__Text {
       translate: 0 -100%;
     }
-  }
-
-  &:active {
-    scale: 0.96;
   }
 
   &:disabled,

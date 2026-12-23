@@ -218,10 +218,17 @@ export function createGarden(
   /* ---------- alberi: uno per uno ---------- */
   const wood: THREE.BufferGeometry[] = [];
   const crowns: THREE.BufferGeometry[] = [];
-  const limb = (points: V3[], r0: number, r1: number, tone: string) => {
-    const curve = new THREE.CatmullRomCurve3(
-      points.map((p) => new THREE.Vector3(...p)),
-    );
+  const thickness = (r0: number, r1: number, t: number) =>
+    mix(r0, r1, t ** 0.8);
+  /** `root`: quanto si allarga alla base (solo i tronchi, che escono da terra) */
+  const limb = (
+    points: THREE.Vector3[],
+    r0: number,
+    r1: number,
+    tone: string,
+    root = 0,
+  ) => {
+    const curve = new THREE.CatmullRomCurve3(points, false, "centripetal");
     const segs = 14;
     const radial = 9;
     const g = new THREE.TubeGeometry(curve, segs, 1, radial);
@@ -229,10 +236,9 @@ export function createGarden(
     for (let i = 0; i < p.count; i++) {
       const t = Math.floor(i / (radial + 1)) / segs;
       const c = curve.getPointAt(t);
-      // si assottiglia, e alla base si allarga come una radice
       const r =
-        mix(r0, r1, t ** 0.8) *
-        (1 + 0.75 * Math.exp(-t * 11)) *
+        thickness(r0, r1, t) *
+        (1 + root * Math.exp(-t * 11)) *
         (1 + 0.07 * Math.sin((i % (radial + 1)) * 2.1 + t * 9));
       p.setXYZ(
         i,
@@ -241,8 +247,8 @@ export function createGarden(
         c.z + (p.getZ(i) - c.z) * r,
       );
     }
-    const top = points[points.length - 1][1];
-    const low = points[0][1];
+    const top = points[points.length - 1].y;
+    const low = points[0].y;
     wood.push(
       solid(g, (x, y, z) =>
         blend(
@@ -253,6 +259,7 @@ export function createGarden(
         ),
       ),
     );
+    return curve;
   };
   /** Chiome disegnate a mano: [x, y, z, raggio, schiacciamento] per ogni volume */
   const CROWN: Record<TreeKind, [number, number, number, number, number][]> = {
@@ -390,15 +397,38 @@ export function createGarden(
         z - lx * Math.sin(turn) + lz * Math.cos(turn),
       ];
     };
-    BRANCH[kind].forEach((b, k) => {
-      const r = kind === "pino" ? 0.17 : kind === "tondo" ? 0.25 : 0.19;
+    const bark = kind === "fiorito" ? "#8d6a72" : "#a9785c";
+    const r0 = s * (kind === "pino" ? 0.17 : kind === "tondo" ? 0.25 : 0.19);
+    const r1 = r0 * 0.3;
+    let trunk: THREE.CatmullRomCurve3 | undefined;
+    for (const b of BRANCH[kind]) {
+      const points = b.map((p) => new THREE.Vector3(...put(...p)));
+      if (!trunk || kind === "doppio") {
+        trunk = limb(points, r0, r1, bark, 0.75);
+        continue;
+      }
+      // il ramo nasce dentro il tronco, più sottile e nella sua direzione, poi se ne stacca:
+      // così la base resta nascosta e l'attacco è una biforcazione, non un tubo appoggiato
+      let from = 0;
+      let near = Number.POSITIVE_INFINITY;
+      for (let t = 0; t <= 1; t += 0.02) {
+        const d = trunk.getPointAt(t).distanceTo(points[0]);
+        if (d < near) {
+          near = d;
+          from = t;
+        }
+      }
       limb(
-        b.map((p) => put(...p)),
-        r * s * (k && kind !== "doppio" ? 0.55 : 1),
-        r * s * 0.3,
-        kind === "fiorito" ? "#8d6a72" : "#a9785c",
+        [
+          trunk.getPointAt(Math.max(0, from - 0.07)),
+          trunk.getPointAt(from),
+          ...points.slice(1),
+        ],
+        thickness(r0, r1, from) * 0.82,
+        r1 * 0.9,
+        bark,
       );
-    });
+    }
     const lobes = CROWN[kind].map(([lx, ly, lz, r, flat]) => ({
       c: new THREE.Vector3(...put(lx, ly + around(0.12), lz)),
       r: new THREE.Vector3(r, r * flat, r).multiplyScalar(

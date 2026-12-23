@@ -16,6 +16,7 @@ import {
   HAZE,
   SEA,
   SHORE_GLSL,
+  shoreShift,
   shoreX,
   streamPoints,
 } from "./Landscape";
@@ -59,7 +60,7 @@ export function createEnvironment(
 ): Environment {
   const group = new THREE.Group();
   const portrait = Math.abs(paths.ciao.place.x) < 5;
-  const shift = portrait ? -3.6 : 0; // costa più vicina sugli schermi stretti
+  const shift = shoreShift(portrait);
   /** distanza dal bagnasciuga: negativa a terra, positiva in mare */
   const coast = (x: number, z: number) => x - shoreX(z, shift);
   const stream = streamPoints(portrait, shift);

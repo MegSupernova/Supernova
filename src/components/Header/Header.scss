@@ -60,6 +60,22 @@
       bottom: clamp(1rem, 3svh, 2rem);
       margin: 0;
     }
+
+    // tablet in verticale: in basso c'è il pannello dei contatti, torna accanto all'audio
+    @media (width >= 768px) and (orientation: portrait) {
+      position: static;
+      grid-area: sound;
+      justify-self: start;
+      margin-left: 2.5rem;
+    }
+  }
+
+  // uno accanto all'altro: senza scritta, come sul telefono
+  @media (width >= 768px) and (orientation: portrait) {
+    &__Sound .Toggle__Label,
+    &__Motion .Toggle__Label {
+      display: none;
+    }
   }
 
   &__Brand {
@@ -106,6 +122,11 @@
     display: flex;
     gap: 0.625rem;
 
+    // spazio per il pallino accanto alla voce
+    @media (width >= 375px) {
+      gap: 0.875rem;
+    }
+
     // telefoni stretti: le voci si avvicinano
     @media (width < 360px) {
       gap: 0.375rem;
@@ -119,7 +140,43 @@
     }
   }
 
-  // voce del menu: l'effetto è quello di RollLink
+  // voce del menu: l'effetto è quello di RollLink. Accanto, un pallino segna dove si è
+  &__Link {
+    position: relative;
+
+    &::before {
+      content: "";
+      position: absolute;
+      left: -0.375rem;
+      // il centro delle lettere minuscole sta un pixel sotto quello della riga
+      top: calc(50% + 0.0625rem);
+      width: 0.25rem;
+      height: 0.25rem;
+      border-radius: 50%;
+      background: var(--clr-lilac);
+      translate: 0 -50%;
+      scale: 0;
+      transition: scale 0.5s var(--ease-out);
+    }
+
+    &[aria-current]::before {
+      scale: 1;
+    }
+
+    @media (width >= 768px) {
+      &::before {
+        width: 0.3125rem;
+        height: 0.3125rem;
+        left: -0.5625rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      &::before {
+        transition: none;
+      }
+    }
+  }
 
   // durante il preloader: entrano quando si apre il sito
   &__Sound,

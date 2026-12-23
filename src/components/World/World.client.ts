@@ -47,8 +47,20 @@ export function setupClientWorld() {
       const d = b.dataset.worldGo;
       if (!live && isDestination(d)) openFlat(ui, d);
     });
-  ui.querySelector("[data-world-back]")?.addEventListener("click", () => {
-    if (!live) openFlat(ui, null);
+  for (const b of ui.querySelectorAll("[data-world-back]"))
+    b.addEventListener("click", () => {
+      if (!live) openFlat(ui, null);
+    });
+
+  // il menu segna la stanza in cui si è
+  window.addEventListener("world:place", (e) => {
+    const { detail } = e as CustomEvent<Destination | null>;
+    for (const link of document.querySelectorAll<HTMLElement>(
+      "[data-world-link]",
+    ))
+      if (link.dataset.worldLink === detail)
+        link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
   });
 
   const html = document.documentElement;
@@ -102,8 +114,9 @@ function openFlat(ui: HTMLElement, d: Destination | null) {
       p.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
   }
   const nav = ui.querySelector<HTMLElement>("[data-world-nav]");
-  const back = ui.querySelector<HTMLElement>("[data-world-back]");
+  const back = ui.querySelector<HTMLElement>("[data-world-out]");
   if (nav) nav.hidden = !!d;
-  if (back) back.hidden = !d;
+  if (back) back.hidden = !d || d === "contatti";
+  window.dispatchEvent(new CustomEvent("world:place", { detail: d }));
   if (!d) nav?.querySelector("button")?.focus();
 }

@@ -16,3 +16,9 @@ const { lines = ["Creative", "Developer"] } = Astro.props;
     {lines.map((line) => <span class="Hero__Line">{line} </span>)}
   </h1>
 </section>
+
+<script>
+  import { setupClientHero } from "./Hero.client";
+
+  setupClientHero();
+</script>

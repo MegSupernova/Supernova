@@ -4,21 +4,42 @@
 
   position: relative;
   min-height: 100svh;
-  // cielo: dal fondo della hero a un azzurro appena accennato sull'orizzonte
-  background: linear-gradient(
-    var(--clr-bg) 8%,
-    color-mix(in srgb, var(--clr-sky) 26%, var(--clr-bg)) 52%
-  );
 
-  // cielo aperto: azzurro in alto, chiaro sull'orizzonte. Lo accende il mondo quando il pupo
-  // è a terra (--sky, da 0 a 1), così mentre si scende non c'è stacco con la hero
-  &::before {
+  // i due cieli stanno dietro a tutto (hero compresa: vedi `isolation` in Stage.scss)
+  &::before,
+  &::after {
     content: "";
     position: absolute;
     inset: 0;
+    pointer-events: none;
+  }
+
+  // cielo: dal fondo della hero a un azzurro appena accennato sull'orizzonte
+  &::after {
+    z-index: -2;
     background: linear-gradient(
-      color-mix(in srgb, var(--clr-sky) 78%, var(--clr-surface)),
-      color-mix(in srgb, var(--clr-sky) 28%, var(--clr-surface)) 27%
+      var(--clr-bg) 8%,
+      color-mix(in srgb, var(--clr-sky) 26%, var(--clr-bg)) 52%
+    );
+  }
+
+  // cielo aperto: azzurro in alto, chiaro sull'orizzonte. Lo accende il mondo quando il pupo
+  // è a terra (--sky, da 0 a 1). Nasce già dentro la hero, sfumando: scorrendo tra le due
+  // sezioni non si vede un bordo
+  &::before {
+    --above: 70svh;
+    --top: color-mix(in srgb, var(--clr-sky) 78%, var(--clr-surface));
+
+    z-index: -1;
+    top: calc(var(--above) * -1);
+    background: linear-gradient(
+      transparent,
+      color-mix(in srgb, var(--top) 12%, transparent) calc(var(--above) * 0.3),
+      color-mix(in srgb, var(--top) 50%, transparent) calc(var(--above) * 0.65),
+      color-mix(in srgb, var(--top) 88%, transparent) calc(var(--above) * 0.9),
+      var(--top) var(--above),
+      color-mix(in srgb, var(--clr-sky) 28%, var(--clr-surface))
+        calc(var(--above) + 27svh)
     );
     opacity: var(--sky, 0);
   }

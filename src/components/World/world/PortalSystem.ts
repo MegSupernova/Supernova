@@ -120,7 +120,8 @@ const ARCHITECTURE: Record<Destination, (tall: number) => Architecture> = {
     };
   },
   contatti: () => {
-    const opening = bubbleOpening(1.95, 1.62);
+    // più larga del foro quanto il suo smusso: tra cornice e dipinto non resta uno spiraglio
+    const opening = bubbleOpening(2.1, 1.62);
     return {
       opening,
       back: "#fff0c9",

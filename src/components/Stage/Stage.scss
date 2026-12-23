@@ -3,6 +3,8 @@
   --pupo-size: clamp(29rem, min(160vw, 104svh), 75rem);
 
   position: relative;
+  // il cielo della sezione sotto sta dietro al titolo, ma davanti al fondo della pagina
+  isolation: isolate;
   // il riquadro del pupo è più largo dello schermo sui telefoni: niente scroll orizzontale
   overflow: clip;
 

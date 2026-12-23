@@ -33,7 +33,7 @@ export class WorldPath {
   constructor(
     readonly dest: Destination,
     readonly place: PortalPlace,
-    stop: StopPoint,
+    readonly stop: StopPoint,
   ) {
     const door = { x: place.x, z: place.z };
     const near = portalToWorld(place, 0, place.approach);

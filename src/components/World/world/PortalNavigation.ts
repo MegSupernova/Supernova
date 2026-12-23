@@ -1,5 +1,6 @@
 import type { Push } from "./CharacterController";
 import { DESTINATIONS, type Destination } from "./config";
+import { createContactPanel } from "./contact/panel";
 
 /*
  * Scelta della porta: bottoni HTML veri, appoggiati sulle aperture 3D.
@@ -42,7 +43,9 @@ export function createPortalNavigation(
   },
 ) {
   const nav = ui.querySelector<HTMLElement>("[data-world-nav]");
-  const back = ui.querySelector<HTMLButtonElement>("[data-world-back]");
+  // "Torna sul prato": in Contatti sta dentro il pannello, altrove nell'angolo
+  const backs = ui.querySelectorAll<HTMLElement>("[data-world-back]");
+  const out = ui.querySelector<HTMLElement>("[data-world-out]");
   const status = ui.querySelector<HTMLElement>("[data-world-status]");
   const buttons = {} as Record<Destination, HTMLButtonElement>;
   const panels = {} as Record<Destination, HTMLElement>;
@@ -52,6 +55,11 @@ export function createPortalNavigation(
     ) as HTMLButtonElement;
     panels[d] = ui.querySelector(`[data-world-panel="${d}"]`) as HTMLElement;
   }
+
+  const contact = createContactPanel(panels.contatti);
+  /** Dove si è: lo ascolta il menu (World.client.ts) */
+  const tell = (d: Destination | null) =>
+    window.dispatchEvent(new CustomEvent("world:place", { detail: d }));
 
   let focused: Destination | null = null;
   let hovered: Destination | null = null;
@@ -103,7 +111,8 @@ export function createPortalNavigation(
     );
     b.addEventListener("pointerleave", () => api.hover(null), { signal });
   }
-  back?.addEventListener("click", () => events.onBack(), { signal });
+  for (const b of backs)
+    b.addEventListener("click", () => events.onBack(), { signal });
 
   window.addEventListener(
     "keydown",
@@ -178,9 +187,10 @@ export function createPortalNavigation(
      *  (sempre, se ci si è arrivati con le frecce) */
     enter(d: Destination, byKeys = false) {
       ui.dataset.place = d;
+      tell(d);
       const hadFocus = nav?.contains(document.activeElement) ?? false;
       for (const other of DESTINATIONS) panels[other].hidden = other !== d;
-      if (back) back.hidden = false;
+      if (out) out.hidden = d === "contatti";
       if (hadFocus || byKeys)
         panels[d]
           .querySelector<HTMLElement>("h3")
@@ -190,11 +200,26 @@ export function createPortalNavigation(
       refresh();
     },
     arrived(d: Destination) {
+      if (ui.classList.contains("is-arrived")) return;
+      ui.classList.add("is-arrived");
+      if (d === "contatti") contact.open();
       if (status)
         status.textContent = `Sei nella stanza ${buttons[d].dataset.label}. Esc per tornare sul prato.`;
     },
+    /** Si riparte: il pannello esce subito, senza aspettare il ritorno sul prato */
+    depart() {
+      tell(null);
+      if (!ui.classList.contains("is-arrived")) return;
+      // link e bottone del pannello stanno per sparire: il focus passa al suo titolo
+      const panel = document.activeElement?.closest("[data-world-panel]");
+      panel?.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
+      ui.classList.remove("is-arrived");
+      if (ui.dataset.place === "contatti") contact.close();
+    },
     /** Di nuovo sul prato: il focus torna alla porta da cui si è usciti */
     leave(d: Destination | null) {
+      api.depart();
+      contact.reset();
       delete ui.dataset.place;
       const hadFocus =
         !!document.activeElement &&
@@ -202,7 +227,7 @@ export function createPortalNavigation(
         ui.contains(document.activeElement);
       if (nav) nav.hidden = false;
       if (d && hadFocus) buttons[d].focus({ preventScroll: true });
-      if (back) back.hidden = true;
+      if (out) out.hidden = true;
       for (const other of DESTINATIONS) panels[other].hidden = true;
       if (status) status.textContent = d ? "Sei di nuovo sul prato." : "";
     },

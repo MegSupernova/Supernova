@@ -1,0 +1,126 @@
+// Interruttore tondo: icona nel cerchio e scritta "Nome off/on" (vedi Toggle.astro).
+// La scritta si vede solo da 768px in su, al passaggio del mouse o col focus.
+.Toggle {
+  --duration: 0.4s;
+  --duration-slow: 0.8s;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    border-radius: 999px;
+  }
+
+  &__Icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    font-size: 1.5rem;
+  }
+
+  &__Svg {
+    width: 1em;
+    max-width: none; // il reset globale lo stringerebbe in una colonna stretta
+    height: 1em;
+    overflow: visible;
+  }
+
+  &__Circle {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1px;
+    opacity: 0.4;
+
+    // secondo cerchio: si disegna al passaggio del mouse
+    &--Hover {
+      opacity: 0;
+      stroke-dasharray: 75.4;
+      stroke-dashoffset: 75.4;
+      transform-origin: 12.5px 12.5px;
+      transform: rotate(-180deg);
+      transition:
+        opacity var(--duration) var(--ease-out),
+        stroke-dashoffset var(--duration-slow) var(--ease-out),
+        transform var(--duration-slow) var(--ease-out);
+    }
+  }
+
+  // ---- scritta "Nome off/on" ----
+  &__Label {
+    display: none;
+    overflow: hidden;
+    font-family: var(--ff-body);
+    font-size: 0.875rem;
+    font-weight: var(--fw-regular);
+    line-height: 1.2;
+
+    @media (width >= 768px) {
+      display: inline-flex;
+      gap: 0.3em;
+    }
+  }
+
+  &__Name,
+  &__States {
+    translate: 0 110%;
+    transition: translate var(--duration-slow) var(--ease-out);
+  }
+
+  &__States {
+    display: inline-grid;
+    overflow: hidden;
+    color: color-mix(in srgb, currentColor 85%, transparent);
+  }
+
+  &__State {
+    grid-area: 1 / 1;
+    transition: translate var(--duration-slow) var(--ease-out);
+
+    &--On {
+      translate: 0 110%;
+    }
+  }
+
+  &.is-on &__State--Off {
+    translate: 0 -110%;
+  }
+
+  &.is-on &__State--On {
+    translate: 0 0;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover .Toggle__Circle--Hover {
+      opacity: 1;
+      stroke-dashoffset: 0;
+      transform: rotate(-90deg);
+    }
+
+    &:hover .Toggle__Name,
+    &:hover .Toggle__States {
+      translate: 0 0;
+    }
+  }
+
+  &:focus-visible .Toggle__Name,
+  &:focus-visible .Toggle__States {
+    translate: 0 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__Circle--Hover,
+    &__Name,
+    &__States,
+    &__State {
+      transition: none;
+    }
+  }
+}

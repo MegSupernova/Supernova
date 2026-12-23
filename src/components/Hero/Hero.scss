@@ -26,18 +26,10 @@
 
   &__Line {
     display: block;
-    transition:
-      opacity 0.9s ease,
-      translate 1.2s var(--ease-out);
-    transition-delay: 0.3s;
 
-    & + & {
-      transition-delay: 0.42s;
-    }
-
+    // poi entra a onda (Hero.client.ts)
     :root.is-preloading & {
       opacity: 0;
-      translate: 0 0.35em;
     }
   }
 }

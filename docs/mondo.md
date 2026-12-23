@@ -24,7 +24,7 @@ Le misure sono in `world/config.ts`. Sotto il rapporto 1:1 si usa la disposizion
 
 - **Ciao!** Una casetta ad arco, rosa. Dentro: scrivania, pizza Rossini (uovo sodo e maionese), Mac, macchina fotografica, fiori.
 - **Lavori** Tre cornici sfalsate, come revisioni dello stesso foglio. Dentro, un limbo da studio con PORTFOLIO in lettere vere (MuseoModerno ExtraBold). Dalla reference Behance viene l'idea dell'oggetto-personaggio al posto della prima o e dei pochi accenti di colore su lettere nere; il pupino è estruso con lo stesso spessore e la stessa linea di base delle lettere.
-- **Contatti** Un fumetto con la codina. Dentro, una stanza tonda, predisposta.
+- **Contatti** Un fumetto con la codina. Dentro, un mare dipinto (capitolo 4).
 
 Linguaggio comune: superfici opache come argilla, spigoli smussati, palette del pupo, luce calda da sinistra.
 
@@ -40,18 +40,23 @@ Intorno al prato c'è un paesaggio illustrato: montagne tonde a sinistra, una ca
 - Movimento ridotto: mare, ruscello, piante e nuvole fermi, niente uccelli. Dispositivi deboli: meno foglie, maglie più larghe, niente ombre dai fiori.
 - Costo misurato su M2 Pro a 1440×900, densità 2: circa 1,5 ms a frame in più.
 
-## 4. Proposte per Contatti
+## 4. Contatti: il mondo dipinto
 
-I plastici delle quattro idee sono nella stanza, sui piedistalli.
+Oltre la porta gialla non c'è una stanza ma un altro mondo, in stile acquerello: colori soffusi che si sciolgono, bordi sfocati, grana fine. Il pupo resta in 3D, con una luce più morbida, e si ferma a sinistra.
 
-|     | Concept         | Architettura                                                                    | Protagonista                                        | Comunicazione         | Limite                               |
-| --- | --------------- | ------------------------------------------------------------------------------- | --------------------------------------------------- | --------------------- | ------------------------------------ |
-| A   | **La busta**    | La stanza è l'interno di una busta: pareti piegate, la linguetta fa da soffitto | Il foglio che sale, col messaggio                   | Scrivere a qualcuno   | L'immagine più comune per "contatti" |
-| B   | **La cabina**   | Una cabina in mezzo a una piazza vuota                                          | La cornetta fuori posto, col filo a spirale         | Una chiamata in corso | Parla di telefonate, non di messaggi |
-| C   | **La cassetta** | Dentro una cassetta gigante, la luce entra dalla fessura                        | Le lettere che cadono, la bandierina                | Aspettare posta       | Vicina alla A                        |
-| D   | **Il filo**     | Stanza tonda attraversata da uno spago, da una parete all'altra                 | Due barattoli enormi: uno al pupo, uno a chi visita | Parlarsi, in due      | Va spiegata bene la seconda metà     |
+`world/contact/PaintedSea.ts` dipinge cielo, acqua e riva in un solo shader: per ogni pixel segue lo sguardo fino al cielo o al piano `y = 0`. L'orizzonte sta quindi all'altezza degli occhi e la riva è la stessa curva del prato (`SHORE_GLSL`), nello stesso punto: guardando dalla porta il mare vero continua in quello dipinto. I colori (`PAINT`) sono già quelli dello schermo, senza luci né tone mapping. L'ombra del pupo è una macchia blu dipinta sulla sabbia.
 
-**Consiglio: D, il filo.** È l'unica in cui servono due persone, quindi racconta relazione e non solo invio. È giocosa come il pupo, non assomiglia ad altre pagine contatti e lo spago può vibrare quando si scrive o si passa il mouse. Il barattolo di chi visita può diventare il punto dove stanno email e link.
+Il pannello è HTML (`World__Panel--Contact` in `World.astro`), semitrasparente: dietro si vedono il mare e il sole. Dentro ci sono la frase, l'email e i social (`RollLink`, dati in `src/data/contacts.ts`) e "Torna sul prato" (`Button`, variante `Lilac`).
+
+Entrata (`contact/panel.ts`), quando lo schermo è tutto nella stanza (`is-arrived`):
+
+- lo sfondo si scopre da destra verso sinistra in 1,5 s (`clip-path`, `power2.inOut`), dal basso sugli schermi verticali
+- il titolo entra a onda, lettera per lettera, da lavanda a inchiostro (`data-title`, `waveTitle`)
+- nome ed email salgono una riga dopo l'altra (`data-rise`, `revealLine`), poi i social uno per volta (`data-rise="next"`) e il bottone. Le due entrate sono in `src/scripts/reveal.ts`, riusabili
+
+Il pupo resta sempre intero fuori dal pannello, anche ruotando il telefono: `clearSheet` in `WorldDirector.ts` ne legge le misure e, se serve, sposta e rimpicciolisce la scena. Da telefono "Torna sul prato" è piccolo, solo con la freccia.
+
+All'uscita si richiude. Con il movimento ridotto compare e basta.
 
 ## 5. Navigazione e movimento
 
@@ -59,6 +64,8 @@ I plastici delle quattro idee sono nella stanza, sui piedistalli.
 - Alternativa senza tenere premuto: TAB sulle porte e INVIO o SPAZIO, un clic o un tocco sulla porta, le voci del menu. I bottoni HTML sono appoggiati sulle aperture.
 - Stati del pupo (`CharacterController`): `meadow`, `driving` (frecce), `turning`, `rolling`, `inside`, `leaving`. Confermata la porta va da solo.
 - Il rotolamento è strada diviso raggio, con giri interi sul percorso: nessuno slittamento e arrivo dritto.
+- Lo scroll continua oltre il prato (`ScrollDoor.ts`): ancora in giù si entra in Lavori, in su da una stanza si esce. Conta un gesto deciso, non lo slancio di quello precedente; chi si ferma sul prato sceglie la porta che vuole.
+- Il menu segna la stanza con un pallino lavanda (evento `world:place`, `aria-current`).
 - In viaggio e nelle stanze la pagina è ferma. Si esce con "Torna sul prato" o Esc.
 - Dal menu, stando nella hero, parte la stessa caduta dello scroll (evento `pupo:drop`).
 - Movimento ridotto: le frecce spostano solo il focus tra le porte; niente viaggio, si cambia stanza con una dissolvenza.
@@ -68,6 +75,7 @@ I plastici delle quattro idee sono nella stanza, sui piedistalli.
 
 - **Una tela, un pupo.** Appena si lascia la hero la tela passa dal riquadro del pupo a tutto lo schermo, e il pupo resta sullo stesso pixel.
 - **Due proiezioni in aria.** Durante la caduta il prato è disegnato come si vedrà all'atterraggio, il pupo con la proiezione del suo riquadro. Il punto di vista è lo stesso, quindi la profondità è comune; a terra le due proiezioni coincidono.
+- **Ridimensionare senza lampi.** Cambiare misura svuota la tela: `Pupo.scene.ts` lo fa solo dentro il frame, subito prima di ridisegnare. Se cambia la disposizione (da larga ad alta), il mondo nuovo si prepara da parte e prende il posto del vecchio quando è pronto (`relayout` in `WorldDirector.ts`).
 - **Origine mobile.** Il pupo resta a x = z = 0, il mondo gli scorre intorno: pelo, sguardo e contatto non cambiano.
 - **Aperture vere.** Due maschere sulla soglia scrivono lo stencil e azzerano la profondità, poi si disegna la stanza. L'interno può essere più grande della facciata.
 - **Una `THREE.Scene` per stanza**, solo per avere luci proprie. Stesso spazio, stessa camera. Il numero di luci è uguale ovunque, così il pupo non ricompila gli shader passando.
@@ -77,5 +85,5 @@ I plastici delle quattro idee sono nella stanza, sui piedistalli.
 
 ## 7. Prossimi passi
 
-- Scegliere il concept di Contatti e costruirlo al posto di `maquettes` in `RoomContacts.ts`.
+- Contatti: provare su un telefono vero.
 - Lavori: proseguire con lo scroll verso i progetti, a partire da `view` in `RoomPortfolio.ts`.

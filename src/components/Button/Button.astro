@@ -15,7 +15,9 @@ const {
   href,
   variant = "Light",
   external = false,
+  back = false,
   class: className,
+  ...rest
 } = Astro.props;
 
 // id unico per il tracciato del testo (più bottoni nella stessa pagina)
@@ -24,12 +26,13 @@ const Tag = href ? "a" : "button";
 ---
 
 <Tag
-  class:list={["Button", `Button--${variant}`, className]}
+  class:list={["Button", `Button--${variant}`, back && "Button--Back", className]}
   href={href}
   type={href ? undefined : "button"}
   target={external ? "_blank" : undefined}
   rel={external ? "noopener noreferrer" : undefined}
   aria-label={label}
+  {...rest}
 >
   <span class="Button__Disc">
     <svg class="Button__Arrow" viewBox="0 0 93 29" fill="none" aria-hidden="true">

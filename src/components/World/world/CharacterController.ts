@@ -147,8 +147,10 @@ export function createCharacterController(
     },
     /** Nella stanza guarda verso la porta, cioè verso chi è entrato con lui */
     facing(d: Destination) {
-      const { place } = paths()[d];
-      return place.rot + (d === "ciao" ? 0.3 : 0);
+      const { place, stop } = paths()[d];
+      // in Contatti, da desktop, sta a sinistra e la camera è alla sua destra
+      const aside = d === "contatti" && stop[0] > 0 ? 0.24 : 0;
+      return place.rot + (d === "ciao" ? 0.3 : aside);
     },
     update(dt: number) {
       since += dt;
