@@ -83,7 +83,7 @@ const IRIS_RY = 24 * PX;
 const PUPIL_SCALE = 1.18;
 
 /** Sfumatura del manto, dall'alto verso il basso (sRGB) */
-export const PALETTE = { top: "#86C5FF", middle: "#C2A6F7", bottom: "#FFAFD8" };
+const PALETTE = { top: "#86C5FF", middle: "#C2A6F7", bottom: "#FFAFD8" };
 
 /** Colore della sfumatura all'altezza y (-1 in basso, 1 in alto): stessa formula dello shader */
 function gradientAt(y: number, out: THREE.Color) {
@@ -171,7 +171,7 @@ export const QUALITY_LOW: Quality = {
 };
 
 /** Lunghezza massima del pelo (unità del raggio) */
-export const FUR_LENGTH = 0.12;
+const FUR_LENGTH = 0.12;
 
 export interface EyeRig {
   /** Gruppo posizionato sul centro dell'occhio, z = normale uscente */

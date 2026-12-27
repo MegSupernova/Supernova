@@ -74,7 +74,8 @@ export interface PupoStage {
 
 export interface PupoScene {
   stage: PupoStage;
-  setDirector: (director: PupoDirector) => void;
+  /** null: il mondo non c'è, il pupo torna da solo nel suo riquadro */
+  setDirector: (director: PupoDirector | null) => void;
   /** si risolve col primo frame disegnato (shader compilati) */
   firstFrame: Promise<void>;
   dispose: () => void;
@@ -1015,9 +1016,11 @@ export function createPupoScene(
     },
     dispose() {
       stop();
+      visible = false; // nessuno la fa ripartire
       director?.dispose();
       coverObserver.disconnect();
       window.removeEventListener("motion:change", invalidate);
+      reducedMotion.removeEventListener("change", invalidate);
       window.clearTimeout(returnTimer);
       timer.dispose();
       io.disconnect();

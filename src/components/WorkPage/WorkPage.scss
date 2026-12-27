@@ -1,0 +1,137 @@
+.WorkPage {
+  --edge: clamp(0.75rem, 1.6vw, 1.5rem); // aria attorno all'immagine
+  --head: clamp(8.5rem, 22svh, 13rem); // navbar e titolo
+
+  // dopo l'ultimo non si affaccia niente: resta il posto per la riga in basso
+  &--Last {
+    padding-bottom: calc(var(--dock) + 3.25rem);
+  }
+
+  &__Head {
+    position: relative;
+    z-index: 1; // aprendosi, le parole passano sopra all'immagine che cresce
+    display: grid;
+    align-items: end;
+    justify-items: center;
+    min-height: var(--head);
+    padding: 5rem var(--space-page) clamp(1rem, 2.6svh, 1.75rem);
+  }
+
+  &__Title {
+    font-family: var(--ff-display);
+    font-size: var(--fs-800);
+    font-weight: var(--fw-bold);
+    line-height: 1;
+    letter-spacing: -0.035em;
+    text-align: center;
+    text-wrap: balance;
+
+    // focus dato dallo script, non interattivo
+    &:focus {
+      outline: none;
+    }
+  }
+
+  &__Cover {
+    position: relative;
+    height: calc(100svh - var(--head) - var(--edge));
+    min-height: 24rem;
+    margin: 0 var(--edge);
+  }
+
+  &__Frame {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: var(--clr-line);
+  }
+
+  &__Image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  // stesso disegno delle modaline di ciao! (RoomCard)
+  &__Card {
+    position: absolute;
+    top: var(--edge);
+    left: var(--edge);
+    display: grid;
+    justify-items: start;
+    gap: 1.75rem;
+    width: 21rem;
+    max-width: calc(100% - 2 * var(--edge));
+    padding: 1.5rem;
+    border-radius: var(--radius);
+    background: var(--clr-surface);
+    font-size: var(--fs-300);
+    line-height: 1.55;
+    box-shadow: 0 1.25rem 3rem
+      color-mix(in srgb, var(--clr-ink) 22%, transparent);
+  }
+
+  // posto per la scritta che gira attorno al bottone
+  &__Open {
+    padding: 0.75rem 0 0.75rem 0.75rem;
+
+    // senza mouse la scritta si vede sempre
+    @media (hover: none) {
+      padding: 1.75rem;
+
+      .Button__Label {
+        opacity: 1;
+        rotate: 0deg;
+      }
+    }
+  }
+
+  &__Text {
+    display: grid;
+    gap: 1.5rem;
+    max-width: 42rem;
+    margin: 0 auto;
+    padding: clamp(4rem, 14svh, 9rem) var(--space-page);
+    font-size: var(--fs-500);
+    line-height: 1.6;
+  }
+
+  // il progetto dopo si affaccia dal fondo: si vede solo la parte alta della sua fascia
+  &__Next {
+    height: 46svh;
+    margin: 0;
+    overflow: clip;
+    font: inherit;
+  }
+
+  @media (width < 768px) {
+    --head: 9.5rem;
+
+    // il riquadro coprirebbe l'immagine: ci sta sotto, a cavallo del bordo
+    &__Cover {
+      height: auto;
+      min-height: 0;
+      padding-top: 56svh;
+    }
+
+    &__Frame {
+      inset: 0 0 auto;
+      height: 56svh;
+    }
+
+    &__Card {
+      position: relative;
+      inset: auto;
+      width: auto;
+      max-width: none;
+      margin: -3.5rem var(--edge) 0;
+      font-size: var(--fs-400);
+    }
+
+    &__Next {
+      height: 60svh;
+    }
+  }
+}

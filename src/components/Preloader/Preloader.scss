@@ -1,5 +1,5 @@
 // Preloader della home: una linea viola a metà schermo che si costruisce col
-// caricamento, il pupo-sticker che la percorre; le due scelte in basso al centro.
+// caricamento, il pupo-sticker che la percorre; le due scelte al centro, sopra e sotto la linea.
 // In alto resta la navbar col solo nome (Header.scss).
 // Linea, pupo e rotolamento li muove Preloader.client.ts con animazioni sul
 // compositore (Web Animations su transform): restano fluidi anche quando il
@@ -8,6 +8,7 @@
   --pupo: clamp(5.5rem, 11vw, 9rem); // lato dello sticker
   --gap: clamp(0.75rem, 2vw, 1.5rem);
   --line: 3px;
+  --count: 2rem; // posto per "100"
 
   position: fixed;
   inset: 0;
@@ -67,10 +68,26 @@
     container-type: inline-size;
   }
 
+  // la percentuale, all'inizio della linea e centrata su di lei. Lo spazio è quello di
+  // "100": la linea non si sposta mentre le cifre crescono
+  &__Count {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: var(--count);
+    color: var(--clr-ink);
+    font-size: var(--fs-400);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-align: right;
+    white-space: nowrap;
+    translate: 0 -50%;
+  }
+
   // il percorso del pupo: sopra la linea, da un capo all'altro
   &__Track {
     position: absolute;
-    left: 0;
+    left: calc(var(--count) + 0.75rem);
     right: 0;
     bottom: 0;
     height: var(--pupo);
@@ -138,21 +155,15 @@
     scale: 1;
   }
 
-  // ---- in basso al centro, una sotto l'altra: le due scelte ----
   &__Actions {
+    --from-line: 1rem;
+
     position: absolute;
-    left: 50%;
-    bottom: var(--space-page);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    translate: -50% 0;
-    // compaiono solo al 100% (fino ad allora sono `hidden`)
+    inset-inline: 0;
+    top: 60%;
+    height: 0;
     opacity: 0;
-    margin-bottom: -0.75rem;
-    transition:
-      opacity 0.5s ease,
-      margin 0.7s var(--ease-out);
+    transition: opacity 0.5s ease;
 
     &[hidden] {
       display: none;
@@ -160,32 +171,58 @@
 
     .is-done & {
       opacity: 1;
-      margin-bottom: 0;
     }
   }
 
-  // (.Preloader davanti: vince sul padding di base di RollLink)
+  // (.Preloader davanti: vince sugli stili di base di RollLink)
   & &__Choice {
+    position: absolute;
+    inset-inline: 0;
+    top: var(--from-line);
+    width: fit-content;
+    margin-inline: auto;
     // area per il dito di circa 40px (il minimo è 24), il testo resta dov'è
     padding-block: 0.75rem;
+    // si allontanano dalla linea, ognuna dalla sua parte
+    translate: 0 -0.75rem;
+    transition: translate 0.7s var(--ease-out);
   }
 
-  // la scelta con l'audio: l'icona della navbar già accesa (l'onda scorre) e la
-  // scritta sempre visibile; viola (5.1:1 sul fondo)
-  &__Sound {
-    --icon: 1.5rem;
-    --icon-gap: 0.5rem;
+  & &__Sound {
+    top: auto;
+    bottom: var(--from-line);
+    translate: 0 0.75rem;
+  }
+
+  // telefono: tutte e due sotto la linea, prima con l'audio (alta 3.5rem) e poi senza
+  @media (width < 640px) {
+    & &__Choice {
+      top: calc(var(--from-line) + 3.5rem);
+    }
+
+    & &__Sound {
+      top: var(--from-line);
+      bottom: auto;
+      translate: 0 -0.75rem;
+    }
+  }
+
+  &.is-done &__Choice {
+    translate: 0 0;
+  }
+
+  & &__Sound {
+    --icon: 2rem;
+    --icon-gap: 0.625rem;
 
     display: inline-flex;
     align-items: center;
     gap: var(--icon-gap);
-    // contrappeso dell'icona a destra: la scritta resta in asse con quella sotto
-    padding-inline: 0 calc(var(--icon) + var(--icon-gap));
     border: 0;
     background: none;
     color: var(--clr-violet);
     font-family: var(--ff-body);
-    font-size: var(--fs-300);
+    font-size: var(--fs-500);
     font-weight: var(--fw-regular);
     line-height: 1.2;
     white-space: nowrap;
@@ -241,8 +278,8 @@
       scale: 1;
     }
 
-    &__Actions {
-      margin-bottom: 0;
+    & &__Choice {
+      transition: none;
     }
   }
 }

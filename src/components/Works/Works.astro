@@ -1,0 +1,46 @@
+---
+/*
+ * La stanza Lavori: la scritta Portfolio, col pupo 3D al posto della prima O (la sua tela viene
+ * a stare qui dentro, così scorre con le lettere; senza 3D c'è lo sticker), poi i
+ * progetti uno sotto l'altro (WorkBand) e le loro pagine (WorkPage), che si aprono da qui.
+ * È HTML sopra a tutta la stanza; la apre e la chiude WorldDirector (`createWorks`).
+ */
+import "./Works.scss";
+import { works } from "../../data/works";
+import Sticker from "../Sticker/Sticker.astro";
+import WorkBand from "../WorkBand/WorkBand.astro";
+import WorkPage from "../WorkPage/WorkPage.astro";
+import type { WorksProps } from "./Works.ts";
+
+export interface Props extends WorksProps {}
+
+const { class: className, ...rest } = Astro.props;
+---
+
+<div class:list={["Works", className]} {...rest}>
+  <div class="Works__Sheet" data-works-list data-lenis-prevent>
+    <div class="Works__Intro" data-works-stage>
+      <h3 class="Works__Title" tabindex="-1" aria-label="Portfolio" data-works-title>
+        <span class="Works__Word" aria-hidden="true"><span class="Works__Letter" data-letter>P</span><span class="Works__O" data-works-pupo><Sticker mood="ciao" /></span>{[..."RTFOLIO"].map((l) => <span class="Works__Letter" data-letter>{l}</span>)}</span>
+      </h3>
+    </div>
+    <ul class="Works__List" role="list">
+      {
+        works.map((work, i) => (
+          <li>
+            <h4 class="Works__Item">
+              <WorkBand work={work} number={i + 1} />
+            </h4>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+  {
+    works.map((work) => (
+      <div class="Works__Sheet Works__Sheet--Page" data-works-page={work.slug} data-lenis-prevent hidden>
+        <WorkPage work={work} />
+      </div>
+    ))
+  }
+</div>

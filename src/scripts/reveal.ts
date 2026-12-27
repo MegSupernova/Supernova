@@ -30,7 +30,7 @@ function letterLefts(el: HTMLElement) {
 /** Titolo a onda. `restore` rimette il testo intero (lo fa da sola alla fine) */
 export function waveTitle(
   el: HTMLElement,
-  { delay = 0, aria = "auto" as "auto" | "hidden" } = {},
+  { delay = 0, aria = "auto" as "auto" | "hidden" | "none" } = {},
 ) {
   gsap.registerPlugin(SplitText);
   const lefts = letterLefts(el);

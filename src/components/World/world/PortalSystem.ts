@@ -1,18 +1,19 @@
 import * as THREE from "three";
 import {
-  CLR,
   clamp,
   DESTINATIONS,
   type Destination,
   type PortalPlace,
 } from "./config";
-import { box, clay, disposeTree, extrude, mesh, roundedRect } from "./kit";
+import type { Breeze } from "./flora";
+import { GATES } from "./gates";
+import { disposeTree } from "./kit";
 
 /*
- * I tre portali: facciate vere, con lo spessore, ognuna con la sua architettura.
- *   Ciao!     una casetta ad arco, intonaco rosa: si entra in casa
- *   Lavori    tre cornici sfalsate, come fogli e passe-partout: si entra in un progetto
- *   Contatti  un fumetto: si entra in una conversazione
+ * I tre portali, ognuno con la sua architettura (`gates.ts`):
+ *   Ciao!     un arco di pietra coi fiori bianchi
+ *   Lavori    lo stesso arco dentro a un ponte con due staccionate: si passa sotto
+ *   Contatti  un arco di pietra coi rampicanti, aperto sul mare
  *
  * L'apertura è una finestra vera su una stanza vera (Room*): due maschere sulla soglia
  * scrivono lo stencil e azzerano la profondità, poi la stanza si disegna solo lì dentro.
@@ -26,136 +27,13 @@ export const STENCIL: Record<Destination, number> = {
   contatti: 3,
 };
 
-interface Architecture {
-  opening: THREE.Shape;
-  build: (group: THREE.Group) => void;
-  /** colore di fondo della stanza, dietro a tutto */
-  back: string;
-}
-
-/*
- * Le facciate scendono sotto il prato, i fori un po' meno: così il foro sta tutto dentro
- * il contorno (se toccasse il bordo la triangolazione lo chiuderebbe) e l'architrave in
- * basso resta interrato.
- */
-const HOLE = -0.25;
-const BASE = -0.6;
-const hole = (shape: THREE.Shape) => new THREE.Path(shape.getPoints(24));
-
-function arch(w: number, h: number, y0 = 0) {
-  const s = new THREE.Shape();
-  const r = w / 2;
-  s.moveTo(-r, y0);
-  s.lineTo(r, y0);
-  s.lineTo(r, h - r);
-  s.absarc(0, h - r, r, 0, Math.PI, false);
-  s.lineTo(-r, y0);
-  return s;
-}
-
-/** Cerchio tagliato dal pavimento: l'apertura del fumetto */
-function bubbleOpening(r: number, cy: number, y0 = 0) {
-  const a = Math.asin(Math.min(1, (cy - y0) / r));
-  const s = new THREE.Shape();
-  s.absarc(0, cy, r, -a, Math.PI + a, false);
-  s.closePath();
-  return s;
-}
-
-const ARCHITECTURE: Record<Destination, (tall: number) => Architecture> = {
-  // up: in verticale si guarda più dall'alto, l'arco si alza per mostrare la scrivania
-  ciao: (tall) => {
-    const up = tall ? 1 : 0;
-    const opening = arch(3.3, 3.7 + up);
-    return {
-      opening,
-      back: "#ffdfe6",
-      build(group) {
-        const wall = arch(4.7, 4.65 + up, BASE);
-        wall.holes.push(hole(arch(3.3, 3.7 + up, HOLE)));
-        group.add(mesh(extrude(wall, 1.05, 0.12, 28), clay("#ff9fc6", 0.85)));
-        // cornice chiara intorno all'apertura
-        const trim = arch(3.62, 3.86 + up, BASE);
-        trim.holes.push(hole(arch(3.3, 3.7 + up, HOLE)));
-        group.add(
-          mesh(extrude(trim, 0.16, 0.05, 28), clay(CLR.cream, 0.6), [0, 0, 1]),
-        );
-        // gradino
-        group.add(
-          mesh(box(3.9, 0.12, 0.7, 0.05), clay(CLR.cream), [0, 0, 1.3]),
-        );
-      },
-    };
-  },
-  // tall: sui telefoni è più alto e spunta sopra gli altri due, che gli stanno davanti
-  lavori: (tall) => {
-    // sugli schermi larghi è più largo: PORTFOLIO si deve leggere intero già dal prato
-    const wide = tall ? 0 : 1.6;
-    const opening = roundedRect(5.6 + wide, 3.9 + tall, 0.12, 0);
-    return {
-      opening,
-      back: "#efe9ff",
-      build(group) {
-        // tre cornici sfalsate: ogni strato è una revisione del precedente
-        const frames: [number, number, number, number, number, string][] = [
-          [7.2 + wide, 4.95 + tall, 0, 0, 0.5, CLR.violet],
-          [6.9 + wide, 4.6 + tall, 0.16, 0.5, 0.42, CLR.sky],
-          [6.36 + wide, 4.32 + tall, -0.08, 0.92, 0.36, CLR.white],
-        ];
-        for (const [w, h, x, z, d, color] of frames) {
-          const outer = roundedRect(w, h - BASE, 0.14, BASE);
-          // il foro resta allineato all'apertura anche se la cornice è spostata
-          const inner = roundedRect(
-            5.6 + wide,
-            3.9 + tall - HOLE,
-            0.12,
-            HOLE,
-          ).getPoints(12);
-          outer.holes.push(
-            new THREE.Path(inner.map((p) => new THREE.Vector2(p.x - x, p.y))),
-          );
-          group.add(mesh(extrude(outer, d, 0.04), clay(color, 0.6), [x, 0, z]));
-        }
-      },
-    };
-  },
-  contatti: () => {
-    // più larga del foro quanto il suo smusso: tra cornice e dipinto non resta uno spiraglio
-    const opening = bubbleOpening(2.1, 1.62);
-    return {
-      opening,
-      back: "#fff0c9",
-      build(group) {
-        const outer = new THREE.Shape();
-        // corpo tondo, con la codina del fumetto a terra
-        const r = 2.55;
-        const cy = 1.9;
-        const a = Math.asin(cy / r);
-        outer.moveTo(Math.cos(a) * r, BASE);
-        outer.lineTo(Math.cos(a) * r, 0);
-        outer.absarc(0, cy, r, -a, Math.PI + a - 0.5, false);
-        outer.quadraticCurveTo(-2.55, 0.35, -3.05, 0);
-        outer.lineTo(-3.05, BASE);
-        outer.closePath();
-        outer.holes.push(hole(bubbleOpening(1.95, 1.62, HOLE)));
-        group.add(mesh(extrude(outer, 1.05, 0.14, 40), clay(CLR.yellow, 0.7)));
-        const lip = bubbleOpening(2.12, 1.62, BASE * 0.7);
-        lip.holes.push(hole(bubbleOpening(1.95, 1.62, HOLE)));
-        group.add(
-          mesh(extrude(lip, 0.14, 0.05, 40), clay(CLR.white, 0.5), [0, 0, 1]),
-        );
-      },
-    };
-  },
-};
-
 export interface Portal {
   dest: Destination;
   /** al suo posto nel mondo (sale dalla terra all'apparizione) */
   group: THREE.Group;
   /** apertura nel sistema del portale: ci si appoggia il bottone HTML */
   door: { half: number; top: number };
-  /** superfici cliccabili (facciata e apertura) */
+  /** superfici cliccabili (sagoma e apertura) */
   hit: THREE.Mesh[];
   back: string;
   /** 0..1: quanto è evidenziato */
@@ -164,19 +42,24 @@ export interface Portal {
 
 export function createPortalSystem(
   places: Record<Destination, PortalPlace>,
-  portrait: boolean,
+  options: { portrait: boolean; lowPower: boolean; breeze: Breeze },
 ) {
   const group = new THREE.Group();
   const portals = {} as Record<Destination, Portal>;
 
   for (const dest of DESTINATIONS) {
     const place = places[dest];
-    const arc = ARCHITECTURE[dest](portrait ? 1.7 : 0);
+    const arc = GATES[dest](options);
     const g = new THREE.Group();
     g.position.set(place.x, 0, place.z);
     g.rotation.y = place.rot;
-    arc.build(g);
-    const hit = [...g.children] as THREE.Mesh[];
+    g.add(...arc.parts);
+    // si clicca la sagoma: le foglie una per una costerebbero a ogni passo del mouse
+    const front = new THREE.Mesh(new THREE.ShapeGeometry(arc.outline, 12));
+    front.position.z = 1;
+    front.visible = false; // il raggio la trova lo stesso
+    g.add(front);
+    const hit = [front];
 
     /* ---------- soglia: stencil, poi fondo e profondità azzerata ---------- */
     const openGeo = new THREE.ShapeGeometry(arc.opening, 32);
@@ -235,12 +118,7 @@ export function createPortalSystem(
     group,
     portals,
     /** rise: 0..1 per la salita dalla terra, sfalsata tra i tre */
-    update(state: {
-      dt: number;
-      rise: number;
-      selected: Destination | null;
-      still: boolean;
-    }) {
+    update(state: { dt: number; rise: number; selected: Destination | null }) {
       const order: Destination[] = ["lavori", "ciao", "contatti"];
       order.forEach((dest, i) => {
         const p = portals[dest];
@@ -251,8 +129,6 @@ export function createPortalSystem(
         p.group.visible = t > 0;
         const on = state.selected === dest ? 1 : 0;
         p.focus = THREE.MathUtils.damp(p.focus, on, 9, state.dt);
-        // la porta scelta si fa un po' più grande, da terra
-        p.group.scale.setScalar(1 + (state.still ? 0 : 0.045) * p.focus);
       });
     },
     dispose: () => disposeTree(group),

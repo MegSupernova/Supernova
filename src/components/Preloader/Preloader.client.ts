@@ -40,6 +40,7 @@ export function setupClientPreloader() {
   const actions = root.querySelector<HTMLElement>("[data-preloader-actions]");
   const status = root.querySelector<HTMLElement>("[data-preloader-status]");
   const line = root.querySelector<HTMLElement>("[data-preloader-line]");
+  const count = root.querySelector<HTMLElement>("[data-preloader-count]");
   const track = root.querySelector<HTMLElement>("[data-preloader-track]");
   const roll = root.querySelector<HTMLElement>("[data-preloader-roll]");
   const halves = root.querySelectorAll<HTMLElement>("[data-preloader-half]");
@@ -57,9 +58,10 @@ export function setupClientPreloader() {
   ];
   for (const el of covered) el.inert = true;
 
-  // il pupo apre il suo compito poco dopo: il posto si tiene da subito, altrimenti la media
-  // parte alta e poi si ferma ad aspettarlo
+  // il pupo e il mondo aprono il loro compito poco dopo: il posto si tiene da subito, altrimenti
+  // la media parte alta e poi si ferma ad aspettarli
   expectTask("pupo", 5);
+  expectTask("mondo", 5);
   trackFirstScreen(root);
   if (import.meta.env.DEV) simulateSlowNetwork();
 
@@ -155,9 +157,18 @@ export function setupClientPreloader() {
   });
   queued = requestAnimationFrame(follow);
 
-  // lo sticker arruffato appena parte (solo lettura, nessuno stile per frame)
+  let percent = 0;
+  const setCount = (shown: number) => {
+    const next = Math.floor(shown * 100);
+    if (!count || next <= percent) return;
+    percent = next;
+    count.textContent = String(next);
+  };
+
+  // la percentuale segue la linea; lo sticker è arruffato appena parte
   const tick = () => {
     const shown = shownNow();
+    setCount(shown);
     if (shown > 0.04 && shown < 1) setState("elettrico");
   };
   gsap.ticker.add(tick);
@@ -172,6 +183,7 @@ export function setupClientPreloader() {
     stopListening();
     gsap.ticker.remove(tick);
     setState("coccole");
+    setCount(1);
     if (!reduced && hop) {
       gsap
         .timeline()
@@ -247,6 +259,7 @@ export function setupClientPreloader() {
       .timeline({ onComplete: cleanup })
       // le scelte si fanno da parte
       .to(actions, { opacity: 0, y: 8, duration: 0.25, ease: "power2.in" }, 0)
+      .to(count, { opacity: 0, duration: 0.25, ease: "power2.in" }, 0)
       // il pupo salta via
       .to(
         hop,

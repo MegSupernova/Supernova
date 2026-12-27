@@ -1,0 +1,31 @@
+---
+/*
+ * Modalina di un oggetto della stanza: titolo, eventuale sottotitolo, un testo breve (slot) e
+ * la X in alto a destra. Da desktop e tablet si apre accanto all'oggetto, da telefono è grande
+ * come la pagina. È un <dialog> vero: focus, Esc e ritorno del focus li fa il browser.
+ * La apre ciao/things.ts con `setupClientRoomCard`. Le righe con `data-rise` entrano una a una.
+ */
+import "./RoomCard.scss";
+import type { RoomCardProps } from "./RoomCard.ts";
+
+export interface Props extends RoomCardProps {}
+
+const { thing, title, subtitle, class: className } = Astro.props;
+const id = `scheda-${thing}`;
+---
+
+<dialog class:list={["RoomCard", className]} aria-labelledby={id} data-room-card={thing} data-lenis-prevent>
+  <div class="RoomCard__Box">
+    <div class="RoomCard__Bar">
+      <button type="button" class="RoomCard__Close" aria-label="Chiudi" data-close>
+        <svg class="RoomCard__Icon" viewBox="0 0 25 25" fill="none" aria-hidden="true" focusable="false">
+          <circle class="RoomCard__Circle" cx="12.5" cy="12.5" r="12"></circle>
+          <path d="M8.5 8.5l8 8m0-8l-8 8"></path>
+        </svg>
+      </button>
+    </div>
+    <h3 class="RoomCard__Title" id={id} data-title>{title}</h3>
+    {subtitle && <p class="RoomCard__Subtitle" data-rise>{subtitle}</p>}
+    <div class="RoomCard__Body"><slot /></div>
+  </div>
+</dialog>

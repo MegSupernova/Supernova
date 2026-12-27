@@ -6,25 +6,17 @@
   // sopra al riquadro del pupo (Stage__Track, z 2): la tela qui è a tutta sezione
   z-index: 3;
   pointer-events: none;
+  --under-dock: calc(var(--dock) + 3.25rem); // sotto a testi e pannelli: posto per la riga in basso
+  --under-time: 1.1s; // discesa sotto casa, come TIME in ciao/under.ts
+
+  @media (prefers-reduced-motion: reduce) {
+    --under-time: 0s;
+  }
 
   &__Layer {
     position: absolute;
     inset: 0;
     transition: opacity 0.2s ease;
-
-    // velo chiaro dietro all'header: nome e menu si leggono anche quando passano gli alberi
-    &::after {
-      content: "";
-      position: absolute;
-      inset: 0 0 auto;
-      height: 6rem;
-      background: linear-gradient(
-        color-mix(in srgb, var(--clr-surface) 50%, transparent) 40%,
-        transparent
-      );
-      opacity: var(--veil, 0);
-      pointer-events: none;
-    }
 
     // movimento ridotto: si cambia stanza con una dissolvenza
     &.is-cutting {
@@ -41,7 +33,7 @@
       opacity: 1;
       // (nella hero la tela spunta con uno scostamento: qui sta a filo)
       translate: none;
-      transition: none;
+      transition: translate var(--under-time) cubic-bezier(0.65, 0, 0.2, 1);
       pointer-events: auto;
       touch-action: pan-y;
     }
@@ -61,6 +53,28 @@
     border-radius: var(--radius);
     background: var(--clr-surface);
     translate: -50% 0;
+  }
+
+  // senza 3D: i riquadri scorrono dentro allo schermo; quello di ciao! sta in cima ai testi di Meg
+  &__UnderScroll > &__Panel {
+    position: static;
+    flex: none;
+    width: auto;
+    max-width: 40rem;
+    margin: 0 var(--space-page);
+    padding: 0;
+    background: none;
+    translate: none;
+  }
+
+  &__Ui:not(.is-live) > &__Panel {
+    max-height: calc(100% - 7rem - var(--under-dock));
+
+    @media (height <= 560px) {
+      top: 4.5rem;
+      max-height: calc(100% - 5rem);
+      padding-bottom: var(--under-dock);
+    }
   }
 
   // Contatti: metà schermo a destra, un velo che lascia intravedere il mare dipinto.
@@ -108,9 +122,9 @@
   }
 
   &__QuoteBy {
+    margin-top: 0.75rem;
     font-size: var(--fs-300);
     line-height: 1.4;
-    text-align: right;
   }
 
   &__Contacts {
@@ -135,42 +149,29 @@
     list-style: none;
   }
 
-  // attorno al bottone gira la scritta: serve un po' d'aria
-  &__PanelBack {
-    width: max-content;
-
-    .Button {
-      --size: 6rem;
-    }
-  }
-
-  // il QR code per portarsi il sito sul telefono: solo da desktop, sulla riga del bottone
-  &__PanelFoot {
-    display: contents;
-  }
-
-  &__PanelFoot &__Qr {
+  // il QR code per portarsi il sito sul telefono: solo da desktop
+  &__Panel &__Qr {
     display: none;
   }
 
   @media (width > 1024px) and (height > 560px) and (
       orientation: landscape
     ) and (hover: hover) and (pointer: fine) {
-    &__PanelFoot {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 2rem;
-    }
-
-    &__PanelFoot &__Qr {
+    &__Panel &__Qr {
       display: grid;
+      width: max-content;
+
+      // schermi bassi: scritta di fianco, o non ci sta
+      @media (height <= 800px) {
+        grid-auto-flow: column;
+        align-items: center;
+        gap: 1rem;
+      }
     }
   }
 
-  // finché è chiuso (o ha finito di chiudersi), link e bottone non si raggiungono col TAB
-  &__Ui.is-live:not(.is-arrived, .is-closing) &__Contacts,
-  &__Ui.is-live:not(.is-arrived, .is-closing) &__PanelBack {
+  // finché è chiuso (o ha finito di chiudersi), i link non si raggiungono col TAB
+  &__Ui.is-live:not(.is-arrived, .is-closing) &__Contacts {
     visibility: hidden;
   }
 
@@ -185,7 +186,7 @@
       gap: 1.25rem;
       width: 100%;
       max-height: 60%;
-      padding: 3rem var(--space-page);
+      padding: 3rem var(--space-page) var(--under-dock);
       clip-path: inset(100% 0 0 0);
     }
 
@@ -205,32 +206,17 @@
     &__Ui.is-live.is-arrived &__Panel--Contact {
       clip-path: none;
     }
-
-    // tablet: sotto ai contatti, a sinistra come il resto
-    &__PanelBack {
-      flex: 1 0 100%;
-    }
-
-    &__PanelBack .Button {
-      --size: 5rem;
-    }
   }
 
-  // telefono: il bottone sta a destra, di fianco ai contatti
+  // telefono
   @media (orientation: portrait) and (width < 768px) {
     &__Ui.is-live &__Panel--Contact {
       column-gap: 0.75rem;
 
-      // telefoni bassi: il bottone si vede senza scorrere
       @media (height <= 600px) {
         row-gap: 0.75rem;
-        padding-block: 1.5rem;
+        padding-top: 1.5rem;
       }
-    }
-
-    &__PanelBack {
-      flex: none;
-      margin-left: auto;
     }
 
     &__Contacts &__Mail {
@@ -250,7 +236,7 @@
   @media (orientation: landscape) and (height <= 560px) {
     &__Ui.is-live &__Panel--Contact {
       gap: 0.75rem;
-      padding-block: 4rem 1.25rem;
+      padding-block: 4rem var(--under-dock);
     }
 
     &__QuoteText {
@@ -265,9 +251,18 @@
     &__Contacts &__Mail {
       font-size: var(--fs-400);
     }
+  }
 
-    &__PanelBack {
-      margin-left: auto;
+  // orizzontale ma stretto (finestre piccole, zoom al 400%): in metà schermo i testi non ci
+  // stanno, il pannello lo prende tutto. I bordi trasparenti sono lo spazio di navbar e riga in
+  // basso: lo sfondo ci passa sotto, i testi che scorrono no
+  @media (orientation: landscape) and (width < 600px) {
+    &__Ui.is-live &__Panel--Contact {
+      width: 100%;
+      border: solid transparent;
+      border-width: 3.75rem 0 calc(var(--dock) + 4.75rem); // alto quanto il bottone con la freccia
+      padding: 0.5rem var(--space-page) 2.5rem;
+      background: color-mix(in srgb, var(--clr-bg) 92%, transparent);
     }
   }
 
@@ -350,7 +345,8 @@
     opacity: 0;
   }
 
-  // porta scelta (mouse sopra o focus): un anello sottile che pulsa, nel colore di sfondo del sito
+  // si può entrare, o aprire: un anello sottile viola che pulsa. Sulle porte compare con la scelta
+  // (mouse sopra o focus), sugli oggetti di ciao! che aprono una modalina c'è sempre
   &__Enter {
     display: none;
   }
@@ -358,18 +354,14 @@
   &__Ui.is-live &__Enter {
     position: absolute;
     left: 50%;
-    top: 62%;
+    top: 50%;
     display: block;
     width: 0.875rem;
     height: 0.875rem;
-    border: 1.5px solid var(--ring, var(--clr-bg));
+    border: 1.5px solid var(--clr-violet);
     border-radius: 50%;
-    opacity: 0;
+    background: var(--clr-surface); // sugli oggetti scuri il viola da solo non si vedrebbe
     translate: -50% -50%;
-    scale: 0.7;
-    transition:
-      opacity 0.25s ease,
-      scale 0.5s var(--ease-out);
 
     &::before {
       content: "";
@@ -378,29 +370,32 @@
       border: inherit;
       border-radius: 50%;
       opacity: 0;
-    }
-  }
-
-  // Lavori: la stanza è già quasi bianca, l'anello chiaro non si vedrebbe
-  &__Ui.is-live [data-world-go="lavori"] &__Enter {
-    --ring: var(--clr-violet);
-  }
-
-  &__Ui.is-live &__Door.is-selected &__Enter {
-    opacity: 1;
-    scale: 1;
-
-    &::before {
       animation: World-pulse 1.6s var(--ease-out) infinite;
     }
   }
 
-  :root.is-motion-paused &__Ui.is-live &__Door &__Enter::before {
+  &__Ui.is-live &__Door &__Enter {
+    top: 62%;
+    transition:
+      opacity 0.25s ease,
+      scale 0.5s var(--ease-out);
+  }
+
+  &__Ui.is-live &__Door:not(.is-selected) &__Enter {
+    opacity: 0;
+    scale: 0.7;
+
+    &::before {
+      animation: none;
+    }
+  }
+
+  :root.is-motion-paused &__Ui.is-live &__Enter::before {
     animation-play-state: paused;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    &__Ui.is-live &__Door &__Enter {
+    &__Ui.is-live &__Enter {
       scale: 1;
       transition: none;
 
@@ -410,75 +405,19 @@
     }
   }
 
+  // come si fa: solo per gli screen reader, gli altri vedono le frecce
   &__Hint {
     position: absolute;
-    left: 50%;
-    bottom: clamp(1rem, 3svh, 2rem);
-    width: max-content;
-    max-width: calc(100% - 2rem);
-    padding: 0.6rem 1.1rem;
-    border-radius: 99rem;
-    background: var(--clr-surface);
-    font-size: var(--fs-300);
-    line-height: 1.4;
-    text-align: center;
-    opacity: 0;
-    translate: -50% 0.75rem;
-    transition:
-      opacity 0.6s ease,
-      translate 0.8s var(--ease-out);
-  }
-
-  &__Ui.is-open &__Hint {
-    opacity: 1;
-    translate: -50% 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   &__HintTouch,
   &__HintStill {
     display: none;
-  }
-
-  // mouse e tastiera: si vedono i tasti disegnati, la frase resta agli screen reader
-  &__Arrows {
-    display: block;
-    overflow: visible;
-  }
-
-  &__KeySide {
-    fill: var(--clr-violet);
-  }
-
-  &__KeyTop {
-    fill: var(--clr-surface);
-    stroke: var(--clr-violet);
-    stroke-width: 1.5px;
-  }
-
-  &__KeyArrow {
-    fill: none;
-    stroke: var(--clr-ink);
-    stroke-width: 2px;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  @media not (pointer: coarse) {
-    &__Hint {
-      padding: 0;
-      border-radius: 0;
-      background: none;
-    }
-
-    &__HintKeys,
-    &__HintStill {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -492,7 +431,6 @@
   }
 
   @media (pointer: coarse) {
-    &__Arrows,
     &__HintKeys,
     &__HintStill {
       display: none;
@@ -503,23 +441,246 @@
     }
   }
 
+  // i bottoni delle frecce, trasparenti: i tasti sono dipinti sulla tela (world/KeyPad.ts)
+  &__Keys {
+    --key: 2.25rem;
+
+    position: absolute;
+    left: 50%;
+    bottom: calc(var(--dock) + 3rem); // sopra al footer
+    display: none;
+    grid-template-rows: var(--key);
+    grid-template-columns: repeat(3, var(--key));
+    gap: 0.35rem;
+    translate: -50% 0;
+
+    @media (pointer: coarse) {
+      --key: 2.75rem;
+    }
+
+    // telefono: il footer è su due righe
+    @media (width < 768px) {
+      bottom: calc(var(--dock) + 4.25rem);
+    }
+
+    // telefono in orizzontale: al centro coprirebbero il pupo
+    @media (orientation: landscape) and (height <= 560px) {
+      left: var(--space-page);
+      translate: none;
+    }
+  }
+
+  &__Ui.is-live &__Keys {
+    display: grid;
+  }
+
+  &__Key {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    touch-action: none; // tenuto premuto guida il pupo
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  &__Ui.is-open &__Key {
+    pointer-events: auto;
+  }
+
   // titolo raggiunto col focus dallo script, non interattivo: niente anello
   &__PanelTitle:focus {
     outline: none;
   }
 
-  // Ciao! e Lavori: il bottone sta nell'angolo, lontano dal pupo
+  // sugli oggetti di ciao!: trasparenti, il mouse passa alla tela. Resta il focus da tastiera
+  &__Things[hidden] {
+    display: none;
+  }
+
+  &__Thing {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    pointer-events: none;
+
+    &:focus-visible {
+      border-radius: 1rem;
+      // alone chiaro: l'anello si stacca anche dai colori scuri
+      box-shadow: 0 0 0 9px var(--clr-surface);
+    }
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  // si scende: niente deve sporgere dalla sezione, o la pagina si allunga
+  &.is-under,
+  &.is-sliding {
+    overflow: clip;
+  }
+
+  &.is-under &__Layer canvas {
+    translate: 0 calc(-1 * var(--world-h, 100svh));
+  }
+
+  &__UnderClip {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+  }
+
+  // sotto casa: i testi su Meg
+  &__Under {
+    position: absolute;
+    inset: 0;
+    --top-h: 6rem;
+    background: var(--clr-bg);
+    translate: 0 100%;
+    visibility: hidden;
+    transition:
+      translate var(--under-time) cubic-bezier(0.65, 0, 0.2, 1),
+      visibility 0s var(--under-time);
+  }
+
+  &.is-under &__Under {
+    translate: 0 0;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  &.is-sliding &__Layer canvas,
+  &.is-sliding &__Under {
+    transition: none;
+  }
+
+  &__UnderScroll {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+
+    // i testi passano sotto alla navbar senza mischiarsi con le sue voci
+    &::before {
+      content: "";
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      flex: none;
+      height: var(--top-h);
+      background: linear-gradient(var(--clr-bg) 75%, transparent);
+      pointer-events: none;
+    }
+
+    // e sotto alla riga in basso
+    &::after {
+      content: "";
+      position: sticky;
+      bottom: 0;
+      flex: none;
+      height: var(--under-dock);
+      background: linear-gradient(transparent, var(--clr-bg) 30%);
+      pointer-events: none;
+    }
+  }
+
+  &__About {
+    --about-top: calc(var(--top-h) + 1.5rem);
+
+    padding: 1.5rem var(--space-page) 3rem;
+  }
+
+  // sul prato, largo quanto la navbar: a sinistra gli sta sopra la pausa delle animazioni (Header)
+  &__Footer {
+    position: absolute;
+    inset: auto var(--space-page) var(--dock);
+    min-height: 2rem;
+    padding: 0.25rem 1.125rem 0.25rem 2.5rem;
+    border-radius: 1rem;
+    background: var(--clr-surface); // su erba e fiori i testi non si leggerebbero
+    pointer-events: auto;
+    transition: opacity 0.3s ease;
+  }
+
+  // in viaggio e nelle stanze non c'è
+  &__Nav[hidden] ~ &__Footer {
+    visibility: hidden;
+    opacity: 0;
+    transition: none;
+  }
+
+  // senza 3D: a tutto schermo come sotto casa, col testo della stanza in cima
+  &__Under.is-flat {
+    translate: 0 0;
+    visibility: visible;
+  }
+
+  // "vai avanti": nelle stanze e sotto casa. Si vede solo quando ci si arriva col TAB
+  &__Next {
+    position: absolute;
+    left: 50%;
+    bottom: var(--dock);
+    border-radius: 99rem;
+    background: var(--clr-surface);
+    pointer-events: none;
+    translate: -50% 0;
+    opacity: 0;
+    visibility: hidden;
+
+    .RollLink {
+      padding: 0.5rem 1.25rem;
+    }
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__Ui.is-inside &__Next {
+    visibility: visible;
+
+    &:has(:focus-visible) {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
+  // il pupo della scritta è quello vero: lo sticker resta solo a segnare il posto
+  &__Ui.is-live .Works__O {
+    visibility: hidden;
+  }
+
+  // Lavori: copre la stanza bianca appena il pupo è entrato
+  &__Ui.is-live &__Works:not(.is-open) {
+    opacity: 0;
+    pointer-events: none;
+
+    .Works__List {
+      visibility: hidden;
+    }
+  }
+
   &__Back {
     position: absolute;
-    right: calc(var(--space-page) + 1rem);
-    bottom: 3rem;
+    right: var(--space-page);
+    bottom: var(--dock);
     pointer-events: auto;
 
     .Button {
-      --size: 6rem;
+      &:not([hidden]) {
+        display: grid;
+      }
 
-      @media (orientation: portrait) {
-        --size: 5rem;
+      &[hidden] {
+        display: none;
       }
     }
 
@@ -528,38 +689,21 @@
     }
   }
 
-  // senza mouse la scritta lungo il cerchio si vede sempre
+  &__Ui.is-live &__Back {
+    visibility: hidden;
+  }
+
   @media (hover: none) {
-    &__Back,
-    &__PanelBack {
-      .Button__Label {
-        opacity: 1;
-        rotate: 0deg;
-      }
+    &__Back .Button__Label {
+      opacity: 1;
+      rotate: 0deg;
     }
   }
 
-  // telefono: bottone piccolo, solo la freccia (il nome resta in aria-label)
   @media (orientation: portrait) and (width < 768px),
     (orientation: landscape) and (height <= 560px) {
-    &__Back .Button,
-    &__PanelBack .Button {
-      --size: 3.5rem;
-
-      .Button__Label {
-        display: none;
-      }
-    }
-
-    &__Back {
-      right: var(--space-page);
-      bottom: 2rem;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    &__Hint {
-      translate: -50% 0;
+    &__Back .Button__Label {
+      display: none;
     }
   }
 }

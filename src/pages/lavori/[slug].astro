@@ -1,0 +1,34 @@
+---
+/* La pagina di un progetto, per chi ci arriva da un link. Dal sito si apre dentro la stanza
+   Lavori, senza cambiare pagina (Works.client.ts). */
+import Button from "../../components/Button/Button.astro";
+import WorkPage from "../../components/WorkPage/WorkPage.astro";
+import { type Work, works } from "../../data/works";
+import Layout from "../../layouts/Layout.astro";
+
+export const getStaticPaths = () =>
+  works.map((work) => ({ params: { slug: work.slug }, props: { work } }));
+
+const { work } = Astro.props as { work: Work };
+---
+
+<Layout title={`${work.title} - Meg Supernova`} description={work.intro} noindex={work.soon}>
+  <WorkPage work={work} level={1} />
+  <div class="LavoriBack">
+    <Button label="Torna ai lavori" variant="Lilac" back href="/?vai=lavori" />
+  </div>
+</Layout>
+
+<script>
+  // aperto dentro al sito e poi ricaricato: "indietro" cambierebbe solo l'indirizzo
+  window.addEventListener("popstate", () => location.reload());
+</script>
+
+<style lang="scss">
+  // dove sta "torna sul prato" nelle stanze
+  .LavoriBack {
+    position: fixed;
+    right: var(--space-page);
+    bottom: var(--dock);
+  }
+</style>

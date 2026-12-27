@@ -178,7 +178,12 @@ function wake() {
   }
   window.clearTimeout(suspendTimer);
   const ac = ctx;
-  if (ac.state === "suspended") ac.resume().then(() => fadeTo(1));
+  if (ac.state === "suspended")
+    ac.resume().then(() => {
+      // mentre ripartiva si può aver spento l'audio, o lasciato la scheda
+      if (enabled && !document.hidden) fadeTo(1);
+      else fadeTo(0);
+    });
   else fadeTo(1);
 }
 

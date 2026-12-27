@@ -1,9 +1,10 @@
 // Bottone tondo con la freccia e la scritta che compare lungo il cerchio.
 // Il riquadro del bottone è il cerchio; la scritta sta fuori (overflow visibile).
 .Button {
-  --size: 7.5rem;
+  --size: 4.5rem;
   --color: var(--clr-button-light);
-  --arrow: var(--clr-surface);
+  --arrow: var(--clr-bg);
+  --arrow-active: var(--clr-ink);
 
   position: relative;
   display: inline-grid;
@@ -28,11 +29,8 @@
     --color: var(--clr-button-pink);
   }
 
-  // lavanda: la freccia è scura, bianca non si leggerebbe
   &--Lilac {
     --color: var(--clr-lilac);
-    --arrow: var(--clr-ink);
-    --arrow-active: var(--clr-ink);
   }
 
   // ---- cerchio colorato con il disco bianco che cresce dal centro ----
@@ -64,7 +62,7 @@
 
     path {
       stroke: var(--arrow);
-      stroke-width: 1.25px;
+      stroke-width: 2px;
       transition:
         stroke 0.4s ease,
         stroke-width 0.4s ease;
@@ -94,7 +92,7 @@
 
     text {
       font-family: var(--ff-body);
-      font-size: 15px;
+      font-size: 1.25rem;
       font-weight: var(--fw-regular);
       letter-spacing: 0.02em;
       fill: currentColor;
@@ -111,7 +109,6 @@
 
     .Button__Arrow path {
       stroke: var(--arrow-active, var(--color));
-      stroke-width: 2px;
     }
 
     .Button__Label {

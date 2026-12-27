@@ -1,5 +1,8 @@
-import { loadTask } from "../../scripts/loading";
+import { loadTask, withLimit } from "../../scripts/loading";
 import { createPupoFall } from "./Pupo.fall";
+
+/** Contesto WebGL perso: di solito torna subito, oltre questo tempo (ms) non lo si aspetta più */
+const CONTEXT_LIMIT = 5000;
 
 /*
  * Caricamento progressivo: three.js (~160 KB gzip) viene scaricato solo quando
@@ -43,13 +46,24 @@ export function setupClientPupo() {
       io.disconnect();
       loading.progress(0.1);
       try {
-        const { createPupoScene } = await import("./Pupo.scene");
+        const { createPupoScene } = await withLimit(
+          import("./Pupo.scene"),
+          "pupo 3D",
+        );
         loading.progress(0.6);
         const scene = createPupoScene(canvas, root, fall);
+        let gone = false;
+        whenContextIsGone(canvas, () => {
+          gone = true;
+          root.classList.remove("is-ready");
+          fallback(); // il mondo si smonta qui, prima della scena che lo ospita
+          scene.dispose();
+        });
         loading.progress(0.8);
         // primo frame disegnato (shader compilati in parallelo), poi il 3D compare
         scene.firstFrame.then(() =>
           requestAnimationFrame(() => {
+            if (gone) return;
             root.classList.add("is-ready");
             loading.done();
             // il prato (World) si costruisce da qui in poi
@@ -67,6 +81,46 @@ export function setupClientPupo() {
     { rootMargin: "300px 0px" },
   );
   io.observe(root);
+}
+
+/** Il contesto è perso e non torna. A scheda nascosta il browser può restituirlo solo quando la
+ *  si riapre: il tempo si conta da lì */
+function whenContextIsGone(canvas: HTMLCanvasElement, then: () => void) {
+  const abort = new AbortController();
+  const { signal } = abort;
+  let timer = 0;
+  const wait = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      if (document.hidden) return;
+      abort.abort();
+      then();
+    }, CONTEXT_LIMIT);
+  };
+  let lost = false;
+  canvas.addEventListener(
+    "webglcontextlost",
+    () => {
+      lost = true;
+      wait();
+    },
+    { signal },
+  );
+  canvas.addEventListener(
+    "webglcontextrestored",
+    () => {
+      lost = false;
+      window.clearTimeout(timer);
+    },
+    { signal },
+  );
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (lost && !document.hidden) wait();
+    },
+    { signal },
+  );
 }
 
 function hasWebGL2() {

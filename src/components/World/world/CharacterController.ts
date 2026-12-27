@@ -3,7 +3,7 @@ import {
   rollRadius,
 } from "./CharacterRollingAnimation";
 import { clamp, type Destination, smooth } from "./config";
-import { LOUNGE } from "./contact/lounge";
+import type { RoomSpec } from "./Room";
 import { portalToWorld, type WorldPath } from "./WorldPath";
 
 /*
@@ -14,8 +14,8 @@ import { portalToWorld, type WorldPath } from "./WorldPath";
  *   driving  lo portano le frecce: avanti, indietro, fermo dove lo si lascia
  *   turning  confermata: si orienta verso la strada
  *   rolling  in viaggio verso la stanza
- *   inside   arrivato, si volta verso chi guarda; in Contatti salta sulla sdraio, si gira
- *            verso il sole e mette gli occhiali
+ *   inside   arrivato, si volta verso chi guarda; se c'è un posto (seat) ci salta sopra.
+ *            In Contatti si gira verso il sole e mette gli occhiali
  *   leaving  torna indietro per la stessa strada
  */
 export type CharacterMode =
@@ -35,8 +35,18 @@ const arc = (from: number, to: number) =>
 /** Freccia premuta: verso una porta, indietro, nessuna */
 export type Push = Destination | "back" | null;
 
+// caduta da una stanza a quella sotto (raggi, secondi)
+const DROP = 14;
+const DROP_WAIT = 0.5; // la stanza intanto sta salendo
+const GRAVITY = 42;
+// salto sul posto a sedere: parabola a passo costante, così sta alto finché non è sopra
+const HOP_WAIT = 0.12; // secondi dopo l'arrivo
+const HOP_UP = 0.5;
+const HOP_DOWN = 0.42;
+
 export function createCharacterController(
   paths: () => Record<Destination, WorldPath>,
+  specs: () => Record<Destination, RoomSpec>,
   events: {
     /** passata la soglia guidando: da qui finisce lui */
     onEnter: (d: Destination) => void;
@@ -56,9 +66,13 @@ export function createCharacterController(
   let yawV = 0;
   let since = 0;
   let lastHeading = 0;
-  let sit = 0; // 0 a terra, 1 sulla sdraio
+  let sit = 0; // 0 a terra, 1 seduto (sdraio, divanetto)
   let shades = 0; // occhiali: 0 tolti, 1 messi
+  let drop = 0; // altezza da cui sta cadendo (arriva dal piano di sopra)
+  let dropV = 0;
+  let wait = 0; // secondi prima di cadere
   const seated = () => smooth(0, 1, sit);
+  const seat = () => (dest ? specs()[dest].seat : undefined);
 
   /** Molla critica sull'angolo: segue i cambi di scelta senza scatti */
   const turnTo = (target: number, dt: number, stiffness: number) => {
@@ -98,6 +112,7 @@ export function createCharacterController(
         mode === "turning" ||
         mode === "rolling" ||
         mode === "leaving" ||
+        drop > 0 ||
         (mode === "driving" && (!!push || Math.abs(v) > 0.05))
       );
     },
@@ -106,14 +121,16 @@ export function createCharacterController(
       const { x, z } = paths()[dest].at(s);
       if (!sit) return { x, z };
       const { place, stop } = paths()[dest];
+      const at = seat()?.at ?? stop;
       const a = portalToWorld(place, stop[0], stop[1]);
-      const b = portalToWorld(place, stop[0], stop[1] + LOUNGE.away);
-      const k = seated();
+      const b = portalToWorld(place, at[0], at[1]);
+      const k = sit;
       return { x: x + (b.x - a.x) * k, z: z + (b.z - a.z) * k };
     },
     /** Quanto è sollevato da terra: il salto e poi la seduta */
     get lift() {
-      return LOUNGE.seat * seated() + 1.15 * Math.sin(PI * sit);
+      const s = seat();
+      return drop + (s ? s.height * sit + 4 * s.hop * sit * (1 - sit) : 0);
     },
     get sit() {
       return seated();
@@ -160,20 +177,42 @@ export function createCharacterController(
       dest = d;
       v = yawV = 0;
       s = d ? paths()[d].length : 0;
-      sit = shades = d === "contatti" ? 1 : 0;
+      sit = d && specs()[d].seat ? 1 : 0;
+      shades = d && specs()[d].seat?.shades ? 1 : 0;
       mode = d ? "inside" : "meadow";
       yaw = d ? api.facing(d) : 0;
       since = 9;
+      drop = dropV = wait = 0;
       rolling.reset();
     },
-    /** Nella stanza guarda verso la porta, cioè verso chi è entrato con lui; al mare, il sole */
+    /** Da un'altra stanza, scorrendo: cade dal piano di sopra, dritto sul suo posto */
+    land(d: Destination, delay = DROP_WAIT) {
+      api.place(d);
+      shades = 0;
+      drop = DROP;
+      wait = delay;
+    },
+    /** Nella stanza guarda verso la porta, cioè verso chi è entrato con lui, o dove dice il posto */
     facing(d: Destination) {
       const { place } = paths()[d];
-      if (d === "contatti") return place.rot + LOUNGE.yaw - LOUNGE.glance;
-      return place.rot + (d === "ciao" ? 0.3 : 0);
+      return place.rot + (specs()[d].seat?.yaw ?? 0);
     },
     update(dt: number) {
       since += dt;
+      if (drop > 0) {
+        since = 0;
+        const fall = Math.max(0, dt - wait);
+        wait = Math.max(0, wait - dt);
+        dropV -= GRAVITY * fall;
+        drop += dropV * fall;
+        if (drop <= 0) {
+          const hit = -dropV;
+          rolling.kick(Math.min(3.2, hit * 0.13));
+          // un rimbalzo solo, basso
+          drop = hit > 12 ? 0.001 : 0;
+          dropV = hit > 12 ? hit * 0.24 : 0;
+        }
+      }
       const path = dest ? paths()[dest] : null;
       let turn = 0;
       let angle = 0;
@@ -183,9 +222,9 @@ export function createCharacterController(
         const radius = rollRadius(path.length);
         const heading = path.at(s).heading;
         if (mode === "driving") {
-          // sulla strada di una porta: la sua freccia e quella in su vanno avanti,
-          // le altre riportano indietro (e dal centro si prende un'altra strada)
-          const ahead = push === dest || push === "lavori";
+          // sulla strada di una porta: la sua freccia va avanti, le altre riportano
+          // indietro (e dal centro si prende un'altra strada)
+          const ahead = push === dest;
           idle = push ? 0 : idle + dt;
           const strayed = !push && s < 0.3 && idle > 0.5; // appena mosso: si rimette
           turnTo(heading, dt, 70);
@@ -244,22 +283,24 @@ export function createCharacterController(
             events.onArrive(dest);
           }
         } else if (mode === "inside") {
-          // prima si assesta, poi si volta
-          if (since > 0.35) turnTo(api.facing(dest), dt, 18);
-          if (dest === "contatti" && since > 0.45) {
+          // appena arrivato si volta; se c'è un posto ci salta su girandosi in volo
+          if (since > (seat() ? HOP_WAIT : 0.35))
+            turnTo(api.facing(dest), dt, seat() ? 46 : 18);
+          if (seat() && since > HOP_WAIT) {
             if (sit < 1) {
-              sit = Math.min(1, sit + dt / 0.8);
+              sit = Math.min(1, sit + dt / HOP_UP);
               if (sit === 1) {
                 rolling.kick(1.3); // il materassino cede e lo riprende
-                since = 0.5;
+                since = HOP_WAIT;
               }
-            } else if (since > 0.95) shades = Math.min(1, shades + dt / 0.6);
+            } else if (seat()?.shades && since > HOP_WAIT + 0.3)
+              shades = Math.min(1, shades + dt / 0.45);
           }
         } else if (sit > 0) {
           // via gli occhiali, giù dalla sdraio, poi sulla strada
           shades = Math.max(0, shades - dt / 0.22);
           turnTo(heading, dt, 40);
-          if (shades < 0.4) sit = Math.max(0, sit - dt / 0.55);
+          if (shades < 0.4) sit = Math.max(0, sit - dt / HOP_DOWN);
           if (!sit) {
             shades = 0;
             rolling.kick(0.9);
@@ -303,7 +344,7 @@ export function createCharacterController(
         v,
         turn,
         vMax: V_MAX,
-        lean: LOUNGE.lean * seated(),
+        lean: (seat()?.lean ?? 0) * seated(),
       });
     },
   };

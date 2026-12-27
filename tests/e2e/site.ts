@@ -1,0 +1,131 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { test as base, expect, type Page } from "@playwright/test";
+
+export type Room = "ciao" | "lavori" | "contatti";
+interface WorldState {
+  ready: boolean;
+  intro: number;
+  mode: string;
+  /** strada fatta, dal centro del prato */
+  s: number;
+  dest: Room | null;
+  inRoom: number;
+  textures: number;
+  geometries: number;
+  programs: number;
+  calls: number;
+  triangles: number;
+}
+
+/** Ogni prova controlla anche la console: un errore non previsto la fa fallire */
+export const test = base.extend<{ problems: string[]; allowProblems: boolean }>(
+  {
+    allowProblems: [false, { option: true }],
+    problems: [
+      async ({ page, allowProblems }, use) => {
+        const list: string[] = [];
+        page.on("pageerror", (e) => list.push(String(e)));
+        page.on("console", (m) => {
+          if (m.type() === "error") list.push(m.text());
+        });
+        await use(list);
+        if (!allowProblems) expect(list, "errori in console").toEqual([]);
+      },
+      { auto: true },
+    ],
+  },
+);
+export { expect };
+
+export const world = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as { world?: { debug(): WorldState } }).world?.debug(),
+  );
+
+/** Passa il preloader */
+export async function enter(page: Page, path = "/") {
+  await page.goto(path);
+  await page.getByRole("button", { name: "Entra senza audio" }).click();
+  await expect(page.locator("html")).not.toHaveClass(/is-preloading/);
+}
+
+/** Aspetta che portali e stanze siano costruiti */
+export const built = (page: Page) =>
+  expect
+    .poll(async () => (await world(page))?.ready, { timeout: 60_000 })
+    .toBe(true);
+
+/** Il pupo è fermo nella stanza */
+export async function inside(page: Page, room: Room) {
+  await expect
+    .poll(
+      async () => {
+        const w = await world(page);
+        return w && `${w.mode} ${w.dest} ${Math.round(w.inRoom)}`;
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(`inside ${room} 1`);
+  // finito anche lo scorrimento da una stanza all'altra
+  await expect(page.locator(".is-sliding")).toHaveCount(0);
+  await expect(page.locator("[data-world-ui]")).toHaveClass(/is-arrived/);
+}
+
+/** In Lavori prima si scorrono i progetti: da qui il gesto dopo cambia stanza */
+export const scrollWorks = (page: Page, to: "top" | "end") =>
+  page.locator("[data-works-list]").evaluate((list, to) => {
+    list.scrollTo({
+      top: to === "end" ? list.scrollHeight : 0,
+      behavior: "instant",
+    });
+  }, to);
+
+export const menu = (page: Page, label: string) =>
+  page.getByRole("navigation").getByRole("button", { name: label });
+
+/** Sul prato, coi portali in scena */
+export async function toMeadow(page: Page) {
+  await built(page);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("pupo:drop")));
+  await expect
+    .poll(async () => (await world(page))?.intro, { timeout: 60_000 })
+    .toBe(1);
+}
+
+/** Come se la scheda grafica non ci fosse */
+export const noWebGL = (page: Page) =>
+  page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      ...rest: unknown[]
+    ) {
+      return type.startsWith("webgl")
+        ? null
+        : get.call(this, type as "2d", ...(rest as []));
+    } as typeof get;
+  });
+
+const axe = readFileSync(
+  createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
+  "utf8",
+);
+
+/** WCAG 2.2 A e AA. I contrasti sopra alla tela 3D axe non li sa misurare: restano a mano */
+export async function audit(page: Page) {
+  await page.evaluate(axe);
+  const found = await page.evaluate(async () => {
+    const { axe } = window as unknown as {
+      axe: typeof import("axe-core");
+    };
+    const { violations } = await axe.run(document, {
+      runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+    });
+    return violations.map(
+      (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`,
+    );
+  });
+  expect(found).toEqual([]);
+}

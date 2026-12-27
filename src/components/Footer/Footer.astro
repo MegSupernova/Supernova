@@ -1,0 +1,25 @@
+---
+/*
+ * Footer semplice: mail e policy. In home sta sul prato, in basso, largo quanto la navbar (World).
+ * Le policy sono segnaposto: diventano RollLink con `href` quando ci saranno le pagine.
+ */
+import "./Footer.scss";
+import { email } from "../../data/contacts.ts";
+import RollLink from "../RollLink/RollLink.astro";
+import type { FooterProps } from "./Footer.ts";
+
+export interface Props extends FooterProps {}
+
+const { class: className } = Astro.props;
+const policies: { label: string; href?: string }[] = [
+  { label: "Privacy Policy" },
+  { label: "Cookie Policy" },
+];
+---
+
+<footer class:list={["Footer", className]}>
+  <RollLink label={email} href={`mailto:${email}`} />
+  <ul class="Footer__Legal" role="list">
+    {policies.map(({ label, href }) => <li>{href ? <RollLink label={label} href={href} /> : label}</li>)}
+  </ul>
+</footer>

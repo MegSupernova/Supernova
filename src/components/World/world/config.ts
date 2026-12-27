@@ -61,7 +61,7 @@ const PORTRAIT: WorldLayout = {
 };
 
 /** Sotto questo rapporto larghezza/altezza si usa la disposizione verticale */
-export const PORTRAIT_ASPECT = 1;
+const PORTRAIT_ASPECT = 1;
 export const layoutFor = (aspect: number) =>
   aspect < PORTRAIT_ASPECT ? PORTRAIT : LANDSCAPE;
 

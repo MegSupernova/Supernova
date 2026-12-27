@@ -1,0 +1,46 @@
+---
+/*
+ * Chi è Meg: presentazione a sinistra, che resta ferma scorrendo, e due colonne di elenchi
+ * (impaginazione di katiasmet.com/about). Testi in src/data/about.ts.
+ * [data-title] e [data-rise] entrano con le animazioni di chi lo ospita (ciao/under.ts).
+ */
+import "./About.scss";
+import { about, aboutColumns } from "../../data/about.ts";
+import type { AboutProps } from "./About.ts";
+
+export interface Props extends AboutProps {}
+
+const { titleId, class: className } = Astro.props;
+---
+
+<div class:list={["About", className]}>
+  <div class="About__Intro">
+    <h2 class="About__Title" id={titleId} tabindex="-1" data-title>{about.title}</h2>
+    <h2 class="About__Name" data-rise>{about.name}</h2>
+    <h3 class="About__Subtitle" data-rise>{about.subtitle}</h3>
+    <div class="About__Text">
+      {about.text.map((t) => <p data-rise>{t}</p>)}
+    </div>
+  </div>
+
+  {
+    aboutColumns.map((lists) => (
+      <div class="About__Column">
+        {lists.map(({ title, rows }) => (
+          <section class="About__Block" data-rise>
+            <h3 class="About__Heading">{title}</h3>
+            <ul class="About__List" role="list">
+              {rows.map(({ label, note, detail }) => (
+                <li class="About__Row">
+                  <span class="About__Label">{label}</span>
+                  {note && <span class="About__Note">{note}</span>}
+                  {detail && <span class="About__Detail">{detail}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    ))
+  }
+</div>

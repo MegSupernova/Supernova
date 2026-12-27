@@ -72,23 +72,25 @@ export function loadTask(
   return { progress: set, done: () => set(1) };
 }
 
+/** Un file che non dà né errore né risposta: passato il limite vale come non arrivato, e chi
+ *  lo aspettava non lo riceve più nemmeno se arriva dopo */
+export function withLimit<T>(
+  job: Promise<T>,
+  what: string,
+  limit = TASK_TIMEOUT,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(
+      () => reject(new Error(`Caricamento: "${what}" non risponde`)),
+      limit,
+    );
+    job.then(resolve, reject).finally(() => window.clearTimeout(timer));
+  });
+}
+
 /** Tiene il posto a un compito che un altro script aprirà tra poco. */
 export function expectTask(name: string, weight = 1) {
   if (!state().tasks.has(name)) loadTask(name, weight);
-}
-
-/** Compito che si chiude quando la promessa finisce, bene o male. */
-export function trackPromise(
-  name: string,
-  promise: Promise<unknown>,
-  weight = 1,
-) {
-  const task = loadTask(name, weight);
-  promise.then(task.done, (error) => {
-    console.warn(`Caricamento: "${name}" non è andato a buon fine`, error);
-    task.done();
-  });
-  return task;
 }
 
 /** Media pesata di tutti i compiti aperti, 0..1 */

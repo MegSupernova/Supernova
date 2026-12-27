@@ -1,21 +1,15 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import letters from "./letters.json";
 
 /*
- * Cassetta degli attrezzi del mondo: materiali, forme morbide e lettere 3D.
+ * Cassetta degli attrezzi del mondo: materiali e forme morbide.
  * Tutto è procedurale (nessun modello da scaricare) e ha lo stesso trattamento:
  * spigoli smussati, superfici opache come argilla, pochi accenti lucidi.
  */
 
-type GlyphCommand = (string | number)[];
-const GLYPHS = letters as unknown as Record<
-  string,
-  { w: number; d: GlyphCommand[] }
->;
-/** Altezza delle maiuscole (em) */
-export const CAP_HEIGHT = 0.7;
+/** Lascia respirare la pagina tra un pezzo di mondo e l'altro: mai un blocco lungo */
+export const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
 
 export const clay = (
   color: string,
@@ -110,55 +104,6 @@ export function merge(list: THREE.BufferGeometry[]) {
   const out = mergeGeometries(flat);
   for (const g of new Set([...list, ...flat])) g.dispose();
   return out;
-}
-
-function glyphShapes(char: string, size: number) {
-  const path = new THREE.ShapePath();
-  for (const [op, ...raw] of GLYPHS[char].d) {
-    const p = (raw as number[]).map((v) => v * size);
-    if (op === "M") path.moveTo(p[0], p[1]);
-    else if (op === "L") path.lineTo(p[0], p[1]);
-    else if (op === "Q") path.quadraticCurveTo(p[0], p[1], p[2], p[3]);
-    else if (op === "C") path.bezierCurveTo(p[0], p[1], p[2], p[3], p[4], p[5]);
-  }
-  return path.toShapes();
-}
-
-export interface Letter {
-  char: string;
-  /** null dove la lettera la disegna qualcun altro (il pupino) */
-  geometry: THREE.BufferGeometry | null;
-  /** inizio e larghezza della lettera, col testo centrato in 0 */
-  x: number;
-  width: number;
-}
-
-/** Lettere estruse (MuseoModerno ExtraBold), testo centrato, base a y = 0 */
-export function letters3d(
-  text: string,
-  size: number,
-  depth: number,
-  bevel: number,
-  { tracking = 0, skip = -1, curveSegments = 10 } = {},
-): Letter[] {
-  const chars = [...text];
-  const widths = chars.map((c) => GLYPHS[c].w * size);
-  const total =
-    widths.reduce((a, b) => a + b, 0) + tracking * (text.length - 1);
-  let x = -total / 2;
-  return chars.map((char, i) => {
-    const letter: Letter = {
-      char,
-      geometry:
-        i === skip
-          ? null
-          : extrude(glyphShapes(char, size), depth, bevel, curveSegments),
-      x,
-      width: widths[i],
-    };
-    x += widths[i] + tracking;
-    return letter;
-  });
 }
 
 /** Istanze da una lista di trasformazioni (e colori) */

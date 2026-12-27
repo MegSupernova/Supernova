@@ -1,0 +1,160 @@
+// Misure dal video di riferimento (1280×720): immagine 4:5 larga il 34% e alta il 76% dello
+// schermo, 21 px tra immagine e bordino, testi fermi poco sopra la metà.
+.WorkBand {
+  --frame: min(34.3vw, 61svh);
+  --gap: clamp(1rem, 2.9svh, 1.6rem);
+
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: var(--gap) 0;
+  overflow: clip; // è la finestra dei testi, e clip lascia lavorare sticky
+  color: var(--clr-ink);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+
+  // il bordino tra un progetto e l'altro
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 var(--space-page) auto;
+    height: 1px;
+    background: var(--clr-line);
+  }
+
+  &:focus-visible {
+    outline-offset: -6px;
+    border-radius: var(--radius);
+  }
+
+  // più alta della fascia di uno schermo sopra e sotto: i testi non toccano mai la fine
+  &__Window {
+    position: absolute;
+    inset: -100svh var(--space-page);
+    pointer-events: none;
+  }
+
+  &__Texts {
+    position: sticky;
+    top: 44svh;
+    display: grid;
+    grid-template-columns: 1fr var(--frame) 1fr;
+    align-items: start;
+  }
+
+  &__Title {
+    padding-right: 1.5rem;
+    font-family: var(--ff-display);
+    font-size: clamp(1.4rem, 3.1vw, 3.25rem);
+    font-weight: var(--fw-semibold);
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+
+  &__Number {
+    color: var(--clr-ink-soft);
+    font-weight: var(--fw-regular);
+  }
+
+  &__Short {
+    grid-column: 3;
+    max-width: 17rem;
+    margin-left: clamp(1.5rem, 6vw, 6.5rem);
+    font-size: var(--fs-300);
+    line-height: 1.4;
+  }
+
+  &__Frame {
+    position: relative;
+    width: var(--frame);
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: var(--clr-line);
+    transform: scale(var(--scale, 1));
+    transform-origin: 50% var(--from, 0%);
+    will-change: transform; // cambia a ogni scatto di scroll: l'immagine non si ridisegna
+  }
+
+  &__Image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: scale 0.9s var(--ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover &__Image {
+      scale: 1.04;
+    }
+  }
+
+  &__Hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  // in fondo a un progetto la fascia si affaccia sotto alla metà dello schermo: i testi stanno in
+  // cima a lei, o non si vedrebbero
+  @media (width >= 768px) {
+    &--Next &__Window {
+      inset-block: var(--gap) 0;
+    }
+  }
+
+  // telefono e tablet verticale: non c'è posto ai lati, i testi scorrono con l'immagine
+  @media (width < 768px) {
+    --gap: 1.5rem;
+
+    padding: var(--gap) var(--space-page) 2.5rem;
+
+    &__Window,
+    &__Texts {
+      display: contents;
+    }
+
+    &__Title {
+      order: 1;
+      justify-self: start;
+      margin-bottom: 1rem;
+      padding: 0;
+      font-size: var(--fs-700);
+    }
+
+    &__Frame {
+      order: 2;
+      width: 100%;
+      max-height: 70svh;
+    }
+
+    &__Short {
+      order: 3;
+      grid-column: 1;
+      justify-self: start;
+      max-width: 24rem;
+      margin: 1rem 0 0;
+      font-size: var(--fs-400);
+    }
+  }
+
+  // aspettano di entrare, o stanno per essere raggiunti dal bordino (Works.client.ts)
+  &[data-texts="off"] &__Title,
+  &[data-texts="off"] &__Short {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__Image {
+      transition: none;
+    }
+
+    &:hover &__Image {
+      scale: none;
+    }
+  }
+}

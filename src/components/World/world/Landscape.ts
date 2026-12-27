@@ -215,61 +215,39 @@ export function createLandscape(
       ),
     ),
   );
-  const mountainMesh = new THREE.Mesh(
-    mountains,
-    new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 1,
-      side: THREE.DoubleSide,
-      envMapIntensity: 0.8,
-    }),
-  );
+  const rock = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 1,
+    side: THREE.DoubleSide,
+    envMapIntensity: 0.8,
+  });
+  // la neve si decide per pixel: coi colori dei vertici il bordo verrebbe sfocato
+  rock.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLand;")
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvLand = position;",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLand;")
+      .replace(
+        "#include <color_fragment>",
+        /* glsl */ `#include <color_fragment>
+        float far = length(vLand.xz);
+        // solo le due quinte più alte, ognuna con la sua quota
+        if (far > 78.0) {
+          float a = atan(vLand.x, -vLand.z) * (far > 108.0 ? 1.35 : 1.0);
+          float line = far > 108.0 ? 19.6 : 14.9;
+          // lingue di neve che scendono nei canaloni
+          line += 0.75 * sin(a * 74.0) + 0.45 * sin(a * 131.0 + 1.7) + 0.2 * sin(a * 290.0);
+          float snow = smoothstep(-0.12, 0.12, vLand.y - line);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0), snow * 0.94);
+        }`,
+      );
+  };
+  const mountainMesh = new THREE.Mesh(mountains, rock);
   group.add(mountainMesh);
-
-  /* ---------- boschetti sulle prime colline: chiome piccole, una sola geometria ---------- */
-  const copse = new THREE.InstancedMesh(
-    join(
-      (
-        [
-          [0, 0.15, 0, 1],
-          [-0.75, -0.15, 0.25, 0.66],
-          [0.72, -0.1, 0.2, 0.74],
-          [0.2, 0.75, 0.1, 0.62],
-        ] as const
-      ).map(([x, y, z, r]) => {
-        const g = new THREE.IcosahedronGeometry(r, 2);
-        g.translate(x, y, z);
-        return solid(g, (px, py) => {
-          const k = 0.7 + 0.3 * smooth(-0.8, 1.1, py - px * 0.3);
-          return [k, k, k];
-        });
-      }),
-    ),
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
-    lowPower ? 70 : 150,
-  );
-  const o = new THREE.Object3D();
-  const color = new THREE.Color();
-  for (let i = 0; i < copse.count; i++) {
-    // a boschetti stretti e ben piantati: una chioma sola sul pendio sembra sospesa
-    const seat = Math.floor(i / 6);
-    const base = random(seat * 7 + 3);
-    const far = base() > 0.62;
-    const ridge = RIDGES[far ? 1 : 0];
-    const deg = -108 + base() * 98 + (rnd() - 0.5) * (far ? 1.5 : 2);
-    const v = 0.24 + base() * 0.5 + (rnd() - 0.5) * 0.05;
-    const [x, y, z] = ridgePoint(ridge, deg, v);
-    const s = (far ? 0.62 : 0.46) * (0.6 + rnd() * 0.7);
-    const tall = rnd() > 0.75 ? 1.45 : 0.92;
-    o.position.set(x, y - s * tall * 0.1, z);
-    o.scale.set(s, s * tall, s);
-    o.rotation.y = rnd() * 6;
-    o.updateMatrix();
-    copse.setMatrixAt(i, o.matrix);
-    color.set(["#5fa57c", "#79b982", "#94cb8a", "#6aae92"][i % 4]);
-    copse.setColorAt(i, color.lerp(haze, ridge.fade + 0.05));
-  }
-  group.add(copse);
 
   /* ---------- mare ---------- */
   const seaGeo = new THREE.PlaneGeometry(
@@ -422,6 +400,7 @@ export function createLandscape(
   group.add(brook);
 
   /* ---------- nuvole ---------- */
+  const o = new THREE.Object3D();
   const cloudMat = new THREE.ShaderMaterial({
     name: "nuvole",
     uniforms: {

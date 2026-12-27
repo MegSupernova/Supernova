@@ -248,117 +248,6 @@ export function tulip(open: number) {
   return join(parts);
 }
 
-/** Fiore a petali larghi, rivolto verso chi guarda. `rings` giri di petali */
-export function bigFlower(petals: number, rings: number, pointed: boolean) {
-  const parts = [
-    stem(0.8, 0.05, 0.02),
-    ...[0.4, 2.9, 4.6].map((a, i) =>
-      move(archedLeaf(0.16, 1.5, 0.12, "#3f8f6a", "#7cc088", 8), {
-        p: [0.01, 0.06 + i * 0.13, 0],
-        r: [0, a, 0],
-        s: 0.4 - i * 0.04,
-      }),
-    ),
-  ];
-  const head: THREE.BufferGeometry[] = [];
-  for (let ring = 0; ring < rings; ring++) {
-    const len = 0.31 * (1 - ring * 0.25);
-    const rise = 0.12 + ring * 0.32;
-    const n = petals;
-    for (let k = 0; k < n; k++) {
-      const a = ((k + ring * 0.5) / n) * TAU;
-      const w = (pointed ? 1 : 1.42) * ((len * Math.PI) / n) * 1.02;
-      head.push(
-        sheet(
-          6,
-          4,
-          (u, v) => {
-            const shape = pointed
-              ? Math.sin(Math.PI * (0.1 + 0.88 * u)) ** 0.8
-              : Math.sin(Math.PI * (0.1 + 0.62 * u ** 1.1)) *
-                (u > 0.98 ? 0.86 : 1);
-            const d = 0.03 + u * len * (pointed ? 1 : 1 - 0.1 * v ** 4 * u);
-            const y =
-              rise * u * len +
-              0.05 * Math.sin(u * Math.PI) -
-              0.05 * u * u +
-              0.03 * v * v * u +
-              ring * 0.018;
-            const s = v * w * shape;
-            return [
-              Math.cos(a) * d - Math.sin(a) * s,
-              y,
-              Math.sin(a) * d + Math.cos(a) * s,
-            ];
-          },
-          (u, v) => {
-            // gola più scura, nervatura chiara
-            const t = 0.62 + 0.38 * Math.min(1, u * 1.8) + 0.08 * (1 - v * v);
-            return [t, t * (0.9 + 0.1 * u), t];
-          },
-          1,
-        ),
-      );
-    }
-  }
-  const heart = new THREE.SphereGeometry(0.075, 14, 8);
-  heart.scale(1, 0.7, 1);
-  heart.translate(0, 0.045 + (rings - 1) * 0.02, 0);
-  head.push(
-    solid(heart, (x, y, z) =>
-      blend(
-        "#e08a2e",
-        "#ffd957",
-        y * 9 + Math.sin(x * 190) * Math.sin(z * 190) * 0.4,
-      ),
-    ),
-  );
-  parts.push(move(join(head), { p: [0.05, 0.8, 0], r: [0.75, 0, 0] }));
-  return join(parts);
-}
-
-/** Spiga di campanelle: più fitte e piccole verso la punta */
-export function bellSpire() {
-  const parts = [
-    stem(1, 0.05, 0.018),
-    ...[0, 1, 2, 3].map((k) =>
-      move(archedLeaf(0.11, 1.7, 0.08, "#4a9a78", "#93cf93", 8), {
-        r: [0, k * 1.6 + 0.4, 0],
-        s: 0.42,
-      }),
-    ),
-  ];
-  const n = 17;
-  for (let k = 0; k < n; k++) {
-    const t = k / (n - 1);
-    const a = k * 2.4;
-    const s = 0.125 * (1 - t * 0.68);
-    const bell = sheet(
-      5,
-      8,
-      (u, v) => {
-        const r = 0.18 + 0.32 * Math.sin(u * 1.5) + 0.22 * u ** 4;
-        const b = v * Math.PI;
-        const lobe = 1 + 0.14 * u ** 3 * Math.cos(b * 5);
-        return [Math.cos(b) * r * lobe, -u * 1.15, Math.sin(b) * r * lobe];
-      },
-      (u) => {
-        const c = 0.72 + 0.34 * u;
-        return [c, c, c];
-      },
-      1,
-    );
-    parts.push(
-      move(bell, {
-        p: [0.03 + Math.sin(a) * 0.035, 0.42 + t * 0.6, Math.cos(a) * 0.035],
-        r: [-0.95 + t * 0.4, a, 0],
-        s,
-      }),
-    );
-  }
-  return join(parts);
-}
-
 /** Fogliolina delle chiome: a cucchiaio, punta verso y+, dorso verso z+ */
 export const canopyLeaf = () =>
   sheet(
@@ -374,6 +263,58 @@ export const canopyLeaf = () =>
     },
     1,
   );
+
+/* ---------- rampicanti delle porte ---------- */
+
+/** Foglia d'edera: tre lobi, punta verso y+, dorso verso z+ */
+export const ivyLeaf = () =>
+  sheet(
+    5,
+    2,
+    (u, v) => {
+      const w = [0.12, 0.46, 0.34, 0.26, 0.14, 0][Math.round(u * 5)];
+      return [v * w, u * 0.95 - 0.25, 0.1 * Math.sin(u * 2.8) - 0.09 * v * v];
+    },
+    (u, v) => {
+      const k = 0.82 + 0.14 * u + (v === 0 ? 0.12 : 0);
+      return [k, k, k * 0.94];
+    },
+    1,
+  );
+
+/** Buganvillea: tre brattee larghe attorno a un cuore chiaro, aperta verso y+ */
+export function bougainvillea() {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * TAU;
+    parts.push(
+      sheet(
+        3,
+        2,
+        (u, v) => {
+          const w = v * 0.34 * Math.sin(Math.PI * (0.08 + 0.86 * u)) ** 0.8;
+          const d = u * 0.62;
+          return [
+            Math.cos(a) * d - Math.sin(a) * w,
+            0.34 * u - 0.2 * u * u + 0.1 * v * v,
+            Math.sin(a) * d + Math.cos(a) * w,
+          ];
+        },
+        (u, v) => {
+          const t = 0.74 + 0.26 * u + (v === 0 ? 0.08 : 0);
+          return [t, t, t];
+        },
+        1,
+      ),
+    );
+  }
+  parts.push(
+    solid(new THREE.IcosahedronGeometry(0.07, 0).translate(0, 0.1, 0), () =>
+      blend("#fff3c4", "#fff3c4", 0),
+    ),
+  );
+  return join(parts);
+}
 
 /* ---------- margherita e aromatiche (base a y = 0) ---------- */
 
@@ -440,83 +381,6 @@ export function daisy() {
     ),
   );
   parts.push(move(join(head), { p: [0.04, 0.9, 0], r: [0.6, 0, 0] }));
-  return join(parts);
-}
-
-/** Punto su una linea che parte dal centro, sale e si apre: `out` quanto si allarga */
-const fan = (a: number, out: number, h: number, t: number): V3 => [
-  Math.cos(a) * out * (0.18 + 0.82 * t ** 1.25),
-  h * t ** 0.92,
-  Math.sin(a) * out * (0.18 + 0.82 * t ** 1.25),
-];
-
-/**
- * Lavanda: cuscino tondo di foglie sottili grigio argento, da cui escono steli dritti
- * con la spiga viola a verticilli (più stretta in cima, un anello staccato sotto).
- */
-export function lavender(rich: boolean) {
-  const d = dice(77);
-  const parts: THREE.BufferGeometry[] = [];
-  const leafs = rich ? 210 : 100;
-  for (let i = 0; i < leafs; i++) {
-    const t = (i + 0.5) / leafs;
-    parts.push(
-      move(archedLeaf(0.036, 0.9, 0, "#6f9c7c", "#b4d0b0", 3), {
-        p: [Math.cos(i * 2.4) * 0.12 * t, 0, Math.sin(i * 2.4) * 0.12 * t],
-        r: [0.25 + t * 0.62, i * 2.39996 + d() * 0.5, 0],
-        s: 0.42 + d() * 0.3,
-      }),
-    );
-  }
-  const spikes = rich ? 44 : 26;
-  for (let i = 0; i < spikes; i++) {
-    const t = Math.sqrt((i + 0.5) / spikes);
-    const a = i * 2.39996 + d() * 0.4;
-    const out = 0.52 * t;
-    const h = (1 - 0.3 * t * t) * (0.86 + d() * 0.2);
-    // stelo: un filo a sezione triangolare
-    parts.push(
-      solid(
-        new THREE.TubeGeometry(
-          new THREE.CatmullRomCurve3(
-            [0, 0.5, 1].map((k) => new THREE.Vector3(...fan(a, out, h, k))),
-          ),
-          3,
-          0.0075,
-          3,
-        ),
-        (_x, y) => blend("#7c9f80", "#a9c39b", y),
-      ),
-    );
-    // spiga: corone di fiorellini, la prima staccata
-    const rows = 7;
-    for (let k = 0; k < rows; k++) {
-      const u = k ? 0.74 + 0.27 * (k / (rows - 1)) : 0.68;
-      const [x, y, z] = fan(a, out, h, u);
-      const r = (k ? 0.047 : 0.034) * (1 - 0.6 * (k / rows) ** 1.7);
-      const g = new THREE.IcosahedronGeometry(1, rich ? 1 : 0);
-      const p = g.getAttribute("position");
-      for (let q = 0; q < p.count; q++) {
-        // bordo a petali
-        const w =
-          1 + 0.22 * Math.cos(Math.atan2(p.getZ(q), p.getX(q)) * 5 + k * 1.3);
-        p.setXYZ(q, p.getX(q) * w, p.getY(q) * 0.82, p.getZ(q) * w);
-      }
-      parts.push(
-        move(
-          solid(
-            g,
-            (_x, py) => {
-              const c = 0.68 + 0.3 * (py * 0.5 + 0.5) + 0.1 * (k / rows);
-              return [c, c * 0.97, c];
-            },
-            1,
-          ),
-          { p: [x, y, z], r: [0, k * 0.7, 0], s: r },
-        ),
-      );
-    }
-  }
   return join(parts);
 }
 

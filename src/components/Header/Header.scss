@@ -1,5 +1,6 @@
 // Header fisso: tre colonne su desktop (audio | nome | menu),
-// su mobile il nome a sinistra, poi il menu, l'audio e la pausa a destra.
+// su mobile il nome a sinistra, poi il menu e l'audio a destra.
+// In basso a sinistra, da sola, la pausa delle animazioni.
 .Header {
   position: fixed;
   inset: 0 0 auto;
@@ -16,13 +17,13 @@
 
   &__Inner {
     display: grid;
-    grid-template-columns: auto 1fr auto auto;
-    grid-template-areas: "brand nav sound motion";
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "brand nav sound";
     align-items: center;
     gap: 0.5rem;
     padding: 1rem var(--space-page);
 
-    // telefoni stretti: tutto in una riga anche con la pausa
+    // telefoni stretti: tutto in una riga
     @media (width < 360px) {
       gap: 0.25rem;
       padding-inline: 0.75rem;
@@ -42,39 +43,44 @@
 
   &__Sound {
     grid-area: sound;
-    justify-self: end;
-
-    @media (width >= 768px) {
-      justify-self: start;
-    }
+    justify-self: start;
+    gap: 0.625rem;
   }
 
-  // pausa delle animazioni: accanto all'audio, da desktop in basso a sinistra
+  // la pausa delle animazioni sta nell'angolo, grande come l'audio e sotto di lui. È sopra a
+  // prato, mare e immagini: cerchio e scritta hanno il fondo bianco, o non si vedrebbero
   &__Motion {
-    grid-area: motion;
-    margin-left: -0.375rem;
+    position: fixed;
+    left: var(--space-page);
+    bottom: var(--dock);
+    pointer-events: auto;
 
-    @media (width >= 768px) {
-      position: fixed;
-      left: calc(var(--space-page) - 0.125rem);
-      bottom: clamp(1rem, 3svh, 2rem);
-      margin: 0;
+    .Toggle__Icon {
+      border-radius: 50%;
+      background: var(--clr-surface);
     }
 
-    // tablet in verticale: in basso c'è il pannello dei contatti, torna accanto all'audio
-    @media (width >= 768px) and (orientation: portrait) {
-      position: static;
-      grid-area: sound;
-      justify-self: start;
-      margin-left: 2.5rem;
+    .Toggle__Label {
+      position: absolute;
+      left: calc(100% + 0.5rem);
+      padding: 0.35rem 0.75rem;
+      border-radius: 99rem;
+      background: var(--clr-surface);
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity var(--duration) var(--ease-out);
+      pointer-events: none;
     }
-  }
 
-  // uno accanto all'altro: senza scritta, come sul telefono
-  @media (width >= 768px) and (orientation: portrait) {
-    &__Sound .Toggle__Label,
-    &__Motion .Toggle__Label {
-      display: none;
+    &:focus-visible .Toggle__Label {
+      opacity: 1;
+    }
+
+    // col dito `:hover` resta acceso dopo il tocco
+    @media (hover: hover) and (pointer: fine) {
+      &:hover .Toggle__Label {
+        opacity: 1;
+      }
     }
   }
 
@@ -115,14 +121,6 @@
       }
     }
 
-    // durante il preloader (e mentre si apre) è da solo: al centro anche sui telefoni
-    :root.is-preloading &,
-    :root:has(.Preloader.is-leaving) & {
-      grid-row: 1;
-      grid-column: 1 / -1;
-      justify-self: center;
-    }
-
     :root.is-preloading & {
       // entrata: sale da sotto un taglio, mentre il caricamento parte
       animation: header-brand-in 1s var(--ease-out) 0.15s both;
@@ -131,6 +129,14 @@
         animation-name: header-brand-fade;
         animation-duration: 0.5s;
       }
+    }
+
+    // durante il preloader (e mentre si apre) è da solo: al centro anche sui telefoni
+    :root.is-preloading &,
+    :root:has(.Preloader.is-leaving) & {
+      grid-row: 1;
+      grid-column: 1 / -1;
+      justify-self: center;
     }
   }
 
@@ -142,6 +148,9 @@
   &__List {
     display: flex;
     gap: 0.625rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 
     // spazio per il pallino accanto alla voce
     @media (width >= 375px) {
@@ -152,9 +161,6 @@
     @media (width < 360px) {
       gap: 0.375rem;
     }
-    margin: 0;
-    padding: 0;
-    list-style: none;
 
     @media (width >= 768px) {
       gap: 1.75rem;
@@ -174,7 +180,7 @@
       width: 0.25rem;
       height: 0.25rem;
       border-radius: 50%;
-      background: var(--clr-lilac);
+      background: var(--clr-violet);
       translate: 0 -50%;
       scale: 0;
       transition: scale 0.5s var(--ease-out);

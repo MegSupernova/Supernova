@@ -9,27 +9,44 @@
     "astro": "astro",
     "create:component": "node src/scripts/createComponent.js",
     "check": "astro check",
-    "lint": "biome lint ./src",
+    "lint": "biome lint src tests scripts",
     "format": "biome format --write ./src",
-    "ci": "biome ci ./src && astro check"
+    "ci": "biome ci src tests scripts playwright.config.ts vitest.config.ts && astro check",
+    "typecheck": "astro check",
+    "test": "npm run test:unit && npm run build && npm run test:build && npm run test:e2e",
+    "test:unit": "vitest run --project unit",
+    "test:build": "vitest run --project build",
+    "test:e2e": "playwright test",
+    "test:a11y": "playwright test accessibilita",
+    "audit:deps": "npm audit --audit-level=critical",
+    "perf": "node scripts/perf.mjs",
+    "test:e2e:ci": "E2E_SOFTWARE=1 playwright test --grep '@browser|senza WebGL|non si scarica|preloader senza'"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/museomoderno": "^5.3.1",
-    "astro": "^5.3.0",
+    "astro": "^7.5.3",
     "gsap": "^3.13.0",
     "lenis": "^1.3.14",
     "sass": "^1.85.0",
-    "sharp": "^0.33.5",
+    "sharp": "^0.35.6",
     "three": "^0.187.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@biomejs/biome": "^2.6.11",
+    "@playwright/test": "1.62.0",
     "@types/three": "^0.187.0",
     "axe-core": "^4.14.1",
     "typescript": "^5.9.3",
-    "uqr": "^0.1.3"
+    "uqr": "^0.1.3",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "svgo": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0"
+    }
   }
 }

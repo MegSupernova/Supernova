@@ -47,7 +47,8 @@ export function createContactPanel(panel: HTMLElement) {
   });
 
   return {
-    open() {
+    /** `quick`: dal menu, un po' più svelto */
+    open(quick = false) {
       reset();
       if (still.matches) return;
       line = gsap.timeline().fromTo(
@@ -73,6 +74,7 @@ export function createContactPanel(panel: HTMLElement) {
         social = next;
         line?.add(revealLine(row).timeScale(PACE), at);
       });
+      if (quick) line.timeScale(1.5);
     },
     /** Si richiude come si è aperto; la promessa si compie a pannello chiuso */
     close() {

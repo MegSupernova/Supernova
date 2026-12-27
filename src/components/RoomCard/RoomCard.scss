@@ -1,0 +1,163 @@
+.RoomCard {
+  --pad: 1.5rem;
+
+  position: fixed;
+  inset: 0 auto auto 0; // il posto accanto all'oggetto lo dà lo script
+  width: 21rem;
+  max-width: none;
+  max-height: calc(100svh - 6rem);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--clr-surface);
+  color: var(--clr-ink);
+  box-shadow: 0 1.25rem 3rem color-mix(in srgb, var(--clr-ink) 22%, transparent);
+  pointer-events: auto; // il mondo intorno lascia passare i clic
+
+  &::backdrop {
+    background: none;
+  }
+
+  &__Box {
+    padding: 0 var(--pad) var(--pad);
+  }
+
+  // la X resta a portata anche scorrendo il testo
+  &__Bar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: flex-end;
+    height: 0;
+    margin-right: calc(var(--pad) * -1);
+  }
+
+  &__Close {
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: 0.75rem 0.75rem 0 0;
+    padding: 0.5rem;
+    border: 0;
+    border-radius: 50%;
+    background: var(--clr-surface);
+    color: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    &:focus-visible {
+      outline-offset: -2px;
+      border-radius: 50%;
+    }
+  }
+
+  // stesso tratto degli interruttori (Toggle)
+  &__Icon {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    stroke: currentColor;
+    stroke-linecap: round;
+    transition: rotate 0.5s var(--ease-out);
+  }
+
+  &__Circle {
+    opacity: 0.4;
+    transition: opacity 0.4s var(--ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &__Close:hover &__Icon {
+      rotate: 90deg;
+    }
+
+    &__Close:hover &__Circle {
+      opacity: 1;
+    }
+  }
+
+  &__Title {
+    padding: 1.25rem 2.5rem 0 0;
+    font-family: var(--ff-display);
+    font-size: var(--fs-600);
+    font-weight: var(--fw-bold);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+
+  &__Subtitle {
+    margin-top: 0.25rem;
+    color: var(--clr-ink-soft);
+    font-size: var(--fs-300);
+  }
+
+  &__Body {
+    display: grid;
+    justify-items: start;
+    gap: 1.25rem;
+    margin-top: 1rem;
+    font-size: var(--fs-300);
+    line-height: 1.55;
+
+    li {
+      line-height: 1.35;
+    }
+
+    ul {
+      display: grid;
+      gap: 0.5rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+
+  // riga piccola sotto a una voce (l'autore di un libro)
+  &__Note {
+    display: block;
+    color: var(--clr-ink-soft);
+    font-size: var(--fs-100);
+    line-height: 1.4;
+  }
+
+  // telefono (anche in orizzontale): tutta la pagina
+  @media (width < 768px), (height <= 560px) {
+    --pad: var(--space-page);
+
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+
+    &__Title {
+      padding-top: 4.5rem;
+      font-size: var(--fs-700);
+    }
+
+    &__Subtitle,
+    &__Body {
+      font-size: var(--fs-400);
+    }
+
+    &__Body {
+      margin-top: 1.75rem;
+
+      ul {
+        gap: 0.75rem;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__Icon,
+    &__Circle {
+      transition: none;
+    }
+  }
+}

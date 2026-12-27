@@ -1,12 +1,7 @@
-import { existsSync, mkdir, writeFile } from "fs";
-import { dirname, join } from "path";
-import { fileURLToPath } from "url";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-// Converti __dirname per ESM
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-const COMPONENTS_DIR = join(__dirname, "../components");
+const COMPONENTS_DIR = join(import.meta.dirname, "../components");
 
 const getComponentTemplate = (name) => `---
 import "./${name}.scss";
@@ -44,45 +39,29 @@ const getTsClientTemplate = (name) => `
 export function setupClient${name}() {}
 `;
 
-const createComponent = async (name) => {
-  if (!name) {
-    console.error("❌ Errore: Devi specificare il nome del componente!");
-    process.exit(1);
-  }
-
-  const componentDir = join(COMPONENTS_DIR, name);
-
-  if (existsSync(componentDir)) {
-    console.error(`❌ Errore: Il componente "${name}" esiste già!`);
-    process.exit(1);
-  }
-
-  mkdir(componentDir, { recursive: true }, (err) => {
-    if (err) throw err;
-
-    writeFile(
-      join(componentDir, `${name}.astro`),
-      getComponentTemplate(name),
-      () => {},
-    );
-    writeFile(
-      join(componentDir, `${name}.scss`),
-      getScssTemplate(name),
-      () => {},
-    );
-    writeFile(join(componentDir, `${name}.ts`), getTsTemplate(name), () => {});
-    writeFile(
-      join(componentDir, `${name}.client.ts`),
-      getTsClientTemplate(name),
-      () => {},
-    );
-
-    console.log(
-      `✅ Componente "${name}" creato con successo in src/components/${name}`,
-    );
-  });
+const fail = (message) => {
+  console.error(`❌ Errore: ${message}`);
+  process.exit(1);
 };
 
-// Esegui lo script con: `node scripts/createComponent.js NomeComponente`
-const componentName = process.argv[2];
-createComponent(componentName);
+const createComponent = (name) => {
+  if (!name) fail("devi specificare il nome del componente!");
+  // il nome diventa una cartella e una funzione
+  if (!/^[A-Z][A-Za-z0-9]*$/.test(name))
+    fail(`"${name}" non va bene: serve un nome come "MioComponente"`);
+
+  const dir = join(COMPONENTS_DIR, name);
+  if (existsSync(dir)) fail(`il componente "${name}" esiste già!`);
+
+  mkdirSync(dir);
+  const write = (suffix, content) =>
+    writeFileSync(join(dir, `${name}${suffix}`), content);
+  write(".astro", getComponentTemplate(name));
+  write(".scss", getScssTemplate(name));
+  write(".ts", getTsTemplate(name));
+  write(".client.ts", getTsClientTemplate(name));
+  console.log(`✅ Componente "${name}" creato in src/components/${name}`);
+};
+
+// npm run create:component NomeComponente
+createComponent(process.argv[2]);

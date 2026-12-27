@@ -1,4 +1,4 @@
-// Icona dell'audio: linea piatta (spento) o onda che scorre (acceso).
+// Icona dell'audio: linea piatta (spento), onda ferma (acceso) o che scorre (si sente un sottofondo).
 // Cerchio, scritta e passaggio del mouse sono di Toggle.
 .SoundToggle {
   &__Line,
@@ -20,11 +20,14 @@
 
   &.is-on &__Wave {
     opacity: 1;
+  }
+
+  &.is-on.is-playing &__Wave {
     animation-play-state: running;
   }
 
   // pausa delle animazioni (MotionToggle)
-  :root.is-motion-paused &.is-on &__Wave {
+  :root.is-motion-paused &.is-on.is-playing &__Wave {
     animation-play-state: paused;
   }
 

@@ -8,6 +8,7 @@
 const DEPTH: [selector: string, scale: number][] = [
   [".PillButton", 0.92],
   [".Toggle", 0.85],
+  [".RoomCard__Close", 0.85],
   [".Button", 0.88],
 ];
 const DOWN = 120; // ms

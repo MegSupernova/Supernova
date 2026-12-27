@@ -7,10 +7,11 @@ import {
   random,
   smooth,
 } from "./config";
+import type { Breeze } from "./flora";
 import { createGarden } from "./Garden";
 import { createGrass } from "./GrassSystem";
 import { footprints, planFor } from "./gardenPlan";
-import { box, clay, disposeTree, instances } from "./kit";
+import { box, breathe, clay, disposeTree, instances } from "./kit";
 import {
   createLandscape,
   HAZE,
@@ -40,6 +41,8 @@ const noise = (x: number, z: number) =>
 
 export interface Environment {
   group: THREE.Group;
+  /** lo stesso vento muove anche le piante delle porte */
+  breeze: Breeze;
   update: (state: {
     time: number;
     /** altezza del pupo da terra, in raggi del corpo (0 o meno: appoggiato) */
@@ -54,26 +57,30 @@ export interface Environment {
   dispose: () => void;
 }
 
-export function createEnvironment(
+/** Si costruisce a pezzi, con la pagina che respira in mezzo: dietro c'è il preloader che si muove */
+export async function createEnvironment(
   paths: Record<Destination, WorldPath>,
   lowPower: boolean,
-): Environment {
+): Promise<Environment> {
   const group = new THREE.Group();
   const portrait = Math.abs(paths.ciao.place.x) < 5;
   const shift = shoreShift(portrait);
   /** distanza dal bagnasciuga: negativa a terra, positiva in mare */
   const coast = (x: number, z: number) => x - shoreX(z, shift);
   const stream = streamPoints(portrait, shift);
+  const streamBox = new THREE.Box3().setFromPoints(stream).expandByScalar(5);
+  /** distanza dal ruscello; oltre 5 non serve a nessuno sapere quanto */
   const streamFar = (x: number, z: number) => {
-    let d = 1e9;
-    if (z > -14) return d; // il ruscello passa solo dietro a Lavori
-    for (const p of stream) d = Math.min(d, Math.hypot(x - p.x, z - p.z));
-    return d;
+    const { min, max } = streamBox;
+    if (z > -14 || z < min.z || z > max.z || x < min.x || x > max.x) return 1e9;
+    let d2 = 1e18;
+    for (const p of stream) d2 = Math.min(d2, (x - p.x) ** 2 + (z - p.z) ** 2);
+    return Math.sqrt(d2);
   };
 
   /* ---------- strade: distanza dalla linea di mezzo ---------- */
   const near = (x: number, z: number) => {
-    let best = 1e9;
+    let best = 1e18; // al quadrato: la radice si fa una volta sola, alla fine
     let which = 0;
     DESTINATIONS.forEach((dest, i) => {
       const p = paths[dest].outside;
@@ -87,14 +94,14 @@ export function createEnvironment(
           0,
           1,
         );
-        const d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+        const d = (x - a.x - dx * t) ** 2 + (z - a.z - dz * t) ** 2;
         if (d < best) {
           best = d;
           which = i;
         }
       }
     });
-    return { d: best, which };
+    return { d: Math.sqrt(best), which };
   };
   /** 1 sulla strada, 0 nel prato; la larghezza varia un po' lungo il percorso */
   const pathAmount = (x: number, z: number, d: number) => {
@@ -123,6 +130,7 @@ export function createEnvironment(
   const data = new Uint8Array(MASK * MASK * 4);
   const amount = new Float32Array(MASK * MASK);
   for (let j = 0; j < MASK; j++) {
+    if (j % 64 === 0) await breathe();
     for (let i = 0; i < MASK; i++) {
       const x = ((i + 0.5) / MASK - 0.5) * SIZE;
       const z = ((j + 0.5) / MASK - 0.5) * SIZE + CENTER_Z;
@@ -193,6 +201,7 @@ export function createEnvironment(
   };
 
   /* ---------- terreno ---------- */
+  await breathe();
   // maglia fitta dove ci sono strade e portali, sempre più larga verso le colline
   const inner = lowPower ? 60 : 110;
   const outer = lowPower ? 14 : 24;
@@ -299,6 +308,7 @@ export function createEnvironment(
   group.add(ground);
 
   /* ---------- erba ---------- */
+  await breathe();
   const plan = planFor(portrait);
   const beds = footprints(plan);
   const grass = createGrass(
@@ -363,17 +373,18 @@ export function createEnvironment(
 
   /* ---------- giardino e panorama ---------- */
   const breeze = { uTime: grass.uniforms.uTime, uWind: grass.uniforms.uWind };
-  const garden = createGarden(
+  await breathe();
+  const garden = await createGarden(
     { portrait, lowPower },
     plan,
     {
       height,
       coast,
-      paths,
       open: (x, z) => amountAt(x, z) < 0.05 && !clearing(x, z),
     },
     breeze,
   );
+  await breathe();
   const landscape = createLandscape(
     { portrait, shift, lowPower },
     stream,
@@ -387,6 +398,7 @@ export function createEnvironment(
   let gustPower = 0;
   return {
     group,
+    breeze,
     update({ time, gap, pupo, selected, dt, still, paused }) {
       // ombra: sfuma con la quota; erba piegata solo quando la tocca davvero
       const shade = Math.exp(-0.9 * Math.max(0, gap));

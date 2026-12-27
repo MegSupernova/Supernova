@@ -39,7 +39,7 @@ export function createCameraController(layout: () => WorldLayout) {
   const wide = newPose();
   const chase = newPose();
   const room = newPose();
-  const pan = new THREE.Vector2();
+  let pan = 0;
   let inRoom = 0;
 
   const blend = (a: CameraPose, b: CameraPose, t: number) => {
@@ -74,13 +74,7 @@ export function createCameraController(layout: () => WorldLayout) {
       const { dt, s, path, view } = state;
       const l = layout();
       const pick = state.selected ? l.portals[state.selected] : null;
-      pan.x = THREE.MathUtils.damp(
-        pan.x,
-        pick && !state.still ? pick.x : 0,
-        3,
-        dt,
-      );
-      pan.y = THREE.MathUtils.damp(pan.y, pick && !state.still ? 1 : 0, 3, dt);
+      pan = THREE.MathUtils.damp(pan, pick && !state.still ? pick.x : 0, 3, dt);
       // schermi meno larghi del previsto: la camera arretra finché ci stanno i tre portali
       const back = l.portrait
         ? clamp((0.52 / state.aspect - 1) * 17, -6, 9)
@@ -89,9 +83,8 @@ export function createCameraController(layout: () => WorldLayout) {
       wide.pos.z += back;
       wide.pos.y += back * 0.22;
       wide.target.set(...l.camera.target);
-      wide.pos.x += pan.x * 0.06;
-      wide.pos.z -= pan.y * 0.5;
-      wide.target.x += pan.x * 0.08;
+      wide.pos.x += pan * 0.06;
+      wide.target.x += pan * 0.08;
       wide.fov = l.camera.fov;
 
       pose.pos.copy(wide.pos);
@@ -114,7 +107,8 @@ export function createCameraController(layout: () => WorldLayout) {
           room.target.set(t.x, view.target[1], t.z);
           // stanza su schermi stretti: più campo, non più distanza
           room.fov = clamp(
-            view.fov * (l.portrait ? Math.max(1, 0.5 / state.aspect) : 1),
+            view.fov *
+              (l.portrait ? Math.max(1, (view.fit ?? 0.5) / state.aspect) : 1),
             30,
             72,
           );

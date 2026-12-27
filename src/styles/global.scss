@@ -62,6 +62,7 @@
 
   // ---- spazi, forme, movimento ----
   --space-page: clamp(1.25rem, 5vw, 5rem);
+  --dock: clamp(1.25rem, 3svh, 2rem); // riga in basso: bottoni, motion e footer poggiano tutti qui
   --radius: 1.75rem;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }

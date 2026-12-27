@@ -1,0 +1,131 @@
+.Works {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--clr-bg);
+  pointer-events: auto; // il mondo intorno lascia passare i clic
+
+  &[hidden] {
+    display: none;
+  }
+
+  // dalla porta: prima si vede il pupo arrivare davanti alla scritta e la camera fermarsi
+  &.is-fading {
+    background: none; // sotto c'è la stanza, col pupo
+    transition: opacity 0.35s ease;
+
+    &.is-open {
+      transition: opacity 0.15s ease;
+    }
+  }
+
+  // l'elenco, e sopra la pagina di un progetto: scorrono ognuno per conto suo
+  &__Sheet {
+    position: absolute;
+    inset: 0;
+    isolation: isolate; // il titolo di un progetto passa sotto al velo della navbar, non sopra
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  // sotto alla navbar i testi che scorrono non si leggono: ci passa un velo
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 5rem;
+    background: linear-gradient(var(--clr-bg) 55%, transparent);
+    pointer-events: none;
+  }
+
+  &__Intro {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 88svh; // sotto spunta l'immagine del primo progetto
+    padding: 0 var(--space-page);
+
+    // sul telefono prima dell'immagine c'è il titolo
+    @media (width < 768px) {
+      height: calc(100svh - 11rem);
+    }
+  }
+
+  // la tela del pupo, dietro alle lettere. L'altezza la decide lo script
+  &__Intro > canvas {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: none;
+    opacity: 1; // nella hero compare piano: qui c'è già
+    translate: none;
+    transition: none;
+    touch-action: pan-y;
+  }
+
+  &__Title {
+    position: relative;
+    pointer-events: none; // il pupo dietro si accarezza
+    font-family: var(--ff-display);
+    font-size: min(17.2vw, 44svh);
+    font-weight: var(--fw-black);
+    line-height: 1;
+    letter-spacing: -0.045em;
+    white-space: nowrap;
+
+    // focus dato dallo script, non interattivo
+    &:focus {
+      outline: none;
+    }
+  }
+
+  &__Word {
+    display: flex;
+    align-items: baseline;
+    text-transform: uppercase;
+  }
+
+  &__Letter {
+    display: block;
+  }
+
+  // il pupo sta dove starebbe la O, poggiato sulla riga
+  &__O {
+    display: block;
+    width: 0.78em;
+    height: 0.72em;
+
+    .Sticker {
+      --size: 100%;
+
+      width: 1em;
+      margin: -0.15em 0 0 -0.067em; // il centro del pupo è a metà tra la P e la R
+    }
+  }
+
+  &__List {
+    margin: 0;
+    // in fondo l'ultima immagine arriva a metà schermo, e un po' più su
+    // (è alta 1.25 volte --frame di WorkBand)
+    padding: 0 0 calc(56svh - 0.625 * min(34.3vw, 61svh));
+    list-style: none;
+
+    @media (width < 768px) {
+      padding-bottom: 26svh;
+    }
+  }
+
+  // sopra al primo progetto c'è la scritta: niente bordino
+  &__List > :first-child .WorkBand::before {
+    display: none;
+  }
+
+  &__Item {
+    margin: 0;
+    font: inherit;
+  }
+}

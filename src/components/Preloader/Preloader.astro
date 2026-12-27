@@ -3,8 +3,8 @@
  * Preloader della home. Una linea viola si costruisce da sinistra a destra
  * seguendo il caricamento reale (src/scripts/loading.ts); il pupo, disegnato come
  * sticker, la accompagna: normale alla partenza, col pelo arruffato mentre corre,
- * felice al 100%. In alto resta la navbar con il solo nome.
- * Al 100% compaiono, in basso al centro, "Entra con l'audio" e "Entra senza audio": il preloader resta
+ * felice al 100%. All'inizio della linea c'è la percentuale. In alto resta la navbar con il solo nome.
+ * Al 100% compaiono, al centro, "Entra con l'audio" sopra la linea e "Entra senza audio" sotto: il preloader resta
  * finché non si sceglie, poi la linea taglia lo schermo e le due metà si aprono
  * sul sito.
  *
@@ -23,17 +23,17 @@ const {
   enterSilent = "Entra senza audio",
 } = Astro.props;
 
-// In sviluppo il preloader si salta: si entra subito, senza scelta dell'audio.
-// Per vederlo: `/?preloader` (o `/?lento=8`). Nella build c'è sempre.
-const skippable = import.meta.env.DEV;
+// In sviluppo il preloader non c'è (e ricaricando si resta dove si era): per vederlo `/?preloader`,
+// o `/?lento=8`, che simula una rete lenta.
+const dev = import.meta.env.DEV;
 ---
 
-<script is:inline define:vars={{ skippable }}>
+<script is:inline define:vars={{ dev }}>
   // a ogni caricamento si parte dalla hero, non da dove si era rimasti
   history.scrollRestoration = "manual";
   window.scrollTo(0, 0);
   // prima del primo disegno: il sito resta coperto e fermo finché non si entra
-  if (!skippable || /[?&](preloader|lento)\b/.test(location.search))
+  if (!dev || /[?&](preloader|lento)\b/.test(location.search))
     document.documentElement.classList.add("is-preloading");
   // rete di sicurezza: se lo script del preloader non arriva, il sito si mostra lo stesso
   setTimeout(() => {
@@ -46,6 +46,8 @@ const skippable = import.meta.env.DEV;
   <div class="Preloader__Half Preloader__Half--Bottom" data-preloader-half></div>
 
   <div class="Preloader__Stage">
+    <!-- a chi usa lo screen reader lo dice il messaggio di stato in fondo -->
+    <span class="Preloader__Count" aria-hidden="true" data-preloader-count>0</span>
     <div class="Preloader__Track" data-preloader-track>
       <div class="Preloader__Line" data-preloader-line></div>
       <div class="Preloader__Pupo" data-preloader-pupo data-state="ciao">
@@ -60,7 +62,6 @@ const skippable = import.meta.env.DEV;
     </div>
   </div>
 
-  <!-- in basso al centro, una sotto l'altra: prima con l'audio, poi senza -->
     <div class="Preloader__Actions" data-preloader-actions hidden>
       <!-- l'icona dell'audio della navbar, già accesa, con la scritta sempre visibile -->
       <button type="button" class="Preloader__Choice Preloader__Sound" data-preloader-enter="sound">

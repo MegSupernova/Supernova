@@ -2,11 +2,11 @@
 /*
  * Header fisso con la navbar.
  * Desktop: audio a sinistra, "Meg Supernova" al centro, menu a destra.
- * Mobile: "Meg Supernova" a sinistra, poi il menu, l'audio e la pausa a destra.
+ * Mobile: "Meg Supernova" a sinistra, poi il menu e l'audio a destra.
  * In home il nome c'è solo dopo la hero, dove è il titolo della pagina.
- * Pausa delle animazioni (solo in home): da desktop è in basso a sinistra.
+ * La pausa delle animazioni c'è solo in home, nell'angolo in basso a sinistra.
  * Le voci del menu restano sempre visibili: portano alle tre stanze del mondo
- * (evento `world:go`, lo ascolta World). Fuori dalla home sono link alla home.
+ * (li ascolta World). Fuori dalla home sono link alla home.
  * Durante il preloader della home si vede solo il nome: audio e menu entrano
  * quando si apre il sito.
  */
@@ -50,7 +50,6 @@ const isHome = Astro.url.pathname === "/";
         }
       </ul>
     </nav>
-
-    {isHome && <MotionToggle class="Header__Motion" />}
   </div>
+  {isHome && <MotionToggle class="Header__Motion" />}
 </header>

@@ -14,6 +14,14 @@ export const CONTACTS = (portrait: boolean): RoomSpec => ({
   dest: "contatti",
   // da desktop il pupo sta a sinistra: da destra entra il pannello coi contatti. Su telefono il
   // pannello sale dal basso, quindi il pupo resta nella metà alta.
+  seat: {
+    at: portrait ? [0, -4.3 + LOUNGE.away] : [0.2, -3.4 + LOUNGE.away],
+    height: LOUNGE.seat,
+    yaw: LOUNGE.yaw - LOUNGE.glance,
+    lean: LOUNGE.lean,
+    hop: 1,
+    shades: true,
+  },
   // La camera inquadra la sdraio, un salto più in là della fermata
   stop: portrait ? [0, -4.3] : [0.2, -3.4],
   view: portrait
