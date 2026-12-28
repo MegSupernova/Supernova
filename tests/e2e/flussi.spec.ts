@@ -2,7 +2,9 @@ import {
   built,
   enter,
   expect,
+  goDown,
   inside,
+  listOpen,
   menu,
   scrollWorks,
   test,
@@ -70,12 +72,20 @@ test("in giù si gira tra le stanze, in su si torna indietro", async ({
 }) => {
   await enter(page, "/?vai=lavori");
   await inside(page, "lavori");
+  await goDown(page);
   await scrollWorks(page, "end");
   await page.keyboard.press("ArrowDown");
   await inside(page, "contatti");
+  await expect(page.locator(".World")).not.toHaveClass(/is-works/);
   await page.keyboard.press("ArrowUp");
   await inside(page, "lavori");
+  await listOpen(page);
+  // in cima ai progetti si risale nello studio, e da lì in ciao!
   await scrollWorks(page, "top");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator("[data-works]")).not.toBeInViewport();
+  await inside(page, "lavori");
+  await page.waitForTimeout(300);
   await page.keyboard.press("ArrowUp");
   await inside(page, "ciao");
 });
@@ -213,4 +223,23 @@ test("in ciao! il pallino è sempre in vista sugli oggetti con la modalina @mobi
     await expect(
       page.getByRole("button", { name }).locator(".World__Enter"),
     ).toHaveCSS("opacity", "1");
+});
+
+test("nello studio il computer porta ai progetti; in ciao! non c'è più @mobile", async ({
+  page,
+}) => {
+  await enter(page, "/?vai=ciao");
+  await inside(page, "ciao");
+  const computer = page.getByRole("button", { name: /^Computer/ });
+  await expect(page.getByRole("button", { name: /^Libri/ })).toBeVisible();
+  await expect(computer).toBeHidden();
+  await menu(page, "lavori").click();
+  await inside(page, "lavori");
+  await expect(page.getByRole("button", { name: /^Libri/ })).toBeHidden();
+  await computer.press("Enter");
+  await listOpen(page);
+  await expect(page.getByRole("heading", { name: "Portfolio" })).toBeFocused();
+  // risalendo, il focus torna in un punto che c'è ancora
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator("[data-world-continue]")).toBeFocused();
 });

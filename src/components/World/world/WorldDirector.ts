@@ -27,10 +27,10 @@ import { createPortalSystem, type PortalSystem, STENCIL } from "./PortalSystem";
 import type { Room, RoomSpec } from "./Room";
 import { CIAO, createRoomCiao } from "./RoomCiao";
 import { CONTACTS, createRoomContacts } from "./RoomContacts";
-import { createRoomPortfolio, PORTFOLIO } from "./RoomPortfolio";
+import { createRoomStudio, STUDIO } from "./RoomStudio";
 import { createScrollDoor, type ScrollPlace, SLACK } from "./ScrollDoor";
+import { photograph } from "./studio/outlook";
 import { WorldPath } from "./WorldPath";
-import { drawWordmark } from "./wordmark";
 
 /*
  * Regia del mondo: mette insieme prato, portali, stanze, pupo e camera.
@@ -49,9 +49,7 @@ import { drawWordmark } from "./wordmark";
 const INTRO = 3; // secondi: la camera arretra, poi si sceglie una porta
 const GROW = 2.3; // secondi: i portali che salgono, solo se arrivano a pupo già atterrato
 
-type Rooms = Record<Destination, Room> & {
-  lavori: ReturnType<typeof createRoomPortfolio>;
-};
+type Rooms = Record<Destination, Room>;
 
 export function createWorldDirector(
   stage: PupoStage,
@@ -64,7 +62,8 @@ export function createWorldDirector(
   openPortals: () => Promise<void>;
   go: (d: Destination) => void;
   /** dal menu: subito nella stanza, senza passare dal prato */
-  goStraight: (d: Destination) => void;
+  /** `below`: al piano di sotto, solo arrivando da un'altra pagina */
+  goStraight: (d: Destination, below?: boolean) => void;
   /** già dentro la stanza, senza caduta né viaggio (ricarica in sviluppo) */
   reopen: (d: Destination) => void;
   /** Si va alla hero: chiude il pannello aperto e ferma tutto il resto finché la pagina non
@@ -96,13 +95,22 @@ export function createWorldDirector(
     const { portrait } = next;
     const specs = {
       ciao: CIAO(portrait),
-      lavori: PORTFOLIO(portrait),
+      lavori: STUDIO(portrait),
       contatti: CONTACTS(portrait),
     };
     const paths = {} as Record<Destination, WorldPath>;
     for (const d of DESTINATIONS)
       paths[d] = new WorldPath(d, next.portals[d], specs[d].stop);
-    return { specs, paths, env: await createEnvironment(paths, lowPower) };
+    const env = await createEnvironment(paths, lowPower);
+    // prova del prato dipinto: si accende solo in /test-prato
+    if (layer.closest("[data-painted]")) {
+      const { paintBackdrop } = await import("./PaintedBackdrop");
+      const { paintMeadow, paintTrees } = await import("./PaintedPlants");
+      paintBackdrop(env, portrait ? 0.5 : 2);
+      paintTrees(env.group, env.breeze);
+      paintMeadow(env.group, env.breeze);
+    }
+    return { specs, paths, env };
   };
   /** Portali e stanze, a pezzi: la pagina resta fluida mentre si costruiscono.
    *  null se nel frattempo non servono più */
@@ -119,23 +127,30 @@ export function createWorldDirector(
       lowPower,
       breeze: ground.breeze,
     });
+    if (layer.closest("[data-painted]")) {
+      const { paintGates } = await import("./PaintedPlants");
+      paintGates(made.group, ground.breeze);
+    }
     const tex = scene.environment;
     const place = next.portals;
-    // senza scritta (font o immagine che non arrivano) la stanza c'è lo stesso
-    const wordmark = await drawWordmark(
-      ui.querySelector<HTMLElement>("[data-works-title]"),
-    ).catch(() => null);
-    if (stale()) {
-      wordmark?.texture.dispose();
-      made.dispose();
-      return null;
-    }
     const back = (d: Destination) => made.portals[d].back;
-    const make: { [D in Destination]: () => Rooms[D] } = {
+    const make: Record<Destination, () => Room> = {
       ciao: () =>
         createRoomCiao(place.ciao, back("ciao"), tex, lowPower, portrait),
-      lavori: () =>
-        createRoomPortfolio(place.lavori, tex, lowPower, portrait, wordmark),
+      lavori: () => {
+        // dalla finestra si vede il paesaggio che c'è fuori
+        setShadow(1);
+        const outside = photograph(renderer, scene, ground.group);
+        if (!active) setShadow(0);
+        return createRoomStudio(
+          place.lavori,
+          back("lavori"),
+          tex,
+          lowPower,
+          portrait,
+          outside,
+        );
+      },
       contatti: () =>
         createRoomContacts(
           place.contatti,
@@ -148,17 +163,13 @@ export function createWorldDirector(
     const list = {} as Rooms;
     const drop = () => {
       made.dispose();
-      if (!list.lavori) wordmark?.texture.dispose();
       for (const d of DESTINATIONS) list[d]?.dispose();
       return null;
-    };
-    const add = <D extends Destination>(d: D) => {
-      list[d] = make[d]();
     };
     for (const d of DESTINATIONS) {
       await breathe();
       if (stale()) return drop();
-      add(d);
+      list[d] = make[d]();
     }
     // shader compilati in parallelo prima di mostrare qualcosa
     await Promise.all([
@@ -327,11 +338,12 @@ export function createWorldDirector(
   /** Nella stanza: compaiono i testi e il bottone per tornare, dal lato da cui si arriva */
   function arrived(d: Destination, side: Side = 1, quick = false) {
     nav.arrived(d, quick);
-    if (d === "lavori") works.show(sliding || quick ? "slide" : "door");
     if (!under.open) back.show(side, d === "ciao");
   }
-  /** Da ciao! a sotto casa e ritorno: il bottone sale con la stanza, e con lei ridiscende */
+  /** Da ciao! a sotto casa, dallo studio al portfolio, e ritorno. In ciao! il bottone sale con la
+   *  stanza e con lei ridiscende; ai lavori resta, perché lì serve anche dai progetti */
   const goUnder = (on: boolean) => {
+    if (hero.dest === "lavori") return works.toggle(on);
     if (on === under.open) return;
     under.toggle(on);
     if (on) back.hide(-1);
@@ -356,6 +368,10 @@ export function createWorldDirector(
     },
     onStep(down, { repeat, page }) {
       if (!place()) return;
+      if (works.stepped) {
+        if (!repeat) step(down);
+        return;
+      }
       // prima si scorre il testo, se ce n'è ancora
       const text = readable() ?? sheet;
       const left = text
@@ -386,83 +402,76 @@ export function createWorldDirector(
   });
 
   const under = createUnderHouse(layer, ui, still, () => stage.invalidate());
-  /** i progetti, a tutto schermo sopra alla stanza Lavori */
+  /** i progetti, sotto allo studio */
   const works = createWorks(
-    ui.querySelector('[data-world-panel="lavori"]') as HTMLElement,
+    layer.parentElement as HTMLElement,
+    ui.querySelector("[data-works]") as HTMLElement,
     {
       still,
       onPage: (open) => back.swap(open),
       onDraw: () => stage.invalidate(),
-      onHold(held) {
-        fresh = held;
-        if (held) works.stage.prepend(canvas);
-        else if (canvas.parentElement === works.stage) layer.prepend(canvas);
-      },
-      titleFrom: () => {
-        const line = rooms?.lavori.line;
-        if (!line) return null;
-        line.updateWorldMatrix(true, false);
-        const at = (x: number, y: number) => {
-          corner.set(x, y, 0).applyMatrix4(line.matrixWorld).project(camera);
-          return [(corner.x * 0.5 + 0.5) * W, (0.5 - corner.y * 0.5) * view];
-        };
-        const [x0, y0] = at(-1, 1);
-        const [x1] = at(1, 1);
-        return { x: x0, y: y0, width: x1 - x0 };
-      },
     },
   );
+  /** Sotto a due stanze c'è ancora qualcosa da leggere: si arriva scorrendo */
+  const BELOW: Partial<Record<Destination, typeof under | typeof works>> = {
+    ciao: under,
+    lavori: works,
+  };
+  /** il piano di sotto aperto adesso */
+  const lower = () => (under.open ? under : works.open ? works : null);
   /** il testo a tutto schermo che si sta leggendo */
-  const readable = () =>
-    under.open ? under.scroll : works.open ? works.scroll : null;
-  /** gli oggetti di ciao! che rispondono al clic, con le loro modaline */
+  const readable = () => lower()?.scroll ?? null;
+  /** gli oggetti di ciao! e dello studio che rispondono al clic, con le loro modaline */
   const things = createThings(ui, {
     onMove: () => stage.invalidate(),
-    room: () => rooms?.ciao ?? null,
+    room: () => (hero.dest && rooms?.[hero.dest]) || null,
     ready: () =>
       active &&
-      hero.dest === "ciao" &&
+      hero.dest !== "contatti" &&
       hero.mode === "inside" &&
       cam.inRoom > 0.9 &&
-      !under.open &&
+      !lower() &&
       !under.moving &&
+      !works.moving &&
       !sliding &&
       !closing,
-    onPortfolio: () => goStraight("lavori"),
+    onPortfolio: () => goUnder(true),
     still,
   });
-  let fresh = false; // la tela è appena entrata nella pagina: un disegno serve comunque
   let sliding = false; // si sta scendendo da una stanza a un'altra
 
   const place = (): ScrollPlace => {
     if (!active || wanted || closing || sliding || things.open) return null;
     if (under.moving || works.moving) return null;
-    if (hero.mode === "inside") return under.open ? "under" : "room";
+    if (hero.mode === "inside") return lower() ? "under" : "room";
     const settled = Math.abs(layer.getBoundingClientRect().top) < 4;
     return hero.mode === "meadow" && settled && intro > 0.75 ? "meadow" : null;
   };
   /** Le stanze da cui si è scesi scorrendo: in su si ripassa di lì, poi si torna sul prato */
   let trail: { d: Destination; under: boolean }[] = [];
-  /** Lo scroll prosegue: prato, lavori, contatti, ciao!, sotto casa, lavori… */
+  /** Lo scroll prosegue: prato, studio, progetti, contatti, ciao!, sotto casa, studio… */
   const step = (down: boolean) => {
     const at = place();
     if (at === "meadow" && down) {
       confirm("lavori");
       return true;
     }
+    if (works.open && works.step(down)) return true;
     if (at === "under" && !down) {
       goUnder(false);
       return true;
     }
     const here = hero.dest;
     if ((at !== "room" && at !== "under") || !here) return false;
-    if (works.page && works.step(down)) return true;
     if (!down) {
       const before = BEFORE[here];
-      const last = trail.pop() ?? (before && { d: before, under: false });
+      const last =
+        trail.pop() ??
+        // prima di Contatti c'è la fine dei progetti
+        (before && { d: before, under: before === "lavori" });
       if (last) slideTo(last.d, last);
       else goHome();
-    } else if (at === "room" && here === "ciao") goUnder(true);
+    } else if (at === "room" && BELOW[here]) goUnder(true);
     else {
       trail.push({ d: here, under: at === "under" });
       slideTo(AFTER[here]);
@@ -471,7 +480,8 @@ export function createWorldDirector(
   };
   const scrollDoor = createScrollDoor({
     text: readable,
-    holds: () => works.open && !under.open,
+    holds: () => works.open,
+    steps: () => works.stepped,
     place,
     onStep: step,
     strict: still,
@@ -479,7 +489,7 @@ export function createWorldDirector(
 
   /** La stanza che c'è scorre via verso l'alto, quella sotto arriva e il pupo ci cade dentro.
    *  Risalendo (`last`) è il contrario, e il pupo è già al suo posto; `last.under`: si torna
-   *  sotto casa. La tela è una sola: della stanza lasciata resta un fermo immagine */
+   *  al piano di sotto (sotto casa, i progetti). La tela è una sola: della stanza lasciata resta un fermo immagine */
   async function slideTo(
     d: Destination,
     last?: { under: boolean },
@@ -494,13 +504,12 @@ export function createWorldDirector(
         sliding = false;
         if ((hero.mode !== "inside" && !quick) || closing) return;
         under.reset();
-        if (d !== "lavori") works.reset();
+        works.reset();
         const change = nav.slide(d);
         hero.place(d);
         cam.snap(1);
         change.done();
-        if (last?.under) under.show();
-        if (d === "lavori") works.show(last ? "end" : "slide");
+        if (last?.under) BELOW[d]?.show();
         arrived(d);
         goAfter();
       });
@@ -508,8 +517,10 @@ export function createWorldDirector(
     }
     const gone: HTMLElement[] = [];
     let shot: HTMLCanvasElement | null = null;
-    if (under.open) gone.push(under.panel);
-    else if (!works.covers) {
+    const leaving = lower();
+    const coming = last?.under ? BELOW[d] : undefined;
+    if (leaving) gone.push(leaving.panel);
+    else {
       render(); // il disegno va copiato nello stesso istante
       shot = document.createElement("canvas");
       shot.width = canvas.width;
@@ -517,24 +528,18 @@ export function createWorldDirector(
       shot.getContext("2d")?.drawImage(canvas, 0, 0);
       shot.style.height = canvas.style.height;
       shot.style.pointerEvents = "none";
-      // dal Portfolio la tela è nella pagina, e scorre via con lei
-      if (works.held) works.stage.prepend(shot);
-      else {
-        layer.append(shot);
-        gone.push(shot);
-      }
+      layer.append(shot);
+      gone.push(shot);
     }
     const root = layer.parentElement;
     root?.classList.add("is-sliding");
     const change = nav.slide(d);
     if (change.panel) gone.push(change.panel);
-    under.release();
-    works.release();
-    if (d === "lavori") works.show(last ? "end" : "slide");
+    leaving?.release();
     if (last) hero.place(d);
     else hero.land(d, quick ? 0.15 : undefined);
     cam.snap(1);
-    if (last?.under) under.show();
+    coming?.show();
     stage.invalidate();
     const from = last ? -1 : 1;
     const move = (el: HTMLElement, a: number, b: number) =>
@@ -547,16 +552,11 @@ export function createWorldDirector(
         },
       );
     const moves = [
-      move(
-        last?.under ? under.panel : d === "lavori" ? works.panel : canvas,
-        from,
-        0,
-      ),
+      move(coming?.panel ?? canvas, from, 0),
       ...gone.map((el) => move(el, 0, -from)),
     ];
     await Promise.allSettled(moves.map((m) => m.finished));
-    if (!last?.under && !dead) under.reset();
-    if (hero.dest !== "lavori") works.reset();
+    if (!dead) for (const b of [under, works]) if (b !== coming) b.reset();
     for (const m of moves) m.cancel();
     shot?.remove();
     root?.classList.remove("is-sliding");
@@ -569,6 +569,11 @@ export function createWorldDirector(
     goAfter();
   }
 
+  /** Scelta la stanza in cui si è già: da sotto si risale, da un progetto si torna all'elenco */
+  const backUp = () => {
+    if (works.page) works.back();
+    else if (!works.moving) goUnder(false);
+  };
   /** Dal menu: dritti alla stanza. Dal prato o da un'altra stanza la nuova sale da sotto; dalla
    *  hero la pagina sfuma e si riapre già lì, col pupo che ci cade dentro */
   let after: Destination | null = null; // scelta mentre si stava già andando altrove
@@ -579,7 +584,7 @@ export function createWorldDirector(
   };
   let veil: Animation | null = null;
   const page = layer.closest<HTMLElement>("main");
-  function goStraight(d: Destination) {
+  function goStraight(d: Destination, below = false) {
     if (closing) return;
     things.close();
     if (sliding || veil) {
@@ -587,8 +592,7 @@ export function createWorldDirector(
       return;
     }
     if (hero.dest === d && hero.mode === "inside") {
-      goUnder(false); // da sotto casa, "ciao!" riporta su
-      works.top();
+      backUp();
       return;
     }
     wanted = null;
@@ -606,7 +610,7 @@ export function createWorldDirector(
       easing: "ease-in",
       fill: "forwards",
     });
-    veil.finished.then(() => jumpTo(d, true)).catch(() => {});
+    veil.finished.then(() => jumpTo(d, true, below)).catch(() => {});
   }
   /** La stanza è pronta sotto alla dissolvenza: si riappare */
   function unveil() {
@@ -670,8 +674,7 @@ export function createWorldDirector(
     }
     if (sliding) return;
     if (hero.dest === d && hero.mode !== "leaving" && !driving()) {
-      goUnder(false); // da sotto casa, "ciao!" riporta su
-      works.top();
+      backUp();
       return;
     }
     if (driving() && hero.dest === d) {
@@ -703,7 +706,7 @@ export function createWorldDirector(
     if (!hero.dest || closing || sliding || things.open) return;
     trail = [];
     under.toggle(false);
-    works.hide();
+    works.toggle(false);
     back.hide(1);
     wanted = next;
     nav.depart();
@@ -728,9 +731,11 @@ export function createWorldDirector(
   /** Direttamente dentro una stanza: dal menu (il pupo ci cade), o ricaricando in sviluppo */
   let jump: Destination | null = null;
   let falling = false;
-  function jumpTo(d: Destination, fall: boolean) {
+  let deeper = false; // al piano di sotto
+  function jumpTo(d: Destination, fall: boolean, below = false) {
     jump = d;
     falling = fall;
+    deeper = below;
     window.dispatchEvent(
       new CustomEvent("pupo:drop", { detail: { now: true } }),
     );
@@ -747,6 +752,7 @@ export function createWorldDirector(
     if (falling && !still()) hero.land(d, 0.2);
     else hero.place(d);
     cam.snap(1);
+    if (deeper) BELOW[d]?.show(false);
     arrived(d, 1, falling);
     unveil();
   };
@@ -1007,34 +1013,6 @@ export function createWorldDirector(
     if (x - wide < 0 || x + wide > right) lens.x += (right / 2 - x) * k;
   };
 
-  /** Lavori: il pupo va a fare la prima O di Portfolio. La scena si sposta e si ingrandisce
-   *  finché lui, a terra, riempie il posto vuoto tra le lettere; salti e cadute restano suoi */
-  let inTitle = 0;
-  const intoTitle = (dt: number) => {
-    if (hero.dest !== "lavori") {
-      inTitle = 0;
-      return;
-    }
-    // uscendo torna dov'era nella stanza
-    inTitle = Math.max(works.seat, inTitle - dt / 0.6);
-    const slot = inTitle ? works.slot() : null;
-    if (!slot) return;
-    const k = works.seat ? inTitle : smooth(0, 1, inTitle);
-    const at = canvas.getBoundingClientRect();
-    const where = () => {
-      corner.set(0, 0, 0).project(camera);
-      return [((corner.x + 1) / 2) * W, ((1 - corner.y) / 2) * view];
-    };
-    aim(lens); // la camera ha ancora la proiezione del frame prima
-    const [x0, y0] = where();
-    const r = (1.12 * lens.f) / camera.position.length(); // col pelo
-    lens.f *= THREE.MathUtils.lerp(1, slot.r / r, k);
-    aim(lens);
-    const [x1, y1] = where();
-    lens.x += THREE.MathUtils.lerp(x0, slot.x - at.left, k) - x1;
-    lens.y += THREE.MathUtils.lerp(y0, slot.y - at.top, k) - y1;
-  };
-
   /** Bottoni HTML sopra le aperture 3D */
   const placeButtons = (portals: PortalSystem, lift: number) => {
     for (const d of DESTINATIONS) {
@@ -1204,9 +1182,7 @@ export function createWorldDirector(
     air.x = box.left + box.width / 2 - own.left;
     air.y = box.top + box.height / 2 - own.top + lift;
     clearSheet();
-    intoTitle(dt);
     aim(lens);
-    rooms?.lavori.showTitle(works.held ? 0 : 1 - inTitle);
 
     /* mondo */
     setShadow(1);
@@ -1283,8 +1259,7 @@ export function createWorldDirector(
   };
 
   const render = () => {
-    if (under.covers || (works.covers && !fresh)) return; // la stanza è fuori dallo schermo
-    fresh = false;
+    if (under.covers || works.covers) return; // la stanza è fuori dallo schermo
     renderer.info.reset();
     const d = hero.dest;
     const path = d ? paths[d] : null;

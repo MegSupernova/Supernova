@@ -3,7 +3,7 @@ import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { random } from "../config";
 
 /*
- * Le superfici disegnate del salotto: tappeto, foto di famiglia, scacchi del tavolino.
+ * Le superfici disegnate del salotto: tappeto, foto di famiglia, quadro, vista dalla finestra, scacchi del tavolino.
  * Disegnate al volo su canvas, nessuna immagine da scaricare.
  */
 
@@ -124,161 +124,134 @@ export const photo = () =>
     oval("#dfa373", 220, 206, 51, 54);
   });
 
+/** Macchia di colore coi bordi sciolti nell'acqua */
+function stain(
+  g: CanvasRenderingContext2D,
+  color: string,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  turn = 0,
+  alpha = 1,
+) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  g.scale(rx, ry);
+  const f = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+  f.addColorStop(0, color);
+  f.addColorStop(0.55, `${color}c0`);
+  f.addColorStop(1, `${color}00`);
+  g.globalAlpha = alpha;
+  g.fillStyle = f;
+  g.fillRect(-1, -1, 2, 2);
+  g.restore();
+}
+
+/** Crinale morbido, da un bordo all'altro, che sfuma verso il basso */
+function ridge(
+  g: CanvasRenderingContext2D,
+  [top, foot]: [string, string],
+  crest: (x: number) => number,
+  long: number,
+) {
+  const { width, height } = g.canvas;
+  let high = height;
+  g.beginPath();
+  g.moveTo(0, height);
+  for (let x = 0; x <= width; x += 8) {
+    const y = crest(x);
+    high = Math.min(high, y);
+    g.lineTo(x, y);
+  }
+  g.lineTo(width, height);
+  const f = g.createLinearGradient(0, high, 0, high + long);
+  f.addColorStop(0, top);
+  f.addColorStop(1, foot);
+  g.fillStyle = f;
+  g.fill();
+}
+
 /**
- * La Via Lattea, da illustrazione: un nastro di luce morbida che taglia il cielo in diagonale,
- * dal turchese al rosa, con veli di polvere viola allungati nel suo verso, stelle a quattro
- * punte e colline basse. Il nastro si dipinge su un asse inclinato: x lungo, y di traverso.
+ * La Via Lattea, con la stessa mano del resto della stanza: poche macchie larghe, un nastro
+ * chiaro in diagonale, una manciata di stelle grosse e due colline.
  */
 export const milkyWay = () =>
-  draw(1280, 800, (g) => {
-    const rnd = random(33);
-    const bell = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
-    const sky = g.createLinearGradient(0, 0, 420, 800);
-    sky.addColorStop(0, "#1b1d5c");
-    sky.addColorStop(0.45, "#3a3598");
-    sky.addColorStop(0.8, "#7a55b8");
-    sky.addColorStop(1, "#e08bc0");
+  draw(640, 400, (g) => {
+    const sky = g.createLinearGradient(0, 0, 200, 400);
+    sky.addColorStop(0, "#5a6fd0");
+    sky.addColorStop(0.55, "#8f86dc");
+    sky.addColorStop(1, "#f0a9c8");
     g.fillStyle = sky;
-    g.fillRect(0, 0, 1280, 800);
-
-    const TILT = -0.98; // circa 56 gradi
-    /** Pennellata sfumata, lunga l e larga w, appena storta rispetto al nastro */
-    const stroke = (
-      color: string,
-      x: number,
-      y: number,
-      l: number,
-      w: number,
-      alpha: number,
-      twist = 0,
-    ) => {
-      g.save();
-      g.translate(640, 400);
-      g.rotate(TILT);
-      g.translate(x, y);
-      g.rotate(twist);
-      g.scale(l, w);
-      const f = g.createRadialGradient(0, 0, 0, 0, 0, 1);
-      f.addColorStop(0, color);
-      f.addColorStop(0.45, `${color}8c`);
-      f.addColorStop(1, `${color}00`);
-      g.globalAlpha = alpha;
-      g.fillStyle = f;
-      g.fillRect(-1, -1, 2, 2);
-      g.restore();
-    };
-    /** Il nastro serpeggia appena e si apre al centro */
-    const sway = (x: number) => 26 * Math.sin(x * 0.0062 + 0.6);
-    const open = (x: number) => 0.9 + 0.7 * Math.exp(-((x / 330) ** 2));
-
-    // aloni larghi: turchese da una parte, rosa dall'altra
-    for (let i = 0; i < 9; i++) {
-      const x = -640 + i * 160;
-      stroke("#3fb4e0", x, sway(x) - 95 * open(x), 260, 130 * open(x), 0.42);
-      stroke("#e86fc4", x, sway(x) + 95 * open(x), 260, 130 * open(x), 0.42);
-    }
-    // corpo del nastro
-    for (let i = 0; i < 90; i++) {
-      const x = -720 + rnd() * 1440;
-      const y = sway(x) + bell() * 105 * open(x);
-      const tint =
-        y < sway(x) - 20 ? "#9fe0f5" : y > sway(x) + 20 ? "#ffb3dc" : "#fff0dc";
-      stroke(
-        tint,
-        x,
-        y,
-        130 + rnd() * 130,
-        24 + rnd() * 28,
-        0.26,
-        bell() * 0.12,
-      );
-    }
-    // cuore chiaro
-    for (let i = -2; i <= 2; i++)
-      stroke("#fff6e2", i * 120, sway(i * 120), 190, 48 * open(i * 120), 0.5);
-    // veli di polvere: lunghi, sottili, a ciuffi
-    for (let i = 0; i < 46; i++) {
-      const x = -640 + rnd() * 1280;
-      const side = i % 3 === 0 ? 1 : -0.25;
-      const y = sway(x) + side * 34 * open(x) + bell() * 26;
-      stroke(
-        i % 2 ? "#4a3398" : "#6b3fa6",
-        x,
-        y,
-        70 + rnd() * 110,
-        9 + rnd() * 13,
-        0.55,
-        bell() * 0.3,
-      );
-    }
-    // stelle: polvere fitta nel nastro, rada fuori
-    const dot = (x: number, y: number, r: number) => {
+    g.fillRect(0, 0, 640, 400);
+    const band = -0.85;
+    stain(g, "#7fb4ee", 230, 150, 330, 110, band);
+    stain(g, "#eea3d0", 400, 250, 330, 100, band, 0.9);
+    stain(g, "#ffe9d8", 320, 200, 340, 62, band, 0.95);
+    stain(g, "#a58be0", 285, 250, 130, 20, band, 0.7);
+    stain(g, "#a58be0", 400, 118, 110, 17, band, 0.6);
+    const rnd = random(12);
+    g.fillStyle = "#fffaf0";
+    for (let i = 0; i < 26; i++) {
       g.beginPath();
-      g.arc(x, y, r, 0, 7);
+      g.arc(rnd() * 640, rnd() * 310, 2.6 + rnd() * 3, 0, 7);
       g.fill();
-    };
-    const tints = ["#ffffff", "#fff0c4", "#d8f3ff", "#ffd9ee"];
-    g.save();
-    g.translate(640, 400);
-    g.rotate(TILT);
-    for (let i = 0; i < 620; i++) {
-      const x = -740 + rnd() * 1480;
-      g.globalAlpha = 0.55 + rnd() * 0.45;
-      g.fillStyle = tints[i % 4];
-      dot(x, sway(x) + bell() * 165 * open(x), 1.8 + rnd() * 2.6);
     }
-    g.restore();
-    for (let i = 0; i < 170; i++) {
-      g.globalAlpha = 0.5 + rnd() * 0.5;
-      g.fillStyle = tints[i % 4];
-      dot(rnd() * 1280, rnd() * 700, 2 + rnd() * 2.8);
-    }
-    // stelle grandi a quattro punte
-    g.globalAlpha = 1;
-    g.fillStyle = "#ffffff";
     for (const [x, y, r] of [
-      [170, 150, 26],
-      [395, 95, 15],
-      [300, 370, 18],
-      [110, 520, 14],
-      [1120, 470, 26],
-      [930, 610, 16],
-      [1190, 210, 15],
-      [700, 330, 20],
+      [92, 78, 19],
+      [560, 210, 18],
+      [330, 60, 13],
     ]) {
       g.beginPath();
+      g.moveTo(x, y - r);
       for (let i = 0; i < 4; i++) {
         const t = (i * Math.PI) / 2;
-        const n = t + Math.PI / 2;
-        if (!i) g.moveTo(x + Math.cos(t) * r, y + Math.sin(t) * r);
-        g.quadraticCurveTo(x, y, x + Math.cos(n) * r, y + Math.sin(n) * r);
+        g.quadraticCurveTo(x, y, x + Math.cos(t) * r, y + Math.sin(t) * r);
       }
       g.fill();
-      dot(x, y, r * 0.2);
     }
-    // colline basse
-    const hill = (color: string, base: number, tall: number, k: number) => {
-      g.fillStyle = color;
-      g.beginPath();
-      g.moveTo(0, 800);
-      for (let x = 0; x <= 1280; x += 20)
-        g.lineTo(x, base - tall * (0.5 + 0.5 * Math.sin(x * 0.0048 + k)));
-      g.lineTo(1280, 800);
-      g.fill();
-    };
-    hill("#5a4aa8", 770, 60, 2.4);
-    hill("#2c2466", 800, 58, 0.3);
+    ridge(
+      g,
+      ["#8f7fd0", "#b79fe0"],
+      (x) => 345 - 34 * Math.sin(x * 0.009 + 2.2),
+      90,
+    );
+    ridge(
+      g,
+      ["#6a63b8", "#7d72c4"],
+      (x) => 372 - 24 * Math.sin(x * 0.011 + 0.2),
+      70,
+    );
+  });
+
+/** Fuori dalla finestra: le montagne del prato, sfumate, e i campi sotto. Se ne vede uno
+ *  spicchio per volta, perciò le cime sono piccole e vicine */
+export const windowView = () =>
+  draw(1536, 576, (g) => {
+    const sky = g.createLinearGradient(0, 0, 0, 400);
+    sky.addColorStop(0, "#dbe6fd");
+    sky.addColorStop(0.6, "#fdeae3");
+    sky.addColorStop(1, "#fff0dc");
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 1536, 576);
+    const peaks =
+      (base: number, tall: number, step: number, k: number) => (x: number) =>
+        base - tall * (0.5 + 0.5 * Math.sin((x / step) * Math.PI * 2 + k));
+    ridge(g, ["#fbc5ae", "#fee9dc"], peaks(300, 110, 128, 0.6), 170);
+    ridge(g, ["#a3bff5", "#e2dffb"], peaks(330, 95, 158, 3.4), 150);
+    ridge(g, ["#bfe5b8", "#e4f2c4"], (x) => 372 - 10 * Math.sin(x * 0.02), 200);
   });
 
 /** Due quadretti, in raggi del pupo */
 const PAIR = 0.84;
 
-/** Scacchi gialli e panna: un quadretto ogni 0,42 */
+/** Scacchi lavanda e panna: un quadretto ogni 0,42 */
 export function checker() {
   const t = draw(256, 256, (g) => {
     g.fillStyle = "#fff6e2";
     g.fillRect(0, 0, 256, 256);
-    g.fillStyle = "#ffc94f";
+    g.fillStyle = "#b9a2f2";
     g.fillRect(0, 0, 128, 128);
     g.fillRect(128, 128, 128, 128);
   });

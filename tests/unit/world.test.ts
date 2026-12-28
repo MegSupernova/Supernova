@@ -7,8 +7,13 @@ import {
   random,
   smooth,
 } from "../../src/components/World/world/config";
+import { createEnvironment } from "../../src/components/World/world/EnvironmentManager";
 import { planFor } from "../../src/components/World/world/gardenPlan";
-import { shoreShift, shoreX } from "../../src/components/World/world/Landscape";
+import {
+  shoreShift,
+  shoreX,
+  streamPoints,
+} from "../../src/components/World/world/Landscape";
 import {
   AFTER,
   BEFORE,
@@ -116,4 +121,43 @@ describe("giardino", () => {
     for (const { x, z, dry } of feet)
       expect(shoreX(z, shift) - x, `pianta a ${x}, ${z}`).toBeGreaterThan(dry);
   });
+});
+
+/** Il pelo dell'acqua del ruscello prima della foce, dove scende al mare (Landscape.ts) */
+const WATER = 0.04;
+const MOUTH = 0.86;
+
+describe("ruscello", () => {
+  for (const aspect of [1.8, 0.5])
+    it(`scorre scoperto, anche dietro al ponte (${aspect})`, async () => {
+      const { portals } = layoutFor(aspect);
+      const path = (d: Destination) => new WorldPath(d, portals[d], [0, -6]);
+      const env = await createEnvironment(
+        {
+          ciao: path("ciao"),
+          lavori: path("lavori"),
+          contatti: path("contatti"),
+        },
+        false,
+      );
+      const ground = env.group.children.find(
+        (o) =>
+          ((o as THREE.Mesh).material as THREE.Material | undefined)?.name ===
+          "terreno",
+      ) as THREE.Mesh;
+      env.group.updateMatrixWorld(true);
+      const portrait = aspect < 1;
+      const ray = new THREE.Raycaster();
+      const down = new THREE.Vector3(0, -1, 0);
+      // il tratto che si vede dalla finestra dello studio e dal prato
+      const tops = streamPoints(portrait, shoreShift(portrait))
+        .filter((p, i, all) => p.z > -32 && i < all.length * MOUTH)
+        .map((p) => {
+          ray.set(new THREE.Vector3(p.x, 20, p.z), down);
+          return ray.intersectObject(ground)[0].point.y;
+        });
+      expect(tops.length).toBeGreaterThan(30);
+      expect(Math.max(...tops)).toBeLessThan(WATER);
+      env.dispose();
+    });
 });

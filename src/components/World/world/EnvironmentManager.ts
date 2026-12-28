@@ -187,10 +187,10 @@ export async function createEnvironment(
       h +=
         smooth(17, 34, away) *
         (1.1 + 1.3 * Math.sin(x * 0.19 + 1) * Math.cos(z * 0.16));
-      // letto del ruscello
-      const s = streamFar(x, z);
-      h = h * smooth(0.8, 5, s) - 0.16 * smooth(1.5, 0.5, s);
     }
+    // letto del ruscello: tutto, anche dove passa vicino al ponte
+    const s = streamFar(x, z);
+    h = h * smooth(0.8, 5, s) - 0.16 * smooth(1.5, 0.5, s);
     // verso il mare: prato, poi sabbia che scende sotto l'acqua
     const k = coast(x, z);
     if (k > -10) {
@@ -368,6 +368,7 @@ export async function createEnvironment(
       stoneMats[dest],
       list,
     );
+    stones[dest].name = "sassi";
     group.add(stones[dest]);
   }
 

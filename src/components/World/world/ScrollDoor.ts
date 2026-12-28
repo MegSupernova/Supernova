@@ -15,6 +15,7 @@ const SWIPE = 50; // px di dito
 /** Meno di così non è testo da leggere: è il margine in fondo, o le righe che stanno entrando */
 export const SLACK = 40; // px
 const PAUSE = 130; // ms senza rotella: l'inerzia manda eventi più fitti di così
+const LULL = 300; // ms: dopo una pausa così la spinta è nuova anche se più debole di prima
 const FORGET = 900; // ms: i colpetti di prima non si sommano più
 const OVER = 240; // px oltre il bordo di un testo, col gesto che lo stava scorrendo
 const RECENT = 300; // ms: una spinta data mentre si arrivava vale già qui
@@ -26,6 +27,8 @@ export function createScrollDoor(events: {
   text: () => HTMLElement | null;
   /** in fondo a questo testo ci si ferma: per andare oltre serve una spinta nuova */
   holds: () => boolean;
+  /** il testo non scorre: ogni gesto è un passo (l'elenco dei progetti) */
+  steps: () => boolean;
   /** dove siamo adesso; null: in viaggio, in caduta, nella hero */
   place: () => ScrollPlace;
   /** un gesto deciso, in giù o in su: falso se da lì non porta da nessuna parte */
@@ -38,6 +41,7 @@ export function createScrollDoor(events: {
 
   /** Un pannello che scorre ancora in quella direzione ha la precedenza */
   const scrolls = (target: EventTarget | null, down: boolean) => {
+    if (events.steps()) return false;
     const panel =
       events.text() ??
       (target as HTMLElement | null)?.closest?.("[data-world-panel]");
@@ -68,7 +72,10 @@ export function createScrollDoor(events: {
       const now = performance.now();
       const before = force;
       force = Math.abs(delta);
-      const fresh = now - last > PAUSE || Math.sign(delta) !== sign;
+      // se la pagina singhiozza anche l'inerzia arriva a buchi, ma continua a calare
+      const gap = now - last;
+      const fresh =
+        gap > (force < before ? LULL : PAUSE) || Math.sign(delta) !== sign;
       if (now - last > FORGET || Math.sign(delta) !== sign) sum = 0;
       last = now;
       sign = Math.sign(delta);

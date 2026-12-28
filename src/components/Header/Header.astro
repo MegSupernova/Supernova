@@ -25,7 +25,8 @@ const {
     { label: "contatti", go: "contatti" },
   ],
 } = Astro.props;
-const isHome = Astro.url.pathname === "/";
+// anche la prova del prato è la home, con un altro panorama
+const isHome = /^\/(test-prato\/?)?$/.test(Astro.url.pathname);
 ---
 
 <header class="Header">

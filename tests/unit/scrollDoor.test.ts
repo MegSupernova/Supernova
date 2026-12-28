@@ -40,6 +40,7 @@ describe("scroll tra le stanze", () => {
       holds: () => holds,
       place: () => place,
       onStep,
+      steps: () => false,
       strict: () => false,
     });
   });
@@ -53,6 +54,14 @@ describe("scroll tra le stanze", () => {
     wheel(60);
     wheel(60);
     expect(onStep).toHaveBeenCalledExactlyOnceWith(true);
+  });
+  it("l'inerzia che arriva a singhiozzo non è una spinta nuova", () => {
+    place = null; // in viaggio
+    let d = 200;
+    for (let i = 0; i < 20; i++, d *= 0.95) wheel(d);
+    place = "under";
+    for (let i = 0; i < 20; i++, d *= 0.95) wheel(d, i % 4 ? 16 : 180);
+    expect(onStep).not.toHaveBeenCalled();
   });
   it("in su torna indietro", () => {
     wheel(-120);

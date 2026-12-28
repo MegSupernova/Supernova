@@ -27,7 +27,12 @@ describe("pagine", () => {
     expect(html.match(/<h1[\s>]/g)?.length ?? 0).toBeLessThanOrEqual(1);
   });
   it("le pagine di prova non si indicizzano e non sono nella sitemap", () => {
-    for (const p of ["design-system", "test-pupo"]) {
+    for (const p of [
+      "design-system",
+      "test-pupo",
+      "test-prato",
+      "test-poster",
+    ]) {
       expect(read(`${p}/index.html`)).toContain("noindex");
       expect(read("sitemap-0.xml")).not.toContain(p);
     }

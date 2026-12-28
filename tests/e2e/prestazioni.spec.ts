@@ -1,6 +1,7 @@
 import {
   enter,
   expect,
+  goDown,
   inside,
   scrollWorks,
   test,
@@ -43,6 +44,7 @@ test("disegni e triangoli per frame restano nei limiti", async ({ page }) => {
   await page.locator('[data-world-go="lavori"]').press("Enter");
   await inside(page, "lavori");
   await check("lavori");
+  await goDown(page);
   await scrollWorks(page, "end");
   await page.keyboard.press("ArrowDown");
   await inside(page, "contatti");

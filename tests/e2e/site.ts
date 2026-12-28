@@ -72,7 +72,26 @@ export async function inside(page: Page, room: Room) {
   await expect(page.locator("[data-world-ui]")).toHaveClass(/is-arrived/);
 }
 
-/** In Lavori prima si scorrono i progetti: da qui il gesto dopo cambia stanza */
+/** I progetti sono arrivati, sotto allo studio */
+export async function listOpen(page: Page) {
+  await expect(page.locator(".World")).toHaveClass(/is-works/);
+  await expect
+    .poll(() =>
+      page
+        .locator("[data-works]")
+        .evaluate((e) => Math.abs(e.getBoundingClientRect().top)),
+    )
+    .toBeLessThan(1);
+  await page.waitForTimeout(300); // l'elenco torna a scorrere a movimento finito
+}
+
+/** Nello studio, un passo in giù: arrivano i progetti */
+export async function goDown(page: Page) {
+  await page.keyboard.press("ArrowDown");
+  await listOpen(page);
+}
+
+/** Prima si scorrono i progetti: da qui il gesto dopo cambia stanza */
 export const scrollWorks = (page: Page, to: "top" | "end") =>
   page.locator("[data-works-list]").evaluate((list, to) => {
     list.scrollTo({

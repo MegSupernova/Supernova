@@ -5,12 +5,11 @@ import { enter, expect, inside, test } from "./site";
  * Ciò che si vede e fa ombra deve stare dentro al riquadro della mappa d'ombra, o l'ombra
  * esce tagliata (docs/qualita.md, n. 1). Si guarda la stanza vera, vertice per vertice.
  */
-// Lavori è vuota e la copre la pagina dei progetti: non si disegna
 for (const [width, height] of [
   [1440, 900],
   [500, 900],
 ] as const)
-  for (const room of ["ciao", "contatti"] as const)
+  for (const room of ["ciao", "lavori", "contatti"] as const)
     test(`${room} ${width}×${height}: nessuna ombra tagliata`, async ({
       page,
     }) => {

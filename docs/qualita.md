@@ -27,9 +27,11 @@ Registro del ciclo descritto in `AGENTS.md`. Una riga per problema, con il test 
 | 19 | adversarial-tester | Home e Fine senza effetto nei testi a tutto schermo | bassa | corretto | `e2e/lavori`: "Fine e Inizio…" |
 | 20 | test | Col mondo pronto prima dell'ingresso, un errore al primo passaggio verso una stanza lasciava il menu muto (il guasto n. 5, per un'altra strada) | media | corretto: `go` in `World.client.ts` chiama il mondo direttamente e, se si rompe, passa ai testi | `e2e/guasti`: "un errore a stanze costruite" |
 | 21 | test | Contatti a zoom 400%: il bottone con la freccia, ora più grande, copriva mail e link (WCAG 2.4.11) | media | corretto: la riga in basso è alta quanto il bottone | `e2e/accessibilita`: "contatti a …" |
-| 22 | sviluppo Lavori | Dal menu si tornava in Lavori mentre il pupo ne stava uscendo: a fine passaggio la stanza restava vuota | media | corretto (`slide` in `PortalNavigation.ts`, `show` in `Works.client.ts`) | `e2e/lavori`: "il pupo 3D prende il posto della O" |
+| 22 | sviluppo Lavori | Dal menu si tornava in Lavori mentre il pupo ne stava uscendo: a fine passaggio la stanza restava vuota | media | corretto (`slide` in `PortalNavigation.ts`, `show` in `Works.client.ts`) | `e2e/lavori`: "uscendo e ripensandoci a metà strada…" |
 | 23 | controllo a mano | In fondo a un progetto, da desktop, il titolo del progetto dopo non si vedeva | media | corretto: i testi stanno in cima alla fascia (`WorkBand--Next`) | `e2e/lavori`: "in fondo a un progetto si continua col prossimo" |
 | 24 | controllo a mano | Telefono in orizzontale: le frecce coprivano il pupo | bassa | corretto: stanno a sinistra | `e2e/flussi`: "telefono in orizzontale" |
+| 25 | Margherita | Il ruscello spariva sotto terra dietro al ponte: il letto si scavava solo oltre i 17 m dal centro. Si vedeva dalla finestra dello studio | bassa | corretto (`height` in `EnvironmentManager.ts`) | `unit/world`: "scorre scoperto, anche dietro al ponte" |
+| 26 | controllo a mano | L'inerzia di uno scroll forte, arrivata a singhiozzo, valeva una seconda spinta: si saltava un progetto | bassa | corretto: una spinta che cala è nuova solo dopo 300 ms (`ScrollDoor.ts`) | `unit/scrollDoor`: "l'inerzia che arriva a singhiozzo…" |
 
 ## Limiti noti
 

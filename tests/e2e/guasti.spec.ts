@@ -69,7 +69,7 @@ test("se three.js non si scarica si entra lo stesso", async ({ page }) => {
   await page.route(/three\.core.*\.js/, (r) => r.abort());
   await enter(page);
   await menu(page, "lavori").click();
-  await expect(page.locator('[data-world-panel="lavori"]')).toBeVisible();
+  await expect(page.locator("[data-works]")).toBeVisible();
 });
 
 test("il contesto WebGL perso e ritrovato: il mondo riparte", async ({
@@ -322,7 +322,7 @@ test("un errore a stanze costruite lascia il menu funzionante", async ({
   await menu(page, "contatti").click();
   await expect(contacts(page)).toBeVisible({ timeout: 20_000 });
   await menu(page, "lavori").click();
-  await expect(page.locator('[data-world-panel="lavori"]')).toBeVisible();
+  await expect(page.locator("[data-works]")).toBeVisible();
   await expect(contacts(page)).toBeHidden();
 });
 
@@ -340,7 +340,7 @@ test("il mondo resta appeso: dopo il limite ci sono i testi, e se arriva tardi s
   await page.waitForTimeout(1500);
   expect(await world(page)).toBeUndefined();
   await menu(page, "lavori").click();
-  await expect(page.locator('[data-world-panel="lavori"]')).toBeVisible();
+  await expect(page.locator("[data-works]")).toBeVisible();
 });
 
 for (const [name, url] of [

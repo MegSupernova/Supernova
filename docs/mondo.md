@@ -25,22 +25,29 @@ Le misure sono in `world/config.ts`. Sotto il rapporto 1:1 si usa la disposizion
 Le tre porte sono la stessa architettura (`arcade` in `world/gates.ts`): due colonne, un giro di conci grandi bordato da uno sottile, pietra chiara ed edera. Il corpo di malta arriva fin sotto al giro sottile, così tra le pietre non si vede mai il fondo. Pietre in `masonry.ts`, foglie e fiori in `climbers.ts`, mossi dallo stesso vento del prato. In hover le porte non si ingrandiscono.
 
 - **Ciao!** L'arco di pietra, coi fiori bianchi. Dentro, il salotto di Meg dipinto ad acquerello (sezione qui sotto).
-- **Lavori** Lo stesso arco, più largo, dentro a un ponte con due staccionate: si passa sotto. Dentro, una stanza dello stesso bianco della pagina con la scritta Portfolio, che si legge già dal prato (`wordmark.ts` la ridisegna dalla pagina). Quando il pupo è entrato arriva l'HTML (`Works`): la scritta vera compare sopra a quella della stanza e cresce fino al suo posto, poi i progetti. Il pupo va a fare la prima O (vedi §6). Scorsa via la scritta non si disegna più (`works.covers`). Scorrendo o dal menu l'HTML arriva da solo, e il pupo cade dritto nella O.
+- **Lavori** Lo stesso arco, più largo, dentro a un ponte con due staccionate: si passa sotto. Dentro, lo studio di Meg (sezione qui sotto); scorrendo, sotto, ci sono i progetti (`Works`).
 - **Contatti** L'arco di pietra, con la buganvillea. Dentro, un mare dipinto (capitolo 4).
 
 Linguaggio comune: superfici opache come argilla, spigoli smussati, palette del pupo, luce calda da sinistra.
 
 ### Ciao!: il salotto dipinto
 
-Poltroncina blu di palle schiacciate una sull'altra, con dietro lo specchio ondulato, cubo giallo con vaso e tulipani, finestra, pianta nel vaso, quadro della Via Lattea, cassapanca rosa (lampada a fungo, lumino, macchina fotografica, foto di famiglia, palla da discoteca), due mensole di libri sulla parete di destra (sempre in vista, anche su tablet), tavolino a scacchi col computer e il piattino, tappeto a macchie. Il pupo rotola dentro e salta sul divanetto.
+Poltroncina blu di palle schiacciate una sull'altra, con dietro lo specchio ondulato, cubo giallo con vaso e tulipani, finestra sulle montagne, pianta nel vaso, quadro della Via Lattea, cassapanca rosa (lampada a fungo, lumino, macchina fotografica, foto di famiglia, palla da discoteca), due mensole di libri sulla parete di destra (sempre in vista, anche su tablet), tavolino a scacchi lavanda col piattino, tappeto a macchie. Il pupo rotola dentro e salta sul divanetto.
 
 - **`RoomCiao.ts`** Dispone i mobili: `WIDE` per gli schermi larghi, `TALL` per quelli verticali. Per spostare qualcosa si cambia lì.
-- **`ciao/furniture.ts`** Le forme, un oggetto per funzione. **`ciao/pictures.ts`** Tappeto, foto e scacchi, disegnati su canvas.
+- **`ciao/furniture.ts`** Le forme, un oggetto per funzione. **`ciao/pictures.ts`** Tappeto, foto, quadri, vista dalla finestra e scacchi, disegnati su canvas.
 - **`ciao/watercolor.ts`** Il materiale: colori, velature e grana sono quelli del mare di Contatti (`BRUSH_GLSL` in `PaintedSea.ts`), più le ombre portate della stanza stese come velature lilla. Le velature si adattano alla misura di ogni pezzo. Per i disegni, `bleed` dice quanto si sciolgono i bordi.
 - Lo specchio riflette davvero (`ciao/mirror.ts`): prima della stanza si ridisegna la stessa scena da una camera capovolta, solo nel riquadro dello specchio. Un oggetto nuovo si riflette da solo. A camera ferma si aggiorna un fotogramma su tre e il pelo ha meno gusci, perché costa. Fuori dalla stanza il vetro mostra solo cielo. Ciò che esiste solo di là (la parete dietro alla camera) sta nel livello `BEYOND`.
 - Gli oggetti che rispondono al clic sono in `ciao/things.ts` (vedi CLAUDE.md); testi in `src/data/ciao.ts`, modalina `RoomCard`.
 - Il salto è una parabola a passo costante: col divanetto resta staccata dalle palle davanti fino all'ultimo. Cambiando misure al divanetto va ricontrollata l'altezza (`hop`).
 - Il posto a sedere è `seat` in `RoomSpec` (punto, altezza, verso, salto, occhiali): lo usano sia il divanetto sia la sdraio di Contatti.
+
+### Lavori: lo studio dipinto
+
+Libreria viola ad angolo (due moduli da due colonne) con pochi oggetti, accanto la scrivania con portatile e schermo, il mobile di pino sul muro di destra (pinguino di peluche, candela, scatole, anelli) con sopra una mensola ad arco verde salvia (un pothos che scende e una pianta grassa), la finestra, che mostra una fotografia del paesaggio vero scattata quando si costruiscono le stanze (`studio/outlook.ts`), il globo a righe appeso al soffitto e la sedia corallo su cui salta il pupo.
+
+- **`RoomStudio.ts`** Dispone, come `RoomCiao.ts`: `WIDE` e `TALL`. Sui telefoni la finestra sta sopra alla scrivania.
+- **`studio/furniture.ts`** Le forme. Il materiale è quello di ciao!.
 
 ### Il giardino sul mare
 
@@ -81,9 +88,9 @@ Il pupo si ferma, salta sulla sdraio (un po' più in là, verso il mare), si gir
 - Alternativa senza tenere premuto: TAB sulle porte e INVIO o SPAZIO, un clic o un tocco sulla porta. I bottoni HTML sono appoggiati sulle aperture.
 - Stati del pupo (`CharacterController`): `meadow`, `driving` (frecce), `turning`, `rolling`, `inside`, `leaving`. Confermata la porta va da solo.
 - Il rotolamento è strada diviso raggio, con giri interi sul percorso: nessuno slittamento e arrivo dritto.
-- Lo scroll continua oltre il prato (`ScrollDoor.ts`): ancora in giù si entra in Lavori e poi si gira tra le stanze senza ripassare dal prato (ciao! → sotto casa → lavori → contatti → ciao!); in su si ripercorre la stessa strada al contrario (`trail` in `WorldDirector`) e solo alla fine si torna sul prato. Chi è entrato da una porta o dal menu, in su va alla stanza prima (`BEFORE`: contatti → lavori → ciao!) e da ciao! al prato. L'ordine è in `AFTER` (`PortalNavigation.ts`). Lo stesso fanno frecce, Pag su/giù e spazio; "vai avanti" è lo stesso passo come bottone, per screen reader e tastiera: si vede solo col focus. Ogni spinta vale un passo: l'inerzia del trackpad non conta, una spinta nuova si riconosce perché riaccelera, cambia verso o riprende dopo una pausa. Un testo va prima scorso fino in fondo, poi si passa oltre con lo stesso gesto (`OVER`); in Lavori invece ci si ferma ai bordi e serve una spinta nuova (`holds`), perché l'elenco è corto e lo slancio lo attraverserebbe tutto.
+- Lo scroll continua oltre il prato (`ScrollDoor.ts`): ancora in giù si entra in Lavori e poi si gira tra le stanze senza ripassare dal prato (ciao! → sotto casa → studio → progetti → contatti → ciao!); in su si ripercorre la stessa strada al contrario (`trail` in `WorldDirector`) e solo alla fine si torna sul prato. Chi è entrato da una porta o dal menu, in su va alla stanza prima (`BEFORE`: contatti → lavori → ciao!) e da ciao! al prato. L'ordine è in `AFTER` (`PortalNavigation.ts`). Lo stesso fanno frecce, Pag su/giù e spazio; "vai avanti" è lo stesso passo come bottone, per screen reader e tastiera: si vede solo col focus. Ogni spinta vale un passo: l'inerzia del trackpad non conta, una spinta nuova si riconosce perché riaccelera, cambia verso o riprende dopo una pausa. Un testo va prima scorso fino in fondo, poi si passa oltre con lo stesso gesto (`OVER`); in Lavori invece ci si ferma ai bordi e serve una spinta nuova (`holds`), perché l'elenco è corto e lo slancio lo attraverserebbe tutto.
 - Da una stanza all'altra (`slideTo`): la tela è una sola, quindi della stanza lasciata resta un fermo immagine che scorre via; quella sotto sale e il pupo ci cade dentro dal piano di sopra (`land` in `CharacterController`), poi prende il suo posto. Dal menu è lo stesso passaggio, più svelto (`goStraight`), anche partendo dal prato.
-- Sotto casa (`ciao/under.ts`, stile `World__Under`): HTML vero sopra la tela, che intanto non disegna. Contenuto in `About` (testi dal CV in `src/data/about.ts`).
+- Sotto casa (`ciao/under.ts`, stile `World__Under`): HTML vero sopra la tela, che intanto non disegna. Contenuto in `About` (testi dal CV in `src/data/about.ts`). Sotto allo studio funziona allo stesso modo `Works`: in cima si risale nello studio, in fondo si va a Contatti.
 - Il `Footer` (mail e policy, che per ora sono segnaposto) sta sul prato, in basso, largo quanto la navbar, con le frecce sopra, e sparisce nelle stanze.
 - Il menu segna la stanza con un pallino lavanda (evento `world:place`, `aria-current`).
 - In viaggio e nelle stanze la pagina è ferma. Si esce con "Torna sul prato" (`backButton.ts`: rosa in ciao!, lavanda nelle altre, entra ed esce con la stanza) o Esc.
@@ -103,7 +110,6 @@ Il pupo si ferma, salta sulla sdraio (un po' più in là, verso il mare), si gir
 - **Niente modelli da scaricare.** Tutto è procedurale. Per questo GLB, Draco e KTX2 non servono.
 - A ogni caricamento si parte dalla hero, e intanto si costruiscono prato, portali e stanze (compito `mondo` del preloader), poi `warmUp` li disegna una volta ciascuno, così la prima caduta non compila niente. Se non è tutto pronto quando si entra, `html.is-growing` tiene fermo lo scroll fino all'evento `world:grown`.
 - **L'ombra in aria.** Durante la caduta il pupo si disegna a parte: la sua ombra sul prato la fa una sfera invisibile (`ghost`), e le ombre di porte e mattoni ci sono da subito.
-- **Il pupo nella O.** In Lavori la tela passa dentro alla pagina, dietro alla scritta, e scorre con lei. `intoTitle` cambia solo la proiezione (focale e centro) finché il pupo riempie il posto vuoto: caduta, salti e carezza restano gli stessi.
 
 ## 7. Prossimi passi
 

@@ -4,6 +4,7 @@ import {
   audit,
   enter,
   expect,
+  goDown,
   inside,
   menu,
   noWebGL,
@@ -39,7 +40,7 @@ async function listed(page: Page) {
   );
 }
 const start = async (page: Page) => {
-  await enter(page, "/?vai=lavori");
+  await enter(page, "/?vai=portfolio");
   await inside(page, "lavori");
   // la stanza è già lì mentre il preloader si apre: finché non è sparito la rotella è sua
   await expect(page.locator(".Preloader")).toHaveCount(0);
@@ -81,25 +82,23 @@ test("finita l'animazione, immagine e titolo sono al loro posto @mobile", async 
   expect(left).toEqual([]);
 });
 
-test("dalla porta: la scritta della stanza diventa quella della pagina, e resta al suo posto @mobile", async ({
+test("dalla porta si entra nello studio; scorrendo arriva il Portfolio, scritto per intero @mobile", async ({
   page,
 }) => {
   await enter(page);
   await toMeadow(page);
   await page.locator('[data-world-go="lavori"]').press("Enter");
-  // mentre vola è più piccola: vuol dire che la stanza ha la sua scritta da cui partire.
-  // Il volo è corto e comincia prima che il pupo si fermi: si guarda a ogni frame
-  await page.waitForFunction(() =>
-    document
-      .querySelector<HTMLElement>("[data-works-title]")
-      ?.style.transform.includes("scale"),
-  );
   await inside(page, "lavori");
   const title = page.getByRole("heading", { name: "Portfolio" });
-  await expect(title).not.toHaveAttribute("style", /transform/, {
-    timeout: 8000,
-  });
+  await expect(title).not.toBeInViewport();
+  await goDown(page);
   await expect(title).toBeInViewport({ ratio: 1 });
+  await expect(title.locator("[data-letter]")).toHaveText([..."PORTFOLIO"]);
+  // il pupo è rimasto di sopra
+  await expect(page.locator("[data-works] canvas")).toHaveCount(0);
+  await page.keyboard.press("ArrowUp");
+  await expect(title).not.toBeInViewport();
+  await inside(page, "lavori");
 });
 
 test("in fondo a un progetto si continua col prossimo; indietro torna all'elenco", async ({
@@ -119,7 +118,7 @@ test("in fondo a un progetto si continua col prossimo; indietro torna all'elenco
   await opened(page, LAST);
   await page.goBack();
   await listed(page);
-  await expect(page).toHaveURL(/\?vai=lavori$/);
+  await expect(page).toHaveURL(/\?vai=portfolio$/);
   await expect(band(page, LAST)).toBeFocused();
   await expect(band(page, LAST)).toBeInViewport();
   await page.goForward();
@@ -130,7 +129,7 @@ test("la rotella: elenco, fondo, e solo allora contatti", async ({ page }) => {
   await start(page);
   await page.mouse.move(600, 400);
   await page.mouse.wheel(0, 300);
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(1300); // il passo al primo progetto finisce
   await inside(page, "lavori");
   await scrollWorks(page, "end");
   await page.waitForTimeout(1000);
@@ -167,7 +166,7 @@ test("doppio clic su Torna ai lavori: ci si ferma all'elenco", async ({
   await listed(page);
   await page.waitForTimeout(1500);
   await inside(page, "lavori");
-  await expect(page).toHaveURL(/\?vai=lavori$/);
+  await expect(page).toHaveURL(/\?vai=portfolio$/);
 });
 
 test("riaprendo un progetto si vede tutto, anche dopo un'apertura interrotta @mobile", async ({
@@ -187,19 +186,71 @@ test("riaprendo un progetto si vede tutto, anche dopo un'apertura interrotta @mo
     await expect(part).toHaveCSS("opacity", "1");
 });
 
-test("scorrendo l'elenco ci si ferma dove si lascia, senza tornare indietro", async ({
+/** Quanto è lontano dal centro dello schermo un progetto, in parti di schermo */
+const offCentre = (page: Page, slug: string) =>
+  band(page, slug).evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    return Math.abs((r.top + r.bottom) / 2 / innerHeight - 0.5);
+  });
+
+test("dalla scritta un gesto, piano o forte, porta al primo progetto e lì si ferma", async ({
+  page,
+}) => {
+  const list = page.locator("[data-works-list]");
+  // una spintarella, e uno slancio lungo che cala come quello di un trackpad
+  const soft = Array.from({ length: 8 }, () => 16);
+  const hard = Array.from({ length: 70 }, (_, i) => 220 * 0.94 ** i);
+  for (const push of [soft, hard]) {
+    await start(page);
+    await page.mouse.move(640, 400);
+    for (const delta of push) {
+      await page.mouse.wheel(0, delta);
+      await page.waitForTimeout(16);
+    }
+    await expect.poll(() => offCentre(page, FIRST)).toBeLessThan(0.02);
+    await page.waitForTimeout(700);
+    expect(await offCentre(page, FIRST)).toBeLessThan(0.02);
+    await expect(band(page, FIRST)).not.toHaveAttribute("data-texts", "off");
+  }
+  // una spinta nuova: il progetto dopo; in su si ripassa dal primo, poi dalla scritta
+  await page.mouse.wheel(0, 120);
+  await expect.poll(() => offCentre(page, LAST)).toBeLessThan(0.02);
+  for (const at of [
+    () => offCentre(page, FIRST),
+    () => list.evaluate((e) => e.scrollTop),
+  ]) {
+    await page.waitForTimeout(600);
+    await page.mouse.wheel(0, -120);
+    await expect.poll(at).toBeLessThan(0.02);
+  }
+  await inside(page, "lavori");
+});
+
+test("anche dai tasti: un progetto per volta, in mezzo allo schermo @mobile", async ({
   page,
 }) => {
   await start(page);
-  const list = page.locator("[data-works-list]");
-  await page.mouse.move(640, 400);
-  for (let i = 0; i < 15; i++) {
-    await page.mouse.wheel(0, 18);
-    await page.waitForTimeout(16);
-  }
-  await page.waitForTimeout(900);
-  expect(await list.evaluate((e) => e.scrollTop)).toBeCloseTo(270, -1);
-  await inside(page, "lavori");
+  await page.waitForTimeout(600);
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => offCentre(page, FIRST)).toBeLessThan(0.02);
+  await page.waitForTimeout(300);
+  await page.keyboard.press("ArrowUp");
+  await expect
+    .poll(() => page.locator("[data-works-list]").evaluate((e) => e.scrollTop))
+    .toBe(0);
+});
+
+test("schermo basso: l'elenco scorre libero, o i progetti non si leggerebbero interi", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await start(page);
+  await page.mouse.move(160, 128);
+  await page.waitForTimeout(600);
+  await page.mouse.wheel(0, 60);
+  await expect
+    .poll(() => page.locator("[data-works-list]").evaluate((e) => e.scrollTop))
+    .toBe(60);
 });
 
 test("cambiando idea a metà apertura l'immagine torna indietro da dov'è, senza salti", async ({
@@ -230,7 +281,7 @@ test("cambiando idea a metà apertura l'immagine torna indietro da dov'è, senza
   expect(seen.length).toBeGreaterThan(5);
   // tornare indietro vuol dire solo rimpicciolire: prima balzava alla misura piena
   expect(Math.max(...seen)).toBeLessThan(seen[0] * 1.2);
-  await expect(page).toHaveURL(/\?vai=lavori$/);
+  await expect(page).toHaveURL(/\?vai=portfolio$/);
   await band(page, FIRST).click();
   await opened(page, FIRST);
 });
@@ -246,7 +297,7 @@ test("finiti i progetti si va a contatti, e l'indirizzo torna quello del sito", 
   await page.waitForTimeout(800);
   await page.keyboard.press("ArrowDown");
   await inside(page, "contatti");
-  await expect(page).toHaveURL(/\?vai=lavori$/);
+  await expect(page).toHaveURL(/\?vai=portfolio$/);
 });
 
 test("Coming soon: nell'elenco senza descrizione, nel riquadro la spiegazione", async ({
@@ -300,8 +351,7 @@ test("in fondo all'elenco l'ultimo progetto si vede per intero, col suo titolo",
           bottom: r.bottom / innerHeight,
         };
       });
-    expect(middle).toBeLessThanOrEqual(0.5);
-    expect(middle).toBeGreaterThan(0.35);
+    expect(middle).toBeCloseTo(0.5, 1);
     expect(bottom).toBeLessThan(0.9);
   }
 });
@@ -330,63 +380,20 @@ test("i testi di un progetto entrano con la loro animazione, e a metà si può a
   await expect(first.locator("[data-band-title]")).toBeVisible();
 });
 
-/** Il pupo 3D è la prima O: la sua tela è nella pagina e lui sta al centro del posto vuoto */
-async function pupoInTitle(page: Page) {
-  await expect(page.locator("[data-works-stage] > canvas")).toHaveCount(1);
-  const off = () =>
-    page.evaluate(() => {
-      const { stage } = (
-        window as unknown as {
-          pupo: {
-            stage: {
-              canvas: HTMLCanvasElement;
-              camera: import("three").PerspectiveCamera;
-            };
-          };
-        }
-      ).pupo;
-      const { camera, canvas } = stage;
-      const at = camera.position.clone().set(0, 0, 0).project(camera);
-      const c = canvas.getBoundingClientRect();
-      const s = document
-        .querySelector("[data-works-pupo] .Sticker")
-        ?.getBoundingClientRect();
-      if (!s) return 999;
-      return Math.hypot(
-        c.left + ((at.x + 1) / 2) * c.width - (s.left + s.width / 2),
-        c.top + ((1 - at.y) / 2) * c.height - (s.top + s.height * 0.517),
-      );
-    });
-  await expect.poll(off).toBeLessThan(4);
-}
-
-test("il pupo 3D prende il posto della O: dal menu, dalla porta e tornando in cima @mobile", async ({
+test("uscendo e ripensandoci a metà strada si torna nello studio, e i progetti si riaprono", async ({
   page,
 }) => {
-  await enter(page);
-  await toMeadow(page);
-  await page.locator('[data-world-go="lavori"]').press("Enter");
-  await inside(page, "lavori");
-  await pupoInTitle(page);
-  await expect(page.locator("[data-works-pupo]")).toHaveCSS(
-    "visibility",
-    "hidden",
-  );
-  await scrollWorks(page, "end");
-  await scrollWorks(page, "top");
-  await pupoInTitle(page);
-  // uscendo e ripensandoci a metà strada
+  await start(page);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(900);
   await menu(page, "lavori").click();
   await inside(page, "lavori");
-  await page.waitForTimeout(1200);
-  await expect(page.locator("[data-works-list]")).toBeVisible();
-  await pupoInTitle(page);
-  // e altrove la tela torna al mondo
-  await menu(page, "contatti").click();
-  await inside(page, "contatti");
-  await expect(page.locator(".World__Layer > canvas")).toHaveCount(1);
+  await expect(page.locator("[data-works]")).not.toBeInViewport();
+  await goDown(page);
+  await expect(band(page, FIRST)).toBeVisible();
+  // dal menu, coi progetti aperti, "lavori" riporta su nello studio
+  await menu(page, "lavori").click();
+  await expect(page.locator("[data-works]")).not.toBeInViewport();
 });
 
 test("Fine e Inizio arrivano ai bordi del progetto", async ({ page }) => {
@@ -415,9 +422,10 @@ test("dal menu, a metà apertura: si cambia stanza e l'indirizzo torna a posto",
   await page.waitForTimeout(300);
   await menu(page, "contatti").click();
   await inside(page, "contatti");
-  await expect(page).toHaveURL(/\?vai=lavori$/);
+  await expect(page).toHaveURL(/\?vai=portfolio$/);
   await menu(page, "lavori").click();
   await inside(page, "lavori");
+  await goDown(page);
   await listed(page);
 });
 
@@ -432,7 +440,7 @@ test("ricaricando dentro a un progetto, indietro riporta davvero al sito @browse
     "Supernova UI",
   );
   await page.evaluate(() => history.back());
-  await expect(page).toHaveURL(/\?vai=lavori$/);
+  await expect(page).toHaveURL(/\?vai=portfolio$/);
   // non basta l'indirizzo: deve cambiare anche la pagina
   await expect(page.locator("[data-works-list]")).toBeAttached();
   await expect(page).toHaveTitle(/^Meg Supernova/);
@@ -446,11 +454,12 @@ test("dal progetto il nome riporta alla hero, con indirizzo e titolo del sito", 
   await opened(page, FIRST);
   await page.getByRole("link", { name: "Meg Supernova" }).click();
   await expect(page.locator(".Hero__Name")).toBeInViewport();
-  await expect(page).toHaveURL(/\?vai=lavori$/);
+  await expect(page).toHaveURL(/\?vai=portfolio$/);
   await expect(page).toHaveTitle(/^Meg Supernova/);
   // e la volta dopo si riparte dall'elenco
   await menu(page, "lavori").click();
   await inside(page, "lavori");
+  await goDown(page);
   await listed(page);
 });
 
@@ -478,7 +487,7 @@ test.describe("3D perso", () => {
     await opened(page, FIRST);
     await loseWebGL(page);
     await listed(page);
-    await expect(page).toHaveURL(/\?vai=lavori$/);
+    await expect(page).toHaveURL(/\?vai=portfolio$/);
     await band(page, FIRST).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Supernova UI",
@@ -557,10 +566,6 @@ test.describe("movimento ridotto", () => {
     await listed(page);
     await expect(band(page, FIRST)).toBeFocused();
   });
-  test("il pupo è già al posto della O", async ({ page }) => {
-    await start(page);
-    await pupoInTitle(page);
-  });
 });
 
 test.describe("senza WebGL", () => {
@@ -568,15 +573,13 @@ test.describe("senza WebGL", () => {
   test.beforeEach(({ page }) => noWebGL(page));
   test("le fasce sono link alle pagine dei progetti", async ({ page }) => {
     await enter(page, "/?vai=lavori");
-    // al posto del pupo 3D resta quello disegnato
-    await expect(page.locator("[data-works-pupo] svg")).toBeVisible();
     await band(page, FIRST).click();
     await expect(page).toHaveURL(new RegExp(`/lavori/${FIRST}/$`));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Supernova UI",
     );
     await page.getByRole("link", { name: "Torna ai lavori" }).click();
-    await expect(page).toHaveURL(/\?vai=lavori$/);
+    await expect(page).toHaveURL(/\?vai=portfolio$/);
   });
 
   for (const [width, height] of [

@@ -346,7 +346,7 @@
   }
 
   // si può entrare, o aprire: un anello sottile viola che pulsa. Sulle porte compare con la scelta
-  // (mouse sopra o focus), sugli oggetti di ciao! che aprono una modalina c'è sempre
+  // (mouse sopra o focus), sugli oggetti delle stanze che portano da qualche parte c'è sempre
   &__Enter {
     display: none;
   }
@@ -494,7 +494,7 @@
     outline: none;
   }
 
-  // sugli oggetti di ciao!: trasparenti, il mouse passa alla tela. Resta il focus da tastiera
+  // sugli oggetti delle stanze: trasparenti, il mouse passa alla tela. Resta il focus da tastiera
   &__Things[hidden] {
     display: none;
   }
@@ -525,7 +525,8 @@
     overflow: clip;
   }
 
-  &.is-under &__Layer canvas {
+  &.is-under &__Layer canvas,
+  &.is-works &__Layer canvas {
     translate: 0 calc(-1 * var(--world-h, 100svh));
   }
 
@@ -535,11 +536,11 @@
     overflow: clip;
   }
 
-  // sotto casa: i testi su Meg
-  &__Under {
+  // sotto a due stanze: i testi su Meg (ciao!) e i progetti (lo studio)
+  &__Under,
+  &__Works {
     position: absolute;
     inset: 0;
-    --top-h: 6rem;
     background: var(--clr-bg);
     translate: 0 100%;
     visibility: hidden;
@@ -548,14 +549,20 @@
       visibility 0s var(--under-time);
   }
 
-  &.is-under &__Under {
+  &__Under {
+    --top-h: 6rem;
+  }
+
+  &.is-under &__Under,
+  &.is-works &__Works {
     translate: 0 0;
     visibility: visible;
     transition-delay: 0s;
   }
 
   &.is-sliding &__Layer canvas,
-  &.is-sliding &__Under {
+  &.is-sliding &__Under,
+  &.is-sliding &__Works {
     transition: none;
   }
 
@@ -617,8 +624,9 @@
     transition: none;
   }
 
-  // senza 3D: a tutto schermo come sotto casa, col testo della stanza in cima
-  &__Under.is-flat {
+  // senza 3D: a tutto schermo come quando si scende. Sotto casa ha in cima il testo della stanza
+  &__Under.is-flat,
+  &__Works.is-flat {
     translate: 0 0;
     visibility: visible;
   }
@@ -650,21 +658,6 @@
     &:has(:focus-visible) {
       opacity: 1;
       pointer-events: auto;
-    }
-  }
-
-  // il pupo della scritta è quello vero: lo sticker resta solo a segnare il posto
-  &__Ui.is-live .Works__O {
-    visibility: hidden;
-  }
-
-  // Lavori: copre la stanza bianca appena il pupo è entrato
-  &__Ui.is-live &__Works:not(.is-open) {
-    opacity: 0;
-    pointer-events: none;
-
-    .Works__List {
-      visibility: hidden;
     }
   }
 

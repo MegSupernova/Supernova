@@ -26,7 +26,13 @@ export function setupClientWorld() {
 
   // le voci del menu portano alle stanze (anche prima che il mondo sia pronto)
   const asked = new URLSearchParams(location.search).get("vai");
-  let pending: Destination | null = isDestination(asked) ? asked : null;
+  // `portfolio`: dalla pagina di un progetto si torna all'elenco, che sta sotto allo studio
+  const toList = asked === "portfolio";
+  let pending: Destination | null = toList
+    ? "lavori"
+    : isDestination(asked)
+      ? asked
+      : null;
   let here: Destination | null = null; // la stanza segnata nel menu
   let live = false; // il prato c'è
   let open = false; // e anche le stanze
@@ -219,7 +225,7 @@ export function setupClientWorld() {
       await entered;
       if (flat) return;
       open = true;
-      if (pending) director.goStraight(pending);
+      if (pending) director.goStraight(pending, toList && pending === "lavori");
       else if (reopen === "prato")
         window.dispatchEvent(
           new CustomEvent("pupo:drop", { detail: { now: true } }),
@@ -245,12 +251,17 @@ export function setupClientWorld() {
 
 function openFlat(ui: HTMLElement, d: Destination | null) {
   for (const p of ui.querySelectorAll<HTMLElement>("[data-world-panel]")) {
-    p.hidden = p.dataset.worldPanel !== d;
+    // i progetti sono già a tutto schermo: la descrizione dello studio, che non c'è, non serve
+    p.hidden = p.dataset.worldPanel !== d || d === "lavori";
     if (!p.hidden)
       p.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
   }
   const under = ui.querySelector<HTMLElement>("[data-world-under]");
   under?.classList.toggle("is-flat", d === "ciao");
+  const works = ui.querySelector<HTMLElement>("[data-works]");
+  works?.classList.toggle("is-flat", d === "lavori");
+  if (d === "lavori")
+    works?.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
   // il testo della stanza scorre insieme agli altri
   const about = ui.querySelector<HTMLElement>('[data-world-panel="ciao"]');
   if (about) under?.querySelector("[data-world-scroll]")?.prepend(about);

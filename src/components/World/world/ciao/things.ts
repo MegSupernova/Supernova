@@ -6,9 +6,9 @@ import {
 import type { Room } from "../Room";
 
 /*
- * Gli oggetti di ciao! che rispondono: le piante si muovono (col mouse al passaggio, col dito al tocco), il computer porta al
- * portfolio, gli altri aprono la loro modalina (RoomCard, testi in src/data/ciao.ts).
- * Col mouse e col dito si tocca la tela (sagome in RoomCiao.ts); per tastiera e screen reader
+ * Gli oggetti di ciao! e dello studio che rispondono: le piante si muovono (col mouse al passaggio, col dito al tocco), nello studio
+ * il computer porta ai progetti, gli altri aprono la loro modalina (RoomCard, testi in src/data/ciao.ts).
+ * Col mouse e col dito si tocca la tela (sagome in RoomCiao.ts e RoomStudio.ts); per tastiera e screen reader
  * ci sono bottoni veri, trasparenti, appoggiati sugli oggetti, come sulle porte.
  */
 
@@ -94,10 +94,10 @@ export function createThings(
       if (group && group.hidden === usable) group.hidden = !usable;
       const room = events.room();
       if (!usable || !room) return;
-      for (const [id, hit] of room.things) {
-        const b = buttons.get(id);
-        if (!b) continue;
-        b.hidden = !works(id);
+      for (const [id, b] of buttons) {
+        const hit = room.things.get(id);
+        b.hidden = !hit || !works(id);
+        if (!hit) continue;
         const { width, height, depth } = (hit.geometry as THREE.BoxGeometry)
           .parameters;
         let x0 = w;

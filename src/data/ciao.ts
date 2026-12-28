@@ -1,16 +1,16 @@
-/** Gli oggetti del salotto ("Ciao!") che si possono cliccare, e i testi delle loro modaline. */
+/** Gli oggetti del salotto ("Ciao!") e dello studio (Lavori) che si possono cliccare, e i testi delle loro modaline. */
 import { socials } from "./contacts";
 
-/** `thing`: nome dell'oggetto in RoomCiao.ts; `label`: come lo sente chi usa lo screen reader.
- *  `card`: apre una modalina, e un anello che pulsa lo fa capire.
+/** `thing`: nome dell'oggetto in RoomCiao.ts o RoomStudio.ts; `label`: come lo sente chi usa lo screen reader.
+ *  `ring`: porta da qualche parte (una modalina, i progetti), e un anello che pulsa lo fa capire.
  *  Nell'ordine in cui si incontrano col TAB */
-export const things: { thing: string; label: string; card?: true }[] = [
+export const things: { thing: string; label: string; ring?: true }[] = [
   { thing: "tulipani", label: "Tulipani: falli muovere" },
-  { thing: "quadro", label: "Quadro della Via Lattea", card: true },
-  { thing: "macchina", label: "Macchina fotografica", card: true },
-  { thing: "libri", label: "Libri: la mia top ten", card: true },
+  { thing: "quadro", label: "Quadro della Via Lattea", ring: true },
+  { thing: "macchina", label: "Macchina fotografica", ring: true },
+  { thing: "libri", label: "Libri: la mia top ten", ring: true },
   { thing: "pianta", label: "Pianta: falla muovere" },
-  { thing: "computer", label: "Computer: vai al portfolio" },
+  { thing: "computer", label: "Computer: guarda i progetti", ring: true },
 ];
 
 export const books: {

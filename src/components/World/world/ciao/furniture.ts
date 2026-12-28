@@ -221,8 +221,6 @@ export function shelf(put: Put, w: number, seed: number) {
   }
 }
 
-/* ---------- tavolino: quello che ci sta sopra ---------- */
-
 /* ---------- cubo giallo, vaso e gerbere ---------- */
 
 export function vase(put: Put) {
@@ -310,29 +308,6 @@ export function dish(put: Put) {
   put(g, "#8fd07c");
 }
 
-const LAPTOP = { w: 1.7, h: 1.12, tilt: -0.24 };
-
-/** Computer portatile, semplice: base, un'unica tastiera piena, schermo con una sfumatura */
-export function laptop(put: Put, gradient: (t: number) => THREE.Color) {
-  const { w, h, tilt } = LAPTOP;
-  const shell = "#e6e2f4";
-  put(box(w, 0.1, 1.1, 0.05, 3), shell, [0, 0.05, 0]);
-  put(box(w - 0.3, 0.03, 0.5, 0.014, 2), "#c3bce0", [0, 0.1, -0.14]);
-  const lid: V3 = [
-    0,
-    0.07 + (h / 2) * Math.cos(tilt),
-    -0.54 + (h / 2) * Math.sin(tilt),
-  ];
-  put(box(w, h, 0.08, 0.04, 3), shell, lid, [tilt, 0, 0]);
-  const screen = new THREE.PlaneGeometry(w - 0.16, h - 0.16, 1, 16);
-  put(
-    screen.translate(0, 0, 0.06),
-    (p) => gradient(p.y / (h - 0.16) + 0.5),
-    lid,
-    [tilt, 0, 0],
-  );
-}
-
 /** Petalo di tulipano: pancia in basso, punta in alto. Base a y = 0, alto 1 */
 function petal() {
   const g = ball(1, 14, 12);
@@ -346,8 +321,11 @@ function petal() {
   return g;
 }
 
-/** Mazzo di tulipani arancioni, dalla bocca del vaso (y = 0) */
-export function tulips(put: Put) {
+/** Mazzo di tulipani, dalla bocca del vaso (y = 0). Tre toni dello stesso colore */
+export function tulips(
+  put: Put,
+  tones: [string, string, string] = ["#ff8a3d", "#f9702a", "#ffa04d"],
+) {
   const up = new THREE.Vector3(0, 1, 0);
   const shape = petal();
   // x, y, z della corolla e misura: quelli esterni si piegano di più
@@ -360,7 +338,6 @@ export function tulips(put: Put) {
     [-0.26, 0.7, 0.36],
     [0.26, 0.62, 0.42],
   ];
-  const oranges = ["#ff8a3d", "#f9702a", "#ffa04d"];
   for (const [i, [x, y, z]] of heads.entries()) {
     put(
       tube(
@@ -394,7 +371,7 @@ export function tulips(put: Put) {
             new THREE.Vector3(0.135, inner ? 0.46 : 0.43, 0.085),
           ),
         );
-      put(shape.clone().applyMatrix4(m), oranges[(i + inner) % 3]);
+      put(shape.clone().applyMatrix4(m), tones[(i + inner) % 3]);
     }
   }
   // foglie lunghe, che escono dal vaso e ricadono

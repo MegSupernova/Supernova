@@ -28,9 +28,13 @@ const doors = [
   {
     go: "ciao",
     label: "ciao!",
-    text: "Il salotto di Meg, dipinto ad acquerello: una poltroncina blu fatta di palle morbide con dietro uno specchio ondulato che riflette la stanza, un vaso di tulipani arancioni, un quadro con la Via Lattea, due mensole di libri sulla parete di destra, il computer sul tavolino a scacchi, la macchina fotografica e la foto di famiglia: due adulti e un bimbo in mezzo.",
+    text: "Il salotto di Meg, dipinto ad acquerello: una poltroncina blu fatta di palle morbide con dietro uno specchio ondulato che riflette la stanza, un vaso di tulipani arancioni, un quadro con la Via Lattea, due mensole di libri sulla parete di destra, un tavolino a scacchi lavanda, la finestra sulle montagne, la macchina fotografica e la foto di famiglia: due adulti e un bimbo in mezzo.",
   },
-  { go: "lavori", label: "lavori" },
+  {
+    go: "lavori",
+    label: "lavori",
+    text: "Lo studio di Meg, dipinto ad acquerello: una libreria viola ad angolo con pochi oggetti, una scrivania chiara con un portatile e uno schermo, una finestra da cui si vedono il prato, le montagne e il mare, un mobile di legno con un pinguino di peluche e sopra una mensola ad arco con un potus e una pianta grassa, e una lampada a righe che scende dal soffitto. Il pupo sta sulla sedia. Più sotto ci sono i progetti.",
+  },
   { go: "contatti", label: "contatti" },
 ];
 
@@ -68,9 +72,7 @@ const keys = ["Left", "Up", "Right"];
 
     {
       doors.map(({ go, label, text }) =>
-        go === "lavori" ? (
-          <Works class="World__Works" data-world-panel={go} hidden />
-        ) : go === "contatti" ? (
+        go === "contatti" ? (
           <div class="World__Panel World__Panel--Contact" data-world-panel={go} data-lenis-prevent hidden>
             <h3 class="World__PanelTitle World__PanelTitle--Hidden" tabindex="-1">
               {label}
@@ -111,12 +113,12 @@ const keys = ["Left", "Up", "Right"];
       )
     }
 
-    <!-- ciao!: gli oggetti che rispondono al clic (world/ciao/things.ts) e le loro modaline -->
+    <!-- ciao! e studio: gli oggetti che rispondono al clic (world/ciao/things.ts) e le loro modaline -->
     <div class="World__Things" role="group" aria-label="Oggetti della stanza" data-world-things hidden>
       {
-        things.map(({ thing, label, card }) => (
+        things.map(({ thing, label, ring }) => (
           <button type="button" class="World__Thing" aria-label={label} data-thing={thing}>
-            {card && <span class="World__Enter" />}
+            {ring && <span class="World__Enter" />}
           </button>
         ))
       }
@@ -155,6 +157,11 @@ const keys = ["Left", "Up", "Right"];
           <About class="World__About" titleId="sotto-casa" />
         </div>
       </section>
+    </div>
+
+    <!-- i progetti: dallo studio, continuando a scorrere -->
+    <div class="World__UnderClip">
+      <Works class="World__Works" data-works />
     </div>
 
     <!-- si va avanti scorrendo: questo è per chi non può (screen reader, tastiera), si vede solo col focus -->

@@ -1,0 +1,46 @@
+---
+/*
+ * Prova (pagina di lavoro, non indicizzata): il prato della home come illustrazione anni '70,
+ * sul genere del poster Olivetti. Solo per guardare: niente navigazione né caduta. Il disegno
+ * sta in src/scripts/paintedMeadow.ts e posterStyle.ts; se non piace si cancella tutto.
+ */
+import Pupo from "../components/Pupo/Pupo.astro";
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout title="Prova: il prato poster" noindex header={false}>
+  <main class="Prato">
+    <canvas
+      class="Prato__Canvas"
+      role="img"
+      aria-label="Il prato con le tre porte in pietra, le colline e il mare, in versione dipinta"
+    ></canvas>
+    <Pupo class="Prato__Pupo" />
+  </main>
+</Layout>
+
+<script>
+  import { setupPaintedMeadow } from "../scripts/paintedMeadow";
+
+  setupPaintedMeadow();
+</script>
+
+<style is:global>
+  .Prato {
+    position: relative;
+    height: 100svh;
+    overflow: hidden;
+    background: #fffaea;
+  }
+
+  .Prato__Canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .Prato__Pupo.Pupo {
+    position: absolute;
+    translate: -50% -50%;
+  }
+</style>

@@ -7,7 +7,6 @@ import {
   dish,
   ficus,
   ficusPot,
-  laptop,
   mirrorFrame,
   mushroomLamp,
   SOFA_SEAT,
@@ -26,17 +25,13 @@ import {
   milkyWay,
   photo,
   rug as rugTexture,
+  windowView,
   wrap,
 } from "./ciao/pictures";
+import { createPlanter } from "./ciao/planter";
 import { createShootingStar } from "./ciao/shootingStar";
-import {
-  canvasOf,
-  type Put,
-  painted,
-  paintHeap,
-  type Sway,
-} from "./ciao/watercolor";
-import { CLR, type PortalPlace } from "./config";
+import { canvasOf, painted, paintHeap } from "./ciao/watercolor";
+import type { PortalPlace } from "./config";
 import { box, merge, roundedRect } from "./kit";
 import { STENCIL } from "./PortalSystem";
 import { createRoom, type RoomSpec } from "./Room";
@@ -44,7 +39,7 @@ import { createRoom, type RoomSpec } from "./Room";
 /*
  * Ciao! — il salotto di Meg, dipinto ad acquerello come Contatti (ciao/watercolor.ts): divanetto blu a palle, specchio
  * ondulato, cassapanca rosa con la macchina fotografica e la foto di famiglia, mensole di
- * libri, tavolino a scacchi col computer. Il pupo rotola dentro e si siede sul divanetto.
+ * libri, tavolino a scacchi. Il pupo rotola dentro e si siede sul divanetto.
  *
  * Due disposizioni degli stessi mobili: larga e, sui telefoni, più raccolta.
  */
@@ -62,7 +57,7 @@ interface Plan {
   table: { at: [number, number]; size: number };
   rug: { x: number; z: number; w: number; d: number };
   ficus: [number, number];
-  /** il quadro della Via Lattea, sulla parete di fondo: centro e larghezza */
+  /** il quadro della Via Lattea, sulla parete di fondo, centrato sulla cassapanca */
   painting: { x: number; y: number; w: number };
 }
 
@@ -78,7 +73,7 @@ const WIDE: Plan = {
   table: { at: [3.05, -4.7], size: 1 },
   rug: { x: 0.5, z: -5.7, w: 10.6, d: 7.4 },
   ficus: [6.4, -5.9],
-  painting: { x: 3.55, y: 5.3, w: 3 },
+  painting: { x: 4.75, y: 5.3, w: 3 },
 };
 // verticale: il tavolino viene avanti, tra il divanetto e chi guarda resta aria
 const TALL: Plan = {
@@ -93,7 +88,7 @@ const TALL: Plan = {
   table: { at: [2.55, -2.9], size: 0.86 },
   rug: { x: 0.2, z: -4.4, w: 8, d: 8.6 },
   ficus: [3.5, -6],
-  painting: { x: 1.75, y: 6.5, w: 2.6 },
+  painting: { x: 2.85, y: 6.5, w: 2.6 },
 };
 const planFor = (portrait: boolean) => (portrait ? TALL : WIDE);
 
@@ -128,7 +123,6 @@ const MIRROR = { w: 2.5, h: 5.6, y: 3.75 };
 const WALLS = "#fffaf3";
 const FLOOR = "#fbd9b4";
 const CREAM = "#fff8ea";
-const SWAY = 3; // secondi: quanto ondeggia una pianta toccata
 
 export function createRoomCiao(
   place: PortalPlace,
@@ -210,18 +204,34 @@ export function createRoomCiao(
         [plan.right, plan.high / 2, midZ],
         [0, -Math.PI / 2, 0],
       );
+      // battiscopa: coi muri, così sul pavimento non fa ombra
+      shell.put(box(wide, 0.42, 0.16, 0.06), CREAM, [midX, 0.2, WALL + 0.07]);
+      shell.put(box(0.16, 0.42, long, 0.06), CREAM, [
+        plan.left + 0.07,
+        0.2,
+        midZ,
+      ]);
       const walls = painted(shell.geometry());
       walls.castShadow = false;
       add(walls);
 
-      // cielo e telaio della finestra: niente ombre
-      const plain = paintHeap();
-      plain.put(
-        new THREE.PlaneGeometry(win.w + 1, win.h + 1),
-        (p) => (p.y > 0 ? "#a9ccf8" : "#fff3e6"),
-        [plan.left - 0.2, win.y, win.z],
-        [0, Math.PI / 2, 0],
+      // fuori, le montagne: lontane dal muro, così si muovono con la camera. Larghe abbastanza
+      // da riempire la finestra anche vista nello specchio
+      const outside = painted(
+        canvasOf(
+          new THREE.PlaneGeometry(24, 9)
+            .rotateY(Math.PI / 2)
+            .translate(plan.left - 2.5, 4.2, -6),
+        ),
+        { map: windowView(), bleed: 0.004, shadows: false, paper: 0.4 },
       );
+      // luce piena, come fuori: rivolta com'è sarebbe in ombra
+      const n = outside.geometry.getAttribute("normal");
+      for (let i = 0; i < n.count; i++) n.setXYZ(i, 0.2, 0.9, 0.38);
+      add(outside);
+
+      // telaio della finestra: niente ombre
+      const plain = paintHeap();
       // finestra: telaio e davanzale, senza ombre come il muro
       const winX = plan.left;
       for (const s of [-1, 1]) {
@@ -245,53 +255,11 @@ export function createRoomCiao(
       add(painted(plain.geometry(), { shadows: false }));
 
       /* ---------- piante: sfiorate, ondeggiano ---------- */
-      const moving: (() => void)[] = [];
-      const plant = (
-        at: [number, number, number],
-        scale: number,
-        turn: number,
-        shape: (put: Put) => void,
-        root = 0,
-      ) => {
-        const heap = paintHeap();
-        shape(heap.object(at, turn, scale));
-        const sway: Sway = {
-          root: new THREE.Vector3(at[0], at[1] + root, at[2]),
-          bend: { value: new THREE.Vector2() },
-        };
-        add(painted(heap.geometry(), { sway }));
-        let from = -1e9;
-        let side = 1;
-        moving.push(() => {
-          const t = (performance.now() - from) / 1000;
-          if (t > SWAY) {
-            sway.bend.value.set(0, 0);
-            return;
-          }
-          // parte subito, poi si smorza
-          const k = Math.min(1, t / 0.12) * Math.exp(-1.7 * t) * (1 - t / SWAY);
-          sway.bend.value.set(
-            side * 0.13 * k * Math.sin(t * 6.4),
-            0.07 * k * Math.sin(t * 13),
-          );
-        });
-        return () => {
-          // ondeggia ancora: non riparte a scatto
-          if (performance.now() - from < 1300) return;
-          from = performance.now();
-          side = -side;
-        };
-      };
-      onUpdate(() => {
-        for (const move of moving) move();
-      });
+      const plant = createPlanter(add, onUpdate);
 
       /* ---------- mobili e oggetti ---------- */
       const heap = paintHeap();
-      const { put, object } = heap;
-      // battiscopa
-      put(box(wide, 0.42, 0.16, 0.06), CREAM, [midX, 0.2, WALL + 0.07]);
-      put(box(0.16, 0.42, long, 0.06), CREAM, [plan.left + 0.07, 0.2, midZ]);
+      const { object } = heap;
 
       // cubo giallo, vaso coi tulipani
       const [cx, cz] = plan.cube;
@@ -396,7 +364,7 @@ export function createRoomCiao(
             WALL + 0.12,
           ),
         ),
-        { map: milkyWay(), bleed: 0.0016, paper: 0.15 },
+        { map: milkyWay(), bleed: 0.008, paper: 0.35 },
       );
       canvas.castShadow = false;
       add(canvas);
@@ -411,24 +379,11 @@ export function createRoomCiao(
         star.go,
       );
 
-      // sul tavolino: computer e piattino
+      // sul tavolino: il piattino
       const { size } = plan.table;
       const [tx, tz] = plan.table.at;
       const TOP = TABLE_H * size;
-      laptop(
-        object([tx + 0.35 * size, TOP, tz - 0.1 * size], -0.2, size),
-        (t) =>
-          t > 0.5
-            ? new THREE.Color(CLR.lilac).lerp(SKY, t * 2 - 1)
-            : new THREE.Color(CLR.pink).lerp(LILAC, t * 2),
-      );
-      dish(object([tx - 1.1 * size, TOP, tz + 0.25 * size], 0, size));
-
-      thing(
-        "computer",
-        [1.9 * size, 1.3 * size, 1.5 * size],
-        [tx + 0.35 * size, TOP + 0.6 * size, tz - 0.2 * size],
-      );
+      dish(object([tx - 0.35 * size, TOP, tz + 0.1 * size], 0, size));
 
       const [fx, fz] = plan.ficus;
       ficusPot(object([fx, 0, fz], 0.3, 1.1));
@@ -504,6 +459,3 @@ export function createRoomCiao(
     },
   );
 }
-
-const SKY = new THREE.Color(CLR.sky);
-const LILAC = new THREE.Color(CLR.lilac);

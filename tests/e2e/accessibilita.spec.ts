@@ -2,6 +2,7 @@ import {
   audit,
   enter,
   expect,
+  goDown,
   inside,
   scrollWorks,
   test,
@@ -33,6 +34,18 @@ for (const room of ["ciao", "lavori", "contatti"] as const)
     await page.waitForTimeout(1500); // i testi hanno finito di entrare
     await audit(page);
   });
+
+test("i progetti sotto allo studio: nessuna violazione @mobile", async ({
+  page,
+}) => {
+  await enter(page, "/?vai=portfolio");
+  await inside(page, "lavori");
+  await page.waitForTimeout(1500);
+  await audit(page);
+  await scrollWorks(page, "end");
+  await page.waitForTimeout(1200);
+  await audit(page);
+});
 
 test("sotto casa e modaline senza violazioni", async ({ page }) => {
   await enter(page, "/?vai=ciao");
@@ -79,6 +92,7 @@ test.describe("movimento ridotto", () => {
   test("si gira tra le stanze senza viaggi", async ({ page }) => {
     await enter(page, "/?vai=lavori");
     await inside(page, "lavori");
+    await goDown(page);
     await scrollWorks(page, "end");
     await page.keyboard.press("ArrowDown");
     await inside(page, "contatti");

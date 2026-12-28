@@ -78,8 +78,19 @@ export async function createGarden(
   const more = random(903);
   const around = (n: number) => (more() - 0.5) * 2 * n;
   const shadows: Items = []; // ombre di contatto alla base
-  const contact = (x: number, z: number, r: number) =>
-    shadows.push({ p: [x, height(x, z) + 0.035, z], s: [r, 1, r] });
+  const contact = (x: number, z: number, r: number) => {
+    // segue la pendenza: un disco piatto la duna lo taglierebbe di netto
+    const h = (dx: number, dz: number) => height(x + dx * r, z + dz * r);
+    shadows.push({
+      p: [x, Math.max(h(0, 0), (h(-1, 0) + h(1, 0)) / 2) + 0.035, z],
+      r: [
+        -Math.atan2(h(0, 1) - h(0, -1), 2 * r),
+        0,
+        Math.atan2(h(1, 0) - h(-1, 0), 2 * r),
+      ],
+      s: [r, 1, r],
+    });
+  };
 
   /* ---------- fogliame: foglioline che rivestono chiome e cespugli ---------- */
   const leaves: { m: THREE.Matrix4; c: THREE.Color }[] = [];
@@ -508,24 +519,27 @@ export async function createGarden(
   const green = plantMaterial(breeze, 0.045);
   const petal = plantMaterial(breeze, 0.055, { roughness: 0.6 });
   const herb = plantMaterial(breeze, 0.03, { roughness: 0.95 });
-  const sets: [THREE.BufferGeometry, THREE.Material, Items, boolean][] = [
-    [tulip(0.15), petal, tulipsA, true],
-    [tulip(0.62), petal, tulipsB, true],
-    [daisy(), petal, daisies, false],
-    [rosemary(!lowPower), herb, rosemaries, true],
+  const sets: [string, THREE.BufferGeometry, THREE.Material, Items, boolean][] =
     [
-      archedLeaf(0.042, 2.35, 0, "#bcd2c2", "#ffffff", 12, 1),
-      green,
-      strap,
-      false,
-    ],
-  ];
-  for (const [geometry, material, list, cast] of sets) {
+      ["tulipani", tulip(0.15), petal, tulipsA, true],
+      ["tulipani", tulip(0.62), petal, tulipsB, true],
+      ["margherite", daisy(), petal, daisies, false],
+      ["rosmarino", rosemary(!lowPower), herb, rosemaries, true],
+      [
+        "canne",
+        archedLeaf(0.042, 2.35, 0, "#bcd2c2", "#ffffff", 12, 1),
+        green,
+        strap,
+        false,
+      ],
+    ];
+  for (const [name, geometry, material, list, cast] of sets) {
     if (!list.length) {
       geometry.dispose();
       continue;
     }
     const m = instances(geometry, material, list);
+    m.name = name;
     m.castShadow = cast && !lowPower;
     group.add(m);
   }
@@ -552,6 +566,7 @@ export async function createGarden(
     clay("#ffffff", 0.7),
     pebbles,
   );
+  pebbleMesh.name = "sassi";
   group.add(pebbleMesh);
 
   /* ---------- ombre di contatto ---------- */

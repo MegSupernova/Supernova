@@ -106,15 +106,15 @@ export function createUnderHouse(
       covers = false;
       if (open) panel.inert = true;
     },
-    /** Già aperto e in fondo ai testi: ci si torna risalendo dalla stanza che viene dopo */
-    show() {
+    /** Già aperto. In fondo ai testi, se ci si torna risalendo dalla stanza che viene dopo */
+    show(end = true) {
       clean();
       open = covers = true;
       moving = false;
       const had = ui.contains(document.activeElement);
       panel.inert = false;
       root.classList.add("is-under");
-      scroll.scrollTop = scroll.scrollHeight;
+      scroll.scrollTop = end ? scroll.scrollHeight : 0;
       if (had) title?.focus({ preventScroll: true });
     },
     reset,

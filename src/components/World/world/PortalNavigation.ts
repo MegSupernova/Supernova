@@ -28,7 +28,7 @@ const SCROLL_KEYS = new Set([
   "ArrowDown",
 ]);
 
-/** La stanza che viene dopo scorrendo. Da ciao! prima si passa sotto casa */
+/** La stanza che viene dopo scorrendo. Da ciao! prima si passa sotto casa, dallo studio ai progetti */
 export const AFTER: Record<Destination, Destination> = {
   ciao: "lavori",
   lavori: "contatti",
@@ -338,7 +338,7 @@ export function createPortalNavigation(
     slide(d: Destination) {
       const from = ui.dataset.place as Destination | undefined;
       // (la stessa stanza: ci stava uscendo e ci ha ripensato)
-      const old = from && from !== "ciao" && from !== d ? panels[from] : null;
+      const old = from === "contatti" && from !== d ? panels[from] : null;
       const hadFocus = ui.contains(document.activeElement);
       api.enter(d, hadFocus);
       if (old) {
