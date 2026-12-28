@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { withLimit } from "../../../../scripts/loading";
 
 /*
  * Quello che si vede dalla finestra dello studio: una fotografia del paesaggio vero, scattata una
@@ -13,7 +14,7 @@ const EYE = [0.6, 5, -6] as const;
 const TURN = 0.06; // un po' verso il mare
 
 /** @param land il paesaggio, senza porte né pupo; torna dov'era */
-export function photograph(
+export async function photograph(
   renderer: THREE.WebGLRenderer,
   scene: THREE.Scene,
   land: THREE.Object3D,
@@ -46,7 +47,6 @@ export function photograph(
     renderer.setClearColor(0x000000, 0);
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
-    renderer.readRenderTargetPixels(target, 0, 0, SIZE, SIZE, pixels);
   } finally {
     renderer.setRenderTarget(null);
     renderer.setClearColor(color, alpha);
@@ -59,26 +59,30 @@ export function photograph(
       home.children.splice(place, 0, ...home.children.splice(-1));
     }
     for (const o of shown) o.visible = true;
-    target.dispose();
   }
+  // i pixel arrivano quando la scheda grafica ha finito, senza fermare la pagina ad aspettarla.
+  // Se non arrivano, dalla finestra si vede la carta
+  await withLimit(
+    renderer.readRenderTargetPixelsAsync(target, 0, 0, SIZE, SIZE, pixels),
+    "finestra dello studio",
+    2000,
+  ).catch(() => {});
+  target.dispose();
 
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
   const g = canvas.getContext("2d");
   if (g) {
-    // il cielo sul prato è della pagina (Landing.scss), non del 3D: qui va rifatto
+    // in alto il dipinto sfuma nel cielo della pagina (Landing.scss): qui va rifatto
     const image = g.createImageData(SIZE, SIZE);
-    const top = [160, 209, 255];
-    const low = [221, 239, 255];
+    const paper = [255, 250, 234];
     for (let y = 0; y < SIZE; y++) {
-      const k = Math.min(1, y / (SIZE * 0.4));
       for (let x = 0; x < SIZE; x++) {
         const from = ((SIZE - 1 - y) * SIZE + x) * 4; // la scheda grafica parte dal basso
         const to = (y * SIZE + x) * 4;
         const clear = 1 - pixels[from + 3] / 255;
         for (let c = 0; c < 3; c++)
-          image.data[to + c] =
-            pixels[from + c] + clear * (top[c] + (low[c] - top[c]) * k);
+          image.data[to + c] = pixels[from + c] + clear * paper[c];
         image.data[to + 3] = 255;
       }
     }

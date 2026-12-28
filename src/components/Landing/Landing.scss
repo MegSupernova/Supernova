@@ -14,21 +14,21 @@
     pointer-events: none;
   }
 
-  // cielo: dal fondo della hero a un azzurro appena accennato sull'orizzonte
+  // cielo: dal fondo della hero a un rosa appena accennato sull'orizzonte
   &::after {
     z-index: -2;
     background: linear-gradient(
       var(--clr-bg) 8%,
-      color-mix(in srgb, var(--clr-sky) 26%, var(--clr-bg)) 52%
+      color-mix(in srgb, #fde3e0 26%, var(--clr-bg)) 52%
     );
   }
 
-  // cielo aperto: azzurro in alto, chiaro sull'orizzonte. Lo accende il mondo quando il pupo
+  // cielo aperto: la carta crema in cui sfuma il dipinto (PaintedBackdrop). Lo accende il mondo quando il pupo
   // è a terra (--sky, da 0 a 1). Nasce già dentro la hero, sfumando: scorrendo tra le due
   // sezioni non si vede un bordo
   &::before {
     --above: 70svh;
-    --top: color-mix(in srgb, var(--clr-sky) 78%, var(--clr-surface));
+    --top: #fffaea;
 
     z-index: -1;
     top: calc(var(--above) * -1);
@@ -37,9 +37,7 @@
       color-mix(in srgb, var(--top) 12%, transparent) calc(var(--above) * 0.3),
       color-mix(in srgb, var(--top) 50%, transparent) calc(var(--above) * 0.65),
       color-mix(in srgb, var(--top) 88%, transparent) calc(var(--above) * 0.9),
-      var(--top) var(--above),
-      color-mix(in srgb, var(--clr-sky) 28%, var(--clr-surface))
-        calc(var(--above) + 27svh)
+      var(--top) var(--above)
     );
     opacity: var(--sky, 0);
   }

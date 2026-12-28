@@ -25,7 +25,7 @@ const band = (page: Page, slug: string) =>
   page.locator(`[data-works-list] [data-work="${slug}"]`);
 /** Il progetto è aperto e il movimento è finito */
 async function opened(page: Page, slug: string) {
-  await expect(page).toHaveURL(new RegExp(`/lavori/${slug}/$`));
+  await expect(page).toHaveURL(new RegExp(`/portfolio/${slug}/$`));
   await expect(sheet(page, slug)).toBeVisible();
   await expect(page.locator("[data-works-list]")).toHaveCSS(
     "visibility",
@@ -93,12 +93,49 @@ test("dalla porta si entra nello studio; scorrendo arriva il Portfolio, scritto 
   await expect(title).not.toBeInViewport();
   await goDown(page);
   await expect(title).toBeInViewport({ ratio: 1 });
-  await expect(title.locator("[data-letter]")).toHaveText([..."PORTFOLIO"]);
-  // il pupo è rimasto di sopra
-  await expect(page.locator("[data-works] canvas")).toHaveCount(0);
+  // il pupo è rimasto di sopra; il canvas del poster "Coming soon" è un'immagine ferma
+  await expect(
+    page.locator("[data-works] canvas:not(.ComingSoonPoster__Canvas)"),
+  ).toHaveCount(0);
   await page.keyboard.press("ArrowUp");
   await expect(title).not.toBeInViewport();
   await inside(page, "lavori");
+});
+
+test("entrando in Portfolio è già tutto al suo posto: nulla compare o sale @mobile", async ({
+  page,
+}) => {
+  await enter(page, "/?vai=studio");
+  await inside(page, "lavori");
+  // a ogni frame: dove sta la scritta nel pannello, e se qualcosa è trasparente o in movimento
+  await page.evaluate(() => {
+    const panel = document.querySelector("[data-works]") as HTMLElement;
+    const title = panel.querySelector("h3") as HTMLElement;
+    const seen = { tops: new Set<number>(), faded: 0, moving: 0 };
+    Object.assign(window, { seen });
+    const look = () => {
+      const top =
+        title.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+      seen.tops.add(Math.round(top));
+      for (const el of [title, ...title.querySelectorAll("*")])
+        if (getComputedStyle(el).opacity !== "1") seen.faded++;
+      // onda e righe dividono i testi in pezzi, mentre entrano
+      if (panel.querySelector("[data-band-line] div")) seen.moving++;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await goDown(page);
+  await page.waitForTimeout(800);
+  const seen = await page.evaluate(() => {
+    const { seen } = window as unknown as {
+      seen: { tops: Set<number>; faded: number; moving: number };
+    };
+    return { ...seen, tops: seen.tops.size };
+  });
+  expect(seen.faded).toBe(0);
+  expect(seen.moving).toBe(0);
+  expect(seen.tops).toBeLessThanOrEqual(2); // arrotondamenti
 });
 
 test("in fondo a un progetto si continua col prossimo; indietro torna all'elenco", async ({
@@ -146,7 +183,7 @@ test("Esc: dal progetto all'elenco, dall'elenco al prato", async ({ page }) => {
   await band(page, FIRST).click();
   await opened(page, FIRST);
   await expect(
-    page.getByRole("button", { name: "Torna ai lavori" }),
+    page.getByRole("button", { name: "Torna al portfolio" }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await listed(page);
@@ -156,13 +193,13 @@ test("Esc: dal progetto all'elenco, dall'elenco al prato", async ({ page }) => {
   await expect(page.locator('[data-world-go="lavori"]')).toBeFocused();
 });
 
-test("doppio clic su Torna ai lavori: ci si ferma all'elenco", async ({
+test("doppio clic su Torna al portfolio: ci si ferma all'elenco", async ({
   page,
 }) => {
   await start(page);
   await band(page, FIRST).click();
   await opened(page, FIRST);
-  await page.getByRole("button", { name: "Torna ai lavori" }).dblclick();
+  await page.getByRole("button", { name: "Torna al portfolio" }).dblclick();
   await listed(page);
   await page.waitForTimeout(1500);
   await inside(page, "lavori");
@@ -386,13 +423,13 @@ test("uscendo e ripensandoci a metà strada si torna nello studio, e i progetti 
   await start(page);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(900);
-  await menu(page, "lavori").click();
+  await menu(page, "portfolio").click();
   await inside(page, "lavori");
   await expect(page.locator("[data-works]")).not.toBeInViewport();
   await goDown(page);
   await expect(band(page, FIRST)).toBeVisible();
   // dal menu, coi progetti aperti, "lavori" riporta su nello studio
-  await menu(page, "lavori").click();
+  await menu(page, "portfolio").click();
   await expect(page.locator("[data-works]")).not.toBeInViewport();
 });
 
@@ -423,7 +460,7 @@ test("dal menu, a metà apertura: si cambia stanza e l'indirizzo torna a posto",
   await menu(page, "contatti").click();
   await inside(page, "contatti");
   await expect(page).toHaveURL(/\?vai=portfolio$/);
-  await menu(page, "lavori").click();
+  await menu(page, "portfolio").click();
   await inside(page, "lavori");
   await goDown(page);
   await listed(page);
@@ -457,7 +494,7 @@ test("dal progetto il nome riporta alla hero, con indirizzo e titolo del sito", 
   await expect(page).toHaveURL(/\?vai=portfolio$/);
   await expect(page).toHaveTitle(/^Meg Supernova/);
   // e la volta dopo si riparte dall'elenco
-  await menu(page, "lavori").click();
+  await menu(page, "portfolio").click();
   await inside(page, "lavori");
   await goDown(page);
   await listed(page);
@@ -530,7 +567,7 @@ test("progetto aperto e pagina sua: nessuna violazione @mobile", async ({
   await opened(page, FIRST);
   await page.waitForTimeout(600);
   await audit(page);
-  await page.goto(`/lavori/${LAST}/`);
+  await page.goto(`/portfolio/${LAST}/`);
   await audit(page);
 });
 
@@ -572,13 +609,13 @@ test.describe("senza WebGL", () => {
   test.use({ allowProblems: true });
   test.beforeEach(({ page }) => noWebGL(page));
   test("le fasce sono link alle pagine dei progetti", async ({ page }) => {
-    await enter(page, "/?vai=lavori");
+    await enter(page, "/?vai=studio");
     await band(page, FIRST).click();
-    await expect(page).toHaveURL(new RegExp(`/lavori/${FIRST}/$`));
+    await expect(page).toHaveURL(new RegExp(`/portfolio/${FIRST}/$`));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Supernova UI",
     );
-    await page.getByRole("link", { name: "Torna ai lavori" }).click();
+    await page.getByRole("link", { name: "Torna al portfolio" }).click();
     await expect(page).toHaveURL(/\?vai=portfolio$/);
   });
 

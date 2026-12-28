@@ -7,7 +7,7 @@ import {
 } from "./config";
 import type { Breeze } from "./flora";
 import { GATES } from "./gates";
-import { disposeTree } from "./kit";
+import { breathe, disposeTree } from "./kit";
 
 /*
  * I tre portali, ognuno con la sua architettura (`gates.ts`):
@@ -40,7 +40,7 @@ export interface Portal {
   focus: number;
 }
 
-export function createPortalSystem(
+export async function createPortalSystem(
   places: Record<Destination, PortalPlace>,
   options: { portrait: boolean; lowPower: boolean; breeze: Breeze },
 ) {
@@ -49,6 +49,7 @@ export function createPortalSystem(
 
   for (const dest of DESTINATIONS) {
     const place = places[dest];
+    await breathe();
     const arc = GATES[dest](options);
     const g = new THREE.Group();
     g.position.set(place.x, 0, place.z);
@@ -135,4 +136,4 @@ export function createPortalSystem(
   };
 }
 
-export type PortalSystem = ReturnType<typeof createPortalSystem>;
+export type PortalSystem = Awaited<ReturnType<typeof createPortalSystem>>;

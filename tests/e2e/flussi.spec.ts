@@ -17,7 +17,7 @@ test("il preloader aspetta una scelta, poi mostra il sito @browser @mobile", asy
 }) => {
   await enter(page);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(menu(page, "lavori")).toBeVisible();
+  await expect(menu(page, "portfolio")).toBeVisible();
 });
 
 test("nel preloader il nome è al centro @mobile", async ({ page }) => {
@@ -38,7 +38,7 @@ test("il menu porta alle tre stanze e segna dove si è @mobile", async ({
   await enter(page);
   for (const [label, room] of [
     ["ciao!", "ciao"],
-    ["lavori", "lavori"],
+    ["portfolio", "lavori"],
     ["contatti", "contatti"],
   ] as const) {
     await menu(page, label).click();
@@ -70,7 +70,7 @@ test("dal prato una freccia porta alla sua porta, Esc riporta indietro", async (
 test("in giù si gira tra le stanze, in su si torna indietro", async ({
   page,
 }) => {
-  await enter(page, "/?vai=lavori");
+  await enter(page, "/?vai=studio");
   await inside(page, "lavori");
   await goDown(page);
   await scrollWorks(page, "end");
@@ -149,6 +149,33 @@ test("quando si può scendere sul prato, porte e stanze ci sono già @mobile", a
     () => (window as unknown as { atGrown?: { ready: boolean } }).atGrown,
   );
   expect(at?.ready).toBe(true);
+});
+
+test("porte e stanze si costruiscono una volta sola", async ({ page }) => {
+  // ogni costruzione scatta una fotografia per la finestra dello studio: si contano quelle
+  await page.addInitScript(() => {
+    const seen = window as unknown as { photos: number };
+    seen.photos = 0;
+    const read = WebGL2RenderingContext.prototype.readPixels;
+    WebGL2RenderingContext.prototype.readPixels = function (
+      this: WebGL2RenderingContext,
+      ...args: unknown[]
+    ) {
+      if (args[2] === 768) seen.photos++;
+      return Reflect.apply(read, this, args);
+    };
+  });
+  await page.goto("/");
+  await page.waitForFunction(
+    () =>
+      (
+        window as unknown as { world?: { debug(): { ready: boolean } } }
+      ).world?.debug().ready,
+  );
+  await page.waitForTimeout(1500);
+  expect(
+    await page.evaluate(() => (window as unknown as { photos: number }).photos),
+  ).toBe(1);
 });
 
 test("in basso tutto poggia sulla stessa linea; mail e policy solo sul prato @mobile", async ({
@@ -233,7 +260,7 @@ test("nello studio il computer porta ai progetti; in ciao! non c'è più @mobile
   const computer = page.getByRole("button", { name: /^Computer/ });
   await expect(page.getByRole("button", { name: /^Libri/ })).toBeVisible();
   await expect(computer).toBeHidden();
-  await menu(page, "lavori").click();
+  await menu(page, "portfolio").click();
   await inside(page, "lavori");
   await expect(page.getByRole("button", { name: /^Libri/ })).toBeHidden();
   await computer.press("Enter");

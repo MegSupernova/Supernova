@@ -1,0 +1,33 @@
+---
+import ComingSoonPoster from "../components/ComingSoonPoster/ComingSoonPoster.astro";
+import Layout from "../layouts/Layout.astro";
+---
+
+<Layout title="Prova poster Coming soon" noindex header={false}>
+  <main class="PosterPreview">
+    <h1 class="PosterPreview__Title">Prova poster</h1>
+    <div class="PosterPreview__Frame" role="img" aria-label="Pupo metà 3D sfocato e metà sticker frontale">
+      <ComingSoonPoster />
+    </div>
+  </main>
+</Layout>
+
+<style lang="scss">
+  .PosterPreview {
+    display: grid;
+    justify-items: center;
+    gap: 1.5rem;
+    padding: var(--space-page);
+
+    &__Title {
+      font-size: var(--fs-700);
+    }
+
+    &__Frame {
+      width: min(100%, 48svh);
+      aspect-ratio: 4 / 5;
+      overflow: hidden;
+      border-radius: var(--radius);
+    }
+  }
+</style>

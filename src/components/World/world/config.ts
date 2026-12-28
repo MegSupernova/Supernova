@@ -42,18 +42,19 @@ const LANDSCAPE: WorldLayout = {
   camera: { pos: [0, 5.6, 13], target: [0, 2.1, -5], fov: 42 },
 };
 
-/** Telefoni in verticale: i due laterali più vicini tra loro, Lavori dietro e più in alto
- *  nell'inquadratura */
+/** Telefoni in verticale: Lavori dietro e più in alto nell'inquadratura, i due laterali ai
+ *  fianchi, aperti fin oltre il bordo dello schermo: così si leggono tutti e tre e nessuno copre
+ *  il ponte */
 const PORTRAIT: WorldLayout = {
   portrait: true,
   portals: {
-    ciao: { x: -3.55, z: -5.2, rot: 0.3, leave: [-0.6, -1.6], approach: 2.4 },
+    ciao: { x: -4.6, z: -5.2, rot: 0.3, leave: [-0.9, -1.6], approach: 2.4 },
     lavori: { x: 0, z: -15, rot: 0, leave: [0.9, -4.5], approach: 5 },
     contatti: {
-      x: 3.55,
+      x: 4.6,
       z: -5.2,
       rot: -0.3,
-      leave: [0.6, -1.6],
+      leave: [0.9, -1.6],
       approach: 2.4,
     },
   },

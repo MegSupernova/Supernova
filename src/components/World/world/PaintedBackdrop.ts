@@ -4,7 +4,7 @@ import { BRUSH_GLSL, createPaintedSea } from "./contact/PaintedSea";
 import type { Environment } from "./EnvironmentManager";
 
 /*
- * Prova (`/test-prato`): il prato resta quello vero, cambia il panorama. Cielo, mare e sole sono
+ * Il panorama dipinto dietro al prato, al posto di quello di Landscape. Cielo, mare e sole sono
  * lo stesso dipinto della stanza Contatti, visto da qui; le montagne sono le stesse cime di
  * Landscape, ma sfumate, dentro al dipinto. La spiaggia vera si scioglie in quella dipinta.
  *
@@ -137,6 +137,20 @@ export function paintBackdrop(env: Environment, aspect: number) {
   // i promontori di Contatti qui lasciano il posto alle montagne
   code = swap(code, "m * mix(0.38, 0.8,", "0.0 * m * mix(0.38, 0.8,");
   code = swap(code, "const float SUN_R = 0.085;", "");
+  // dove non si vede non si dipinge: in alto, dove è già sfumato, e in basso sotto al prato
+  code = swap(
+    code,
+    "vec3 c = paintSky(",
+    `if (s.y > 0.36) discard;
+    if (ray.y < -0.05) {
+      vec2 under = uEye.xz + ray.xz * (uEye.y / -ray.y);
+      if (coast(under) < -9.0 && distance(under, uEye.xz) < 40.0) {
+        gl_FragColor = vec4(CREAM, 1.0);
+        return;
+      }
+    }
+    vec3 c = paintSky(`,
+  );
   // in alto il dipinto sfuma nel cielo della pagina: sopra c'è la hero
   code = swap(
     code,
@@ -193,10 +207,10 @@ const FIELDS = /* glsl */ `
   ${MEADOW_GLSL}
   // nel terreno \`grain\` è già il nome di una variabile
   vec3 dusty(vec3 c) { return grain(c, 1.5); }
-  vec3 fields(vec2 p, float far, vec3 n) {
+  vec3 fields(vec3 near, vec2 p, float far, vec3 n) {
     // da vicino le macchie dell'erba, poi una velatura sola, appena mossa
     vec3 calm = mix(vec3(0.7, 0.89, 0.69), vec3(0.79, 0.92, 0.7), wash(p * 0.07 + 8.0));
-    vec3 c = mix(meadow(p), calm, 0.88 * smoothstep(11.0, 17.0, far));
+    vec3 c = mix(near, calm, 0.88 * smoothstep(11.0, 17.0, far));
     // i dossi: luce crema da una parte, azzurro dall'altra
     float side = dot(n, normalize(vec3(-0.6, 0.35, 0.6)));
     c = mix(c, CREAM, 0.22 * smoothstep(0.4, 0.75, side));
@@ -224,20 +238,24 @@ function meltShore(ground: THREE.Mesh, material: THREE.Material) {
       // da vicino resta la luce vera, con le sue ombre: cambiano solo i colori
       .replace(
         "vec3 field = uFar",
-        "lawn = mix(lawn, pow(meadow(vPlace), vec3(2.2)), 0.75);\n        vec3 field = uFar",
+        "vec3 dabs = meadow(vPlace);\n        lawn = mix(lawn, pow(dabs, vec3(2.2)), 0.75);\n        vec3 field = uFar",
       )
       .replace(
         "vec3 lawn = mix(uGrassA",
-        `float wet = wash(vPlace * 1.1 + 9.0);
-        soil = mix(soil, soil * vec3(0.94, 0.72, 0.78), 0.6 * smoothstep(0.5, 0.68, wet));
-        soil = mix(soil, vec3(0.99, 0.94, 0.86), 0.55 * smoothstep(0.46, 0.28, wet));
+        `if (onRoad > 0.0) {
+          float wet = wash(vPlace * 1.1 + 9.0);
+          soil = mix(soil, soil * vec3(0.94, 0.72, 0.78), 0.6 * smoothstep(0.5, 0.68, wet));
+          soil = mix(soil, vec3(0.99, 0.94, 0.86), 0.55 * smoothstep(0.46, 0.28, wet));
+        }
         vec3 lawn = mix(uGrassA`,
       )
       .replace(
         "#include <dithering_fragment>",
         `#include <dithering_fragment>
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, fields(vPlace, far, normalize(vUp)), smoothstep(10.0, 16.5, far));
-      gl_FragColor.rgb = mix(dusty(gl_FragColor.rgb), gl_FragColor.rgb, smoothstep(10.0, 16.5, far));
+      float away = smoothstep(10.0, 16.5, far);
+      if (away > 0.0)
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fields(dabs, vPlace, far, normalize(vUp)), away);
+      gl_FragColor.rgb = mix(dusty(gl_FragColor.rgb), gl_FragColor.rgb, away);
       gl_FragColor.a = smoothstep(-2.6, -5.2, coast(vPlace) + (vnoise(vPlace * 0.9) - 0.5) * 1.4);
       if (gl_FragColor.a < 0.01) discard;`,
       );

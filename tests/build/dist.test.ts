@@ -27,12 +27,7 @@ describe("pagine", () => {
     expect(html.match(/<h1[\s>]/g)?.length ?? 0).toBeLessThanOrEqual(1);
   });
   it("le pagine di prova non si indicizzano e non sono nella sitemap", () => {
-    for (const p of [
-      "design-system",
-      "test-pupo",
-      "test-prato",
-      "test-poster",
-    ]) {
+    for (const p of ["design-system", "test-pupo", "test-poster"]) {
       expect(read(`${p}/index.html`)).toContain("noindex");
       expect(read("sitemap-0.xml")).not.toContain(p);
     }
@@ -44,16 +39,16 @@ describe("progetti", () => {
   it.each(real)(
     "$slug ha la sua pagina, indicizzabile e nella sitemap",
     ({ slug, title }) => {
-      const html = read(`lavori/${slug}/index.html`);
+      const html = read(`portfolio/${slug}/index.html`);
       expect(html).toContain(`<title>${title}`);
       expect(html).not.toContain("noindex");
-      expect(read("sitemap-0.xml")).toContain(`/lavori/${slug}/`);
+      expect(read("sitemap-0.xml")).toContain(`/portfolio/${slug}/`);
       // chi non ha JavaScript o 3D ci arriva dall'elenco della home
-      expect(read("index.html")).toContain(`href="/lavori/${slug}/"`);
+      expect(read("index.html")).toContain(`href="/portfolio/${slug}/"`);
     },
   );
   it("il segnaposto ha la sua pagina ma resta fuori dai motori di ricerca", () => {
-    expect(read("lavori/coming-soon/index.html")).toContain("noindex");
+    expect(read("portfolio/coming-soon/index.html")).toContain("noindex");
     expect(read("sitemap-0.xml")).not.toContain("coming-soon");
   });
 });

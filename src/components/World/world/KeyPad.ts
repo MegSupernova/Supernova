@@ -88,6 +88,9 @@ export function createKeyPad(root: HTMLElement) {
   let showV = 0;
 
   return {
+    /** Shader pronti prima che le frecce compaiano */
+    compile: (renderer: THREE.WebGLRenderer) =>
+      renderer.compileAsync(scene, camera),
     /** Falso quando è tutto fermo */
     update(
       dt: number,

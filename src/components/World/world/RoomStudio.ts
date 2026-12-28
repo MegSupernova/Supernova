@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createPlanter } from "./ciao/planter";
 import { canvasOf, painted, paintHeap } from "./ciao/watercolor";
 import { CLR, type PortalPlace } from "./config";
-import { box } from "./kit";
+import { box, breathe } from "./kit";
 import { createRoom, type RoomSpec } from "./Room";
 import {
   archShelf,
@@ -125,7 +125,7 @@ export function createRoomStudio(
     },
     environment,
     lowPower,
-    ({ add, detail, thing, onUpdate }) => {
+    async ({ add, detail, thing, onUpdate }) => {
       const wide = plan.right - plan.left;
       const midX = (plan.right + plan.left) / 2;
       const long = FRONT - WALL;
@@ -185,7 +185,7 @@ export function createRoomStudio(
       // luce piena, come fuori
       const n = view.geometry.getAttribute("normal");
       for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0.9, 0.43);
-      detail(view);
+      add(view); // si vede già dal prato, attraverso la porta
 
       const heap = paintHeap();
       const { object } = heap;
@@ -201,6 +201,7 @@ export function createRoomStudio(
         5,
       );
 
+      await breathe();
       /* ---------- scrivania ---------- */
       const { x: dx, w: dw, size } = plan.desk;
       const dz = WALL + 1.15;
@@ -217,6 +218,7 @@ export function createRoomStudio(
         [3.8 * size, 1.7 * size, 0.9],
         [dx - 0.3 * size, DESK_H + 0.75 * size, dz - 0.1],
       );
+      await breathe();
       /* ---------- mobile di pino, sul muro di destra ---------- */
       const { z: mz, w: mw } = plan.sideboard;
       const facing = -Math.PI / 2;

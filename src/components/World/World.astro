@@ -5,6 +5,7 @@
  * accessibile: i bottoni veri appoggiati sulle porte, i testi delle stanze, il ritorno.
  * Senza WebGL i bottoni sono normali pillole e aprono il testo della stanza.
  */
+import { to } from "../../scripts/paths";
 import "./World.scss";
 import { books, photos, stars, things } from "../../data/ciao.ts";
 import { email, socials } from "../../data/contacts.ts";
@@ -22,7 +23,7 @@ export interface Props extends WorldProps {}
 
 const { class: className } = Astro.props;
 // indirizzo pubblico (astro.config): il QR code funziona anche in sviluppo
-const site = Astro.site?.href ?? Astro.url.origin;
+const site = new URL(to("/"), Astro.site ?? Astro.url.origin).href;
 
 const doors = [
   {
@@ -32,7 +33,9 @@ const doors = [
   },
   {
     go: "lavori",
-    label: "lavori",
+    label: "portfolio",
+    // sotto, l'elenco dei progetti ha già il titolo "Portfolio"
+    title: "lo studio",
     text: "Lo studio di Meg, dipinto ad acquerello: una libreria viola ad angolo con pochi oggetti, una scrivania chiara con un portatile e uno schermo, una finestra da cui si vedono il prato, le montagne e il mare, un mobile di legno con un pinguino di peluche e sopra una mensola ad arco con un potus e una pianta grassa, e una lampada a righe che scende dal soffitto. Il pupo sta sulla sedia. Più sotto ci sono i progetti.",
   },
   { go: "contatti", label: "contatti" },
@@ -71,7 +74,7 @@ const keys = ["Left", "Up", "Right"];
     <Footer class="World__Footer" />
 
     {
-      doors.map(({ go, label, text }) =>
+      doors.map(({ go, label, title, text }) =>
         go === "contatti" ? (
           <div class="World__Panel World__Panel--Contact" data-world-panel={go} data-lenis-prevent hidden>
             <h3 class="World__PanelTitle World__PanelTitle--Hidden" tabindex="-1">
@@ -105,7 +108,7 @@ const keys = ["Left", "Up", "Right"];
         ) : (
           <div class="World__Panel" data-world-panel={go} hidden>
             <h3 class="World__PanelTitle" tabindex="-1">
-              {label}
+              {title ?? label}
             </h3>
             <p>{text}</p>
           </div>
@@ -170,7 +173,7 @@ const keys = ["Left", "Up", "Right"];
     </div>
     <div class="World__Back" data-world-out hidden>
       <Button label="Torna sul prato" variant="Lilac" back data-world-back />
-      <Button label="Torna ai lavori" variant="Lilac" back data-world-back data-back-list hidden />
+      <Button label="Torna al portfolio" variant="Lilac" back data-world-back data-back-list hidden />
     </div>
     <p class="World__Status" role="status" data-world-status></p>
   </div>

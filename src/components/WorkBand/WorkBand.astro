@@ -5,8 +5,10 @@
  * fascia è la finestra da cui si vedono, quindi il bordino passando scopre quelli dopo.
  * Il movimento con lo scroll (immagine che si stringe ai bordi, testi che entrano) è in Works.client.ts.
  */
+import { to } from "../../scripts/paths";
 import "./WorkBand.scss";
 import { Image } from "astro:assets";
+import ComingSoonPoster from "../ComingSoonPoster/ComingSoonPoster.astro";
 import type { WorkBandProps } from "./WorkBand.ts";
 
 export interface Props extends WorkBandProps {}
@@ -14,7 +16,7 @@ export interface Props extends WorkBandProps {}
 const { work, number, next = false } = Astro.props;
 ---
 
-<a class:list={["WorkBand", next && "WorkBand--Next"]} href={`/lavori/${work.slug}/`} data-work={work.slug}>
+<a class:list={["WorkBand", next && "WorkBand--Next"]} href={to(`/portfolio/${work.slug}/`)} data-work={work.slug}>
   {next && <span class="WorkBand__Hint">Progetto successivo: </span>}
   <span class="WorkBand__Window">
     <span class="WorkBand__Texts">
@@ -23,6 +25,6 @@ const { work, number, next = false } = Astro.props;
     </span>
   </span>
   <span class="WorkBand__Frame" data-band-frame>
-    <Image class="WorkBand__Image" src={work.image} alt="" widths={[800, 1600, 2400]} sizes="(width < 768px) 100vw, 60vw" loading="lazy" />
+    {work.soon ? <ComingSoonPoster /> : <Image class="WorkBand__Image" src={work.image} alt="" widths={[800, 1600, 2400]} sizes="(width < 768px) 100vw, 60vw" loading="lazy" />}
   </span>
 </a>

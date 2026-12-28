@@ -18,9 +18,7 @@ const { class: className, ...rest } = Astro.props;
 <div class:list={["Works", className]} {...rest}>
   <div class="Works__Sheet" data-works-list data-lenis-prevent>
     <div class="Works__Intro">
-      <h3 class="Works__Title" tabindex="-1" aria-label="Portfolio">
-        <span class="Works__Word" aria-hidden="true">{[..."PORTFOLIO"].map((l) => <span class="Works__Letter" data-letter>{l}</span>)}</span>
-      </h3>
+      <h3 class="Works__Title" tabindex="-1">Portfolio</h3>
     </div>
     <ul class="Works__List" role="list">
       {

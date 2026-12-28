@@ -14,9 +14,10 @@ export interface AboutList {
 
 export const about = {
   title: "Ciao splendore!",
-  name: "Mi chiamo Margherita, per gli amici Meg, per internet Meg Supernova.",
-  subtitle: "Sunny nerd, fotografa e pizza lover",
+  name: "Mi chiamo Margherita, per gli amici Meg o Meg Supernova",
+  subtitle: "Mi definisco una sunny nerd, fotografa e pizza lover",
   text: [
+    "Sono una persona solare ed empatica. Amo conoscere gente nuova, dare tutto nelle cose che faccio perché sono certa che ogni pezzo di realtà ha un significato profondo e tutto c'entra con la mia vita",
     "Sviluppo di digital products, web applications e custom platforms, con un background consolidato nella progettazione e realizzazione di interfacce e digital experiences. Ho competenze di UX/UI Design, web accessibility, performance optimization, code quality e responsive design.",
     "Seguo tutte le fasi del development lifecycle, dall’analisi alla delivery, collaborando a stretto contatto con designer, backend developers e project managers.",
     "Sono interessata all’evoluzione delle tecnologie frontend e alle nuove possibilità offerte da AI-assisted development, creative coding, motion design, web animations, con l’obiettivo di realizzare prodotti digitali performanti e scalabili.",

@@ -90,7 +90,7 @@ test("col TAB si raggiungono le porte e il focus si vede", async ({ page }) => {
 test.describe("movimento ridotto", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } });
   test("si gira tra le stanze senza viaggi", async ({ page }) => {
-    await enter(page, "/?vai=lavori");
+    await enter(page, "/?vai=studio");
     await inside(page, "lavori");
     await goDown(page);
     await scrollWorks(page, "end");
@@ -197,7 +197,7 @@ test("Esc da sotto casa: il focus torna alla porta di ciao!", async ({
 test('Esc da "vai avanti": il focus torna alla porta della stanza', async ({
   page,
 }) => {
-  await enter(page, "/?vai=lavori");
+  await enter(page, "/?vai=studio");
   await inside(page, "lavori");
   await page.locator("[data-world-continue]").focus();
   await page.keyboard.press("Escape");

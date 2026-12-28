@@ -1,10 +1,11 @@
 ---
-/* La pagina di un progetto, per chi ci arriva da un link. Dal sito si apre dentro la stanza
-   Lavori, senza cambiare pagina (Works.client.ts). */
+/* La pagina di un progetto, per chi ci arriva da un link. Dal sito si apre dentro a Portfolio,
+   senza cambiare pagina (Works.client.ts). */
 import Button from "../../components/Button/Button.astro";
 import WorkPage from "../../components/WorkPage/WorkPage.astro";
 import { type Work, works } from "../../data/works";
 import Layout from "../../layouts/Layout.astro";
+import { to } from "../../scripts/paths";
 
 export const getStaticPaths = () =>
   works.map((work) => ({ params: { slug: work.slug }, props: { work } }));
@@ -14,8 +15,8 @@ const { work } = Astro.props as { work: Work };
 
 <Layout title={`${work.title} - Meg Supernova`} description={work.intro} noindex={work.soon}>
   <WorkPage work={work} level={1} />
-  <div class="LavoriBack">
-    <Button label="Torna ai lavori" variant="Lilac" back href="/?vai=portfolio" />
+  <div class="PortfolioBack">
+    <Button label="Torna al portfolio" variant="Lilac" back href={to("/?vai=portfolio")} />
   </div>
 </Layout>
 
@@ -26,7 +27,7 @@ const { work } = Astro.props as { work: Work };
 
 <style lang="scss">
   // dove sta "torna sul prato" nelle stanze
-  .LavoriBack {
+  .PortfolioBack {
     position: fixed;
     right: var(--space-page);
     bottom: var(--dock);

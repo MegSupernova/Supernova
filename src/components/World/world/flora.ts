@@ -17,10 +17,16 @@ export interface Breeze {
 type V3 = [number, number, number];
 const TAU = Math.PI * 2;
 const c1 = new THREE.Color();
-const c2 = new THREE.Color();
+/** Si sfuma vertice per vertice, sempre tra gli stessi pochi colori: si leggono una volta sola */
+const known = new Map<string, THREE.Color>();
+const read = (name: string) => {
+  const c = known.get(name) ?? new THREE.Color(name);
+  known.set(name, c);
+  return c;
+};
 /** Sfumatura tra due colori */
 export const blend = (a: string, b: string, t: number): V3 => {
-  c1.set(a).lerp(c2.set(b), Math.min(1, Math.max(0, t)));
+  c1.copy(read(a)).lerp(read(b), Math.min(1, Math.max(0, t)));
   return [c1.r, c1.g, c1.b];
 };
 

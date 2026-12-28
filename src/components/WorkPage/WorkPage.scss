@@ -134,4 +134,28 @@
       height: 60svh;
     }
   }
+
+  // Il segnaposto è un poster intero, con la didascalia fuori dal disegno.
+  &--Soon &__Cover {
+    width: min(calc(100% - 2 * var(--edge)), 60svh);
+    height: auto;
+    min-height: 0;
+    margin: 0 auto;
+    padding: 0;
+  }
+
+  &--Soon &__Frame {
+    position: relative;
+    inset: auto;
+    height: auto;
+    aspect-ratio: 4 / 5;
+  }
+
+  &--Soon &__Card {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    max-width: none;
+    margin: 1rem 0 0;
+  }
 }

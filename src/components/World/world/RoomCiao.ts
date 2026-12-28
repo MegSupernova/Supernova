@@ -32,7 +32,7 @@ import { createPlanter } from "./ciao/planter";
 import { createShootingStar } from "./ciao/shootingStar";
 import { canvasOf, painted, paintHeap } from "./ciao/watercolor";
 import type { PortalPlace } from "./config";
-import { box, merge, roundedRect } from "./kit";
+import { box, breathe, merge, roundedRect } from "./kit";
 import { STENCIL } from "./PortalSystem";
 import { createRoom, type RoomSpec } from "./Room";
 
@@ -148,7 +148,7 @@ export function createRoomCiao(
     },
     environment,
     lowPower,
-    ({ add, thing, onUpdate, onBefore, onDispose }) => {
+    async ({ add, thing, onUpdate, onBefore, onDispose }) => {
       const wide = plan.right - plan.left;
       const midX = (plan.right + plan.left) / 2;
       const long = FRONT - WALL;
@@ -254,9 +254,11 @@ export function createRoomCiao(
       ]);
       add(painted(plain.geometry(), { shadows: false }));
 
+      await breathe();
       /* ---------- piante: sfiorate, ondeggiano ---------- */
       const plant = createPlanter(add, onUpdate);
 
+      await breathe();
       /* ---------- mobili e oggetti ---------- */
       const heap = paintHeap();
       const { object } = heap;
@@ -323,6 +325,7 @@ export function createRoomCiao(
       picture.castShadow = false;
       add(picture);
 
+      await breathe();
       // mensole di libri, sulla parete di destra
       const { shelves } = plan;
       for (const [i, y] of shelves.y.entries())
@@ -379,6 +382,7 @@ export function createRoomCiao(
         star.go,
       );
 
+      await breathe();
       // sul tavolino: il piattino
       const { size } = plan.table;
       const [tx, tz] = plan.table.at;
@@ -396,6 +400,7 @@ export function createRoomCiao(
       sofa(couch.object([sx, 0.06, sz], yaw));
       add(painted(couch.geometry()));
 
+      await breathe();
       /* ---------- tappeto ---------- */
       const { rug } = plan;
       const rugMap = rugTexture();

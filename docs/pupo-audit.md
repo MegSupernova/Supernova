@@ -82,29 +82,29 @@ Le prestazioni le ho misurate nella hero vera: pupo da circa 1100 px, DPR 2, dop
 
 ### Difetti rimasti (non corretti, con il motivo)
 
-| # | Difetto | Dove | Priorità | Perché non l'ho corretto |
-|---|---|---|---|---|
-| R1b | Il riflesso del pelo vale solo per le luci dirette: per la luce d'ambiente il pelo usa ancora `envMapIntensity: 2.8`, che non è fisicamente corretto | tutto il pelo | Low | Un riflesso anisotropo anche per l'ambiente richiederebbe campionamenti in più per frammento, su 56 gusci. |
-| R2 | La mezzaluna nella pupilla è dipinta, si muove con lo sguardo ed è anche emissiva | pupille | Low | Nella realtà sarebbe un riflesso fermo rispetto alla luce. È una scelta di stile approvata ("come Pip") e cambiarla cambia l'espressione. |
-| R3 | Occhi e bocca entrano nel corpo con un'intersezione netta, senza raccordo | base di occhi e bocca | Low | È coperta dal pelo e ora attenuata dall'occlusione (D5). Un raccordo vero richiederebbe di fondere le geometrie. |
-| R4 | Nessuna micro-irregolarità (buccia d'arancia, variazioni di rugosità) su lacca e vinile | bianco e bocca | Low | Alla misura della hero sarebbe sotto il pixel. Aggiungerla senza che si veda sarebbe solo costo. |
-| R5 | Nei primi piani estremi (≥ 6× la hero) i peli corti mostrano i texel della mappa | intorno alla bocca | Low | Il sito non arriva mai a quell'ingrandimento. Una mappa da 1024² costerebbe circa 25 MB di GPU. |
-| R6 | I bordi del pelo sono a scatto (alpha test), non sfumati | tutto il pelo | Low | Ho valutato `alphaToCoverage` e l'ho scartato: scrive l'alpha nel canvas trasparente e farebbe vedere la pagina attraverso il corpo. Con MSAA e DPR 2 non si nota. |
-| — | Le calotte degli occhi hanno all'apice un ventaglio fitto di triangoli | apice degli occhi | Info | Le normali sono lisce: nessun artefatto visibile, quindi non è un difetto. |
+| #   | Difetto                                                                                                                                              | Dove                  | Priorità | Perché non l'ho corretto                                                                                                                                           |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| R1b | Il riflesso del pelo vale solo per le luci dirette: per la luce d'ambiente il pelo usa ancora `envMapIntensity: 2.8`, che non è fisicamente corretto | tutto il pelo         | Low      | Un riflesso anisotropo anche per l'ambiente richiederebbe campionamenti in più per frammento, su 56 gusci.                                                         |
+| R2  | La mezzaluna nella pupilla è dipinta, si muove con lo sguardo ed è anche emissiva                                                                    | pupille               | Low      | Nella realtà sarebbe un riflesso fermo rispetto alla luce. È una scelta di stile approvata ("come Pip") e cambiarla cambia l'espressione.                          |
+| R3  | Occhi e bocca entrano nel corpo con un'intersezione netta, senza raccordo                                                                            | base di occhi e bocca | Low      | È coperta dal pelo e ora attenuata dall'occlusione (D5). Un raccordo vero richiederebbe di fondere le geometrie.                                                   |
+| R4  | Nessuna micro-irregolarità (buccia d'arancia, variazioni di rugosità) su lacca e vinile                                                              | bianco e bocca        | Low      | Alla misura della hero sarebbe sotto il pixel. Aggiungerla senza che si veda sarebbe solo costo.                                                                   |
+| R5  | Nei primi piani estremi (≥ 6× la hero) i peli corti mostrano i texel della mappa                                                                     | intorno alla bocca    | Low      | Il sito non arriva mai a quell'ingrandimento. Una mappa da 1024² costerebbe circa 25 MB di GPU.                                                                    |
+| R6  | I bordi del pelo sono a scatto (alpha test), non sfumati                                                                                             | tutto il pelo         | Low      | Ho valutato `alphaToCoverage` e l'ho scartato: scrive l'alpha nel canvas trasparente e farebbe vedere la pagina attraverso il corpo. Con MSAA e DPR 2 non si nota. |
+| —   | Le calotte degli occhi hanno all'apice un ventaglio fitto di triangoli                                                                               | apice degli occhi     | Info     | Le normali sono lisce: nessun artefatto visibile, quindi non è un difetto.                                                                                         |
 
 ---
 
 ## Piano (ordinato per priorità)
 
-| Intervento | Tipo | Risultato | Effetto su prestazioni e peso | Dipendenze |
-|---|---|---|---|---|
-| D1 · mappa dei peli cotta sulla GPU | Correzione obbligatoria | Spariscono gli anelli | +6 MB di GPU (desktop), +3,5 MB (mobile); render uguale | — |
-| D2 · forma e ombreggiatura continue | Correzione obbligatoria | Sparisce la piega nel riflesso | nessuno | — |
-| D3 · pupilla nello shader | Correzione obbligatoria | Nessuno spessore, lacca unica | −2 mesh, −4 draw call | D2 (stessa superficie) |
-| D4 · pelo corto assottigliato | Miglioramento significativo | Bordo pulito intorno agli occhi | nessuno | D1 |
-| D5 · occlusione di contatto | Miglioramento significativo | Occhi e bocca incastonati | trascurabile | D4 (stessa maschera) |
-| D6 · API aggiornate | Ottimizzazione tecnica | 0 avvisi, dt corretto | nessuno | — |
-| R1 · riflesso lungo i peli (Kajiya-Kay) | Rifinitura avanzata — ✅ fatta | Pelo più setoso, luce leggibile | fps nel margine (93 → 92/86) | D1 (stessa pipeline del pelo) |
+| Intervento                              | Tipo                           | Risultato                       | Effetto su prestazioni e peso                           | Dipendenze                    |
+| --------------------------------------- | ------------------------------ | ------------------------------- | ------------------------------------------------------- | ----------------------------- |
+| D1 · mappa dei peli cotta sulla GPU     | Correzione obbligatoria        | Spariscono gli anelli           | +6 MB di GPU (desktop), +3,5 MB (mobile); render uguale | —                             |
+| D2 · forma e ombreggiatura continue     | Correzione obbligatoria        | Sparisce la piega nel riflesso  | nessuno                                                 | —                             |
+| D3 · pupilla nello shader               | Correzione obbligatoria        | Nessuno spessore, lacca unica   | −2 mesh, −4 draw call                                   | D2 (stessa superficie)        |
+| D4 · pelo corto assottigliato           | Miglioramento significativo    | Bordo pulito intorno agli occhi | nessuno                                                 | D1                            |
+| D5 · occlusione di contatto             | Miglioramento significativo    | Occhi e bocca incastonati       | trascurabile                                            | D4 (stessa maschera)          |
+| D6 · API aggiornate                     | Ottimizzazione tecnica         | 0 avvisi, dt corretto           | nessuno                                                 | —                             |
+| R1 · riflesso lungo i peli (Kajiya-Kay) | Rifinitura avanzata — ✅ fatta | Pelo più setoso, luce leggibile | fps nel margine (93 → 92/86)                            | D1 (stessa pipeline del pelo) |
 
 Il primo tentativo per D1 faceva la ricerca degli 8 punti in ogni frammento di pelo. Ha fatto crollare la hero da 96 a 35 fps, con la risoluzione scesa da sola a 1.25. L'ho scartato e sostituito con la mappa cotta una volta sola.
 
@@ -114,15 +114,15 @@ Il primo tentativo per D1 faceva la ricerca degli 8 punti in ogni frammento di p
 
 Misure nella hero, pupo da circa 1100 px, DPR 2, stesso browser e stesso metodo:
 
-| | Prima | Dopo |
-|---|---|---|
-| fps | 96 | 93 dopo D1–D6; 92 e 86 con anche R1 (nel margine della misura) |
-| DPR mantenuto | 2 | 2 |
-| Draw call (incluse le ombre) | 14 | 10 |
-| Triangoli (qualità alta) | 766 680 | 758 464 |
-| Chunk 3D (three.js + pupo, gzip) | — | 138 KB, invariato nella sostanza |
-| Asset scaricati (modelli/texture) | 0 | 0, tutto è procedurale |
-| Avvisi di `astro check` | 3 | 0 |
+|                                   | Prima   | Dopo                                                           |
+| --------------------------------- | ------- | -------------------------------------------------------------- |
+| fps                               | 96      | 93 dopo D1–D6; 92 e 86 con anche R1 (nel margine della misura) |
+| DPR mantenuto                     | 2       | 2                                                              |
+| Draw call (incluse le ombre)      | 14      | 10                                                             |
+| Triangoli (qualità alta)          | 766 680 | 758 464                                                        |
+| Chunk 3D (three.js + pupo, gzip)  | —       | 138 KB, invariato nella sostanza                               |
+| Asset scaricati (modelli/texture) | 0       | 0, tutto è procedurale                                         |
+| Avvisi di `astro check`           | 3       | 0                                                              |
 
 **GLTF, Draco, Meshopt, KTX2:** non servono. Il pupo non scarica né modelli né texture: tutto si genera all'avvio. Il peso è solo il codice di three.js, caricato in modo progressivo quando il pupo entra nel viewport.
 
@@ -130,16 +130,16 @@ Le metriche fps vengono dal pannello del browser di Claude, non da un dispositiv
 
 ### Punteggi
 
-| Categoria | Prima | Dopo |
-|---|---|---|
-| Geometric accuracy | 6/10 | 8/10 |
-| Surface quality | 5/10 | 7/10 |
-| Material realism | 6/10 | 8/10 |
-| Physical accuracy | 5/10 | 7/10 |
-| Lighting response | 6/10 | 8/10 |
-| Microdetails | 5/10 | 6/10 |
-| Visual fidelity | 6/10 | 8/10 |
-| Web optimization | 7/10 | 8/10 |
+| Categoria           | Prima    | Dopo     |
+| ------------------- | -------- | -------- |
+| Geometric accuracy  | 6/10     | 8/10     |
+| Surface quality     | 5/10     | 7/10     |
+| Material realism    | 6/10     | 8/10     |
+| Physical accuracy   | 5/10     | 7/10     |
+| Lighting response   | 6/10     | 8/10     |
+| Microdetails        | 5/10     | 6/10     |
+| Visual fidelity     | 6/10     | 8/10     |
+| Web optimization    | 7/10     | 8/10     |
 | **Overall quality** | **6/10** | **8/10** |
 
 Per salire ancora servirebbero una luce sulle pupille fisicamente corretta (R2), che però cambia l'espressione approvata ed è quindi una scelta da fare insieme, e il riflesso anisotropo anche per la luce d'ambiente (R1b).
@@ -153,6 +153,7 @@ Dicembre 2026. File: `Pupo.groom.ts` (simulazione), `Pupo.model.ts` (pelo), `Pup
 **Prima.** Una scia di 16 punti discreti che si spegnevano tutti insieme (recupero meccanico), peli che si allungavano quando venivano pettinati, pressione che accorciava il pelo, nessuna influenza tra fibre vicine e contatto aggiornato solo agli eventi del mouse.
 
 **Ora.**
+
 - **Campo di pettinatura sulla GPU.** Una texture ottaedrica (128², 64² su mobile) dà a ogni direzione della testa una piega tangente, la sua velocità e una pressione. Ogni frame, solo mentre serve, un passo di simulazione: molla smorzata (~0,85 del critico, rimbalzo appena visibile), rigidità che varia sulla superficie (ritorno non sincronizzato), accoppiamento ed attrito tra vicini (la piega si allarga morbida senza vibrare). Nessuna lettura sulla CPU, nessuna allocazione per frame.
 - **Il dito.** Un raggio dalla camera ogni frame (anche col mouse fermo mentre il pupo respira o ruota), nello spazio della testa. Gli occhi fermano il contatto. Il punto è ammorbidito (niente jitter), la velocità è misurata sulla superficie 3D, e il tratto da un frame all'altro è un segmento (i gesti veloci non lasciano buchi). Lento: carezza delicata; più veloce: più piega; fermo: preme e apre le fibre a raggiera.
 - **Pelo.** Lunghezza costante (più è sdraiato, meno sale). Uno spinto poco si piega in punta, uno sdraiato dalla radice. La pressione lo sdraia, non lo accorcia. Ogni pelo si piega un po' diversamente (separazione in ciocche). Il riflesso lungo i peli (Kajiya-Kay) segue la nuova direzione: la traccia si vede dalle fibre, senza effetti aggiunti.
@@ -160,18 +161,19 @@ Dicembre 2026. File: `Pupo.groom.ts` (simulazione), `Pupo.model.ts` (pelo), `Pup
 **Prove nel browser (hero, DPR 2).** Mouse fermo, carezza lenta, veloce, circolare, avanti e indietro, cambi di direzione, entrata e uscita, bordo della sagoma, durante la rotazione, 6 s continui: 88–95 fps (108 a riposo), nessun errore. Il ritorno, misurato leggendo il campo: da 0,95 a 0,05 in ~2,4 s, monotono.
 
 **Limiti.**
+
 - Non provato su un telefono vero.
 - La texture ottaedrica ha le cuciture sul retro della testa: lì la piega può avere piccoli salti. Non verificato.
 - Un gesto molto veloce lascia una traccia leggera (il dito tocca ogni punto per pochi centesimi di secondo).
 - Variazione per singolo pelo solo nella separazione: la rigidità varia per zone, non per pelo.
 
-| Criterio | Voto |
-|---|---:|
-| Precisione del contatto | 9/10 |
-| Realismo della piegatura | 8/10 |
+| Criterio                   | Voto |
+| -------------------------- | ---: |
+| Precisione del contatto    | 9/10 |
+| Realismo della piegatura   | 8/10 |
 | Qualità della compressione | 7/10 |
-| Naturalità del recupero | 9/10 |
-| Fluidità dell'interazione | 9/10 |
-| Coerenza fisica | 8/10 |
-| Qualità visiva | 8/10 |
-| Performance | 9/10 |
+| Naturalità del recupero    | 9/10 |
+| Fluidità dell'interazione  | 9/10 |
+| Coerenza fisica            | 8/10 |
+| Qualità visiva             | 8/10 |
+| Performance                | 9/10 |

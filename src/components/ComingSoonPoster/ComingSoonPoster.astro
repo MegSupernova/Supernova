@@ -1,0 +1,23 @@
+---
+import poster from "../../assets/pupi/pupo-poster.svg";
+import Sticker from "../Sticker/Sticker.astro";
+import "./ComingSoonPoster.scss";
+---
+
+<span class="ComingSoonPoster" aria-hidden="true">
+  <span class="ComingSoonPoster__Figure">
+    <span class="ComingSoonPoster__Render">
+      <img class="ComingSoonPoster__Fallback" src={poster.src} alt="" width="320" height="320" />
+      <canvas class="ComingSoonPoster__Canvas"></canvas>
+    </span>
+    <span class="ComingSoonPoster__Drawing">
+      <Sticker mood="ciao" />
+    </span>
+  </span>
+</span>
+
+<script>
+  import { setupComingSoonPosters } from "./ComingSoonPoster.client";
+
+  setupComingSoonPosters();
+</script>

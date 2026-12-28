@@ -1,4 +1,6 @@
 ---
+import { to } from "../scripts/paths";
+
 /*
  * Meta comuni a tutte le pagine (SEO, Open Graph, favicon).
  * Usato da Layout.astro.
@@ -9,7 +11,9 @@ interface Props {
   noindex?: boolean;
 }
 
-const { title, description, noindex = false } = Astro.props;
+const { title, description } = Astro.props;
+// una copia in una cartella (`SITE_BASE`) non deve finire nei motori di ricerca
+const noindex = Astro.props.noindex || to("/") !== "/";
 
 // Disponibile solo se `site` è impostato in astro.config.mjs
 const canonical = Astro.site
@@ -19,9 +23,9 @@ const canonical = Astro.site
 
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="icon" type="image/png" href="/favicon.png?v=2" />
-<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
-<link rel="apple-touch-icon" href="/favicon.png?v=2" />
+<link rel="icon" type="image/png" href={to("/favicon.png?v=2")} />
+<link rel="icon" type="image/svg+xml" href={to("/favicon.svg?v=2")} />
+<link rel="apple-touch-icon" href={to("/favicon.png?v=2")} />
 <meta name="generator" content={Astro.generator} />
 
 <title>{title}</title>

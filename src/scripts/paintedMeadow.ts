@@ -179,7 +179,7 @@ export async function setupPaintedMeadow() {
   for (const d of DESTINATIONS)
     paths[d] = new WorldPath(d, layout.portals[d], [0, -4]);
   const env = await createEnvironment(paths, portrait);
-  const portals = createPortalSystem(layout.portals, {
+  const portals = await createPortalSystem(layout.portals, {
     portrait,
     lowPower: portrait,
     breeze: env.breeze,

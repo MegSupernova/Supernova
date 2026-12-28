@@ -6,7 +6,7 @@ import type { Breeze } from "./flora";
 import { MEADOW_GLSL } from "./PaintedBackdrop";
 
 /*
- * Prova (`/test-prato`): porte, piante, fiori, sassi ed erba ad acquerello. Stanno in
+ * Il prato ad acquerello: porte, piante, fiori, sassi ed erba ad acquerello. Stanno in
  * primo piano, quindi niente sfocatura: le foglie e i petali sono quelli veri, uno per uno, e
  * a farli sembrare dipinti è il colore (macchie larghe che attraversano più foglie, pigmento
  * che si raccoglie sull'orlo dei petali, ombre che vanno al blu invece che allo scuro).

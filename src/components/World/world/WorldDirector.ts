@@ -22,6 +22,8 @@ import { createSunglasses } from "./contact/lounge";
 import { createEnvironment, type Environment } from "./EnvironmentManager";
 import { createKeyPad } from "./KeyPad";
 import { breathe, disposeTree } from "./kit";
+import { paintBackdrop } from "./PaintedBackdrop";
+import { paintGates, paintMeadow, paintTrees } from "./PaintedPlants";
 import { AFTER, BEFORE, createPortalNavigation } from "./PortalNavigation";
 import { createPortalSystem, type PortalSystem, STENCIL } from "./PortalSystem";
 import type { Room, RoomSpec } from "./Room";
@@ -89,6 +91,7 @@ export function createWorldDirector(
   let ready = false; // portali e stanze ci sono
   let wantPortals = false;
   let building = 0;
+  let raising = 0; // la costruzione che sta alzando porte e stanze
 
   /** Strade, prato e panorama per una disposizione (schermo largo o alto) */
   const makeGround = async (next: WorldLayout) => {
@@ -102,14 +105,12 @@ export function createWorldDirector(
     for (const d of DESTINATIONS)
       paths[d] = new WorldPath(d, next.portals[d], specs[d].stop);
     const env = await createEnvironment(paths, lowPower);
-    // prova del prato dipinto: si accende solo in /test-prato
-    if (layer.closest("[data-painted]")) {
-      const { paintBackdrop } = await import("./PaintedBackdrop");
-      const { paintMeadow, paintTrees } = await import("./PaintedPlants");
-      paintBackdrop(env, portrait ? 0.5 : 2);
-      paintTrees(env.group, env.breeze);
-      paintMeadow(env.group, env.breeze);
-    }
+    // forme e movimenti restano quelli del prato: qui prendono i colori dell'acquerello
+    await breathe();
+    paintBackdrop(env, portrait ? 0.5 : 2);
+    await breathe();
+    paintTrees(env.group, env.breeze);
+    paintMeadow(env.group, env.breeze);
     return { specs, paths, env };
   };
   /** Portali e stanze, a pezzi: la pagina resta fluida mentre si costruiscono.
@@ -122,26 +123,24 @@ export function createWorldDirector(
     const { portrait } = next;
     await breathe();
     if (stale()) return null;
-    const made = createPortalSystem(next.portals, {
+    const made = await createPortalSystem(next.portals, {
       portrait,
       lowPower,
       breeze: ground.breeze,
     });
-    if (layer.closest("[data-painted]")) {
-      const { paintGates } = await import("./PaintedPlants");
-      paintGates(made.group, ground.breeze);
-    }
+    paintGates(made.group, ground.breeze);
     const tex = scene.environment;
     const place = next.portals;
     const back = (d: Destination) => made.portals[d].back;
-    const make: Record<Destination, () => Room> = {
+    const make: Record<Destination, () => Promise<Room>> = {
       ciao: () =>
         createRoomCiao(place.ciao, back("ciao"), tex, lowPower, portrait),
-      lavori: () => {
+      lavori: async () => {
         // dalla finestra si vede il paesaggio che c'è fuori
         setShadow(1);
-        const outside = photograph(renderer, scene, ground.group);
+        const photo = photograph(renderer, scene, ground.group);
         if (!active) setShadow(0);
+        const outside = await photo;
         return createRoomStudio(
           place.lavori,
           back("lavori"),
@@ -169,7 +168,7 @@ export function createWorldDirector(
     for (const d of DESTINATIONS) {
       await breathe();
       if (stale()) return drop();
-      list[d] = make[d]();
+      list[d] = await make[d]();
     }
     // shader compilati in parallelo prima di mostrare qualcosa
     await Promise.all([
@@ -177,6 +176,7 @@ export function createWorldDirector(
       ...DESTINATIONS.map((d) =>
         renderer.compileAsync(list[d].scene, camera).catch(() => {}),
       ),
+      keyPad?.compile(renderer).catch(() => {}),
     ]);
     return stale() ? drop() : { portals: made, rooms: list, drop };
   };
@@ -209,6 +209,7 @@ export function createWorldDirector(
     wantPortals = true;
     if (!planted) return;
     const id = building;
+    raising = id;
     const made = await makePortals(layout, env, () => id !== building);
     if (!made) return;
     ({ portals, rooms } = made);
@@ -260,7 +261,8 @@ export function createWorldDirector(
       // è tornata com'era: quello che si stava preparando non serve
       if (relaying) building++;
       relaying = false;
-      if (wantPortals && !ready) build();
+      // se le porte stanno già salendo si lasciano finire: ricominciare vuol dire farle due volte
+      if (wantPortals && !ready && raising !== building) build();
       return;
     }
     if (hero.dest) return; // ci ripensa al ritorno (onHome)
@@ -337,6 +339,7 @@ export function createWorldDirector(
   const back = createBackButton(ui, still);
   /** Nella stanza: compaiono i testi e il bottone per tornare, dal lato da cui si arriva */
   function arrived(d: Destination, side: Side = 1, quick = false) {
+    if (d === "lavori") works.prepare();
     nav.arrived(d, quick);
     if (!under.open) back.show(side, d === "ciao");
   }

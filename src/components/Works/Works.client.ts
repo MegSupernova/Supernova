@@ -1,5 +1,7 @@
 import gsap from "gsap";
+import { SplitText } from "gsap/SplitText";
 import { cardIn, cardOut, rowsOut } from "../../scripts/card";
+import { to } from "../../scripts/paths";
 import { revealLine, waveTitle } from "../../scripts/reveal";
 
 /*
@@ -26,6 +28,8 @@ const REST = ".WorkPage__Text, .WorkPage__Next";
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
+gsap.registerPlugin(SplitText);
+
 export function createWorks(
   /** il mondo: `.is-works` fa salire la stanza e scoprire i progetti */
   root: HTMLElement,
@@ -45,7 +49,7 @@ export function createWorks(
   if (!list) throw new Error("Works: manca l'elenco");
   const abort = new AbortController();
   const { signal } = abort;
-  const home = { url: "/", title: document.title };
+  const home = { url: to("/"), title: document.title };
 
   let open = false;
   let sliding = false; // sale o scende
@@ -58,8 +62,7 @@ export function createWorks(
   let line: gsap.core.Timeline | null = null;
   /** il viaggio in corso tra elenco e progetto: se si cambia idea torna indietro da dov'è */
   let trip: { slug: string; opening: boolean } | null = null;
-  let intro: gsap.core.Timeline | null = null;
-  let fresh = false; // appena arrivati: anche i testi già in vista fanno la loro entrata
+  let fresh = false; // appena arrivati: i testi si rimettono a posto tutti, anche quelli già in vista
   /** rimette a posto ciò che un movimento ha spostato */
   let restore: (() => void) | null = null;
 
@@ -513,7 +516,7 @@ export function createWorks(
     if ((moving && !again) || !pages.has(slug) || !open || sliding) return;
     halt();
     const state = { work: slug };
-    const url = `/lavori/${slug}/`;
+    const url = to(`/portfolio/${slug}/`);
     // da un progetto all'altro si resta a un passo dall'elenco
     if (page) history.replaceState(state, "", url);
     else {
@@ -553,27 +556,61 @@ export function createWorks(
     { signal },
   );
 
-  /** La scritta: le lettere salgono */
-  const playIntro = (delay: number) => {
-    intro?.progress(1);
-    if (events.still()) return;
-    const letters = panel.querySelectorAll("[data-letter]");
-    intro = gsap.timeline({ delay }).from(letters, {
-      yPercent: 45,
-      opacity: 0,
-      color: getComputedStyle(panel).getPropertyValue("--clr-lilac").trim(),
-      duration: 0.6,
-      ease: "sine.out",
-      stagger: 0.05,
-      clearProps: "transform,opacity,color",
-    });
+  /** La scritta è già lì, intera: ci passa un'onda coi colori del pupo e le lettere, una dopo
+   *  l'altra, si molleggiano restando appoggiate */
+  let wave: (() => void) | null = null;
+  const playTitle = (delay: number) => {
+    wave?.();
+    const title = list.querySelector<HTMLElement>("h3");
+    if (!title || events.still()) return;
+    const style = getComputedStyle(title);
+    const tone = (name: string) => style.getPropertyValue(name).trim();
+    const split = SplitText.create(title, { type: "chars", aria: "auto" });
+    const line = gsap.timeline({ delay, onComplete: () => wave?.() });
+    wave = () => {
+      wave = null;
+      line.kill();
+      split.revert();
+    };
+    const each = { each: 0.06 };
+    gsap.set(split.chars, { transformOrigin: "50% 82%" }); // la linea di base
+    line
+      .to(
+        split.chars,
+        {
+          keyframes: [
+            { scaleY: 0.8, scaleX: 1.05, duration: 0.16, ease: "sine.out" },
+            { scaleY: 1.12, scaleX: 0.97, duration: 0.2, ease: "sine.inOut" },
+            {
+              scaleY: 1,
+              scaleX: 1,
+              duration: 0.7,
+              ease: "elastic.out(1, 0.4)",
+            },
+          ],
+          stagger: each,
+        },
+        0,
+      )
+      .to(
+        split.chars,
+        {
+          keyframes: [
+            { color: tone("--clr-violet"), duration: 0.16 },
+            { color: tone("--clr-pink"), duration: 0.22 },
+            { color: style.color, duration: 0.5 },
+          ],
+          stagger: each,
+        },
+        0,
+      );
   };
 
   /** Fuori dallo schermo: tutto come all'inizio */
   const tidy = () => {
     halt();
+    wave?.();
     stop();
-    intro?.progress(1);
     for (const finish of [...entering.values()]) finish();
     if (page) {
       history.replaceState(null, "", home.url);
@@ -589,10 +626,11 @@ export function createWorks(
       ? list.querySelector<HTMLElement>("h3")
       : root.querySelector<HTMLElement>("[data-world-next] button")
     )?.focus({ preventScroll: true });
-  const loadPages = () => {
-    for (const el of pages.values())
+  const load = (els: Iterable<HTMLElement>) => {
+    for (const el of els)
       for (const img of el.querySelectorAll("img")) img.loading = "eager";
   };
+  const loadPages = () => load(pages.values());
 
   return {
     panel,
@@ -618,6 +656,8 @@ export function createWorks(
     get covers() {
       return covers;
     },
+    /** Nello studio: le immagini dell'elenco si scaricano prima di scendere */
+    prepare: () => load([list]),
     /** Dallo studio si scende, o ci si risale. Il movimento è in World.scss (`.is-works`) */
     toggle(on: boolean) {
       if (on === open) return;
@@ -636,9 +676,10 @@ export function createWorks(
         list.scrollTop = 0;
         // lo slancio del gesto non deve scorrere i progetti mentre arrivano
         list.style.overflowY = "hidden";
+        // si entra ed è già tutto al suo posto: la scritta si anima, non compare
         fresh = true;
-        draw(0.8);
-        playIntro(0.55);
+        draw(null);
+        playTitle(0.5);
       }
       timer = window.setTimeout(
         () => {
@@ -660,8 +701,8 @@ export function createWorks(
       loadPages();
       list.scrollTop = end ? list.scrollHeight : 0;
       fresh = true;
-      draw(0.8);
-      if (!end) playIntro(0.4);
+      draw(null);
+      if (!end) playTitle(0.5);
       if (had) passFocus(true);
     },
     /** la stanza dopo sta per arrivare: la tela torna a disegnare */

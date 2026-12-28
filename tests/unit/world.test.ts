@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   DESTINATIONS,
   type Destination,
@@ -20,6 +20,12 @@ import {
 } from "../../src/components/World/world/PortalNavigation";
 import { shadowFrame } from "../../src/components/World/world/Room";
 import { WorldPath } from "../../src/components/World/world/WorldPath";
+
+// qui non c'è un browser che disegna: il mondo si costruisce senza aspettarlo
+beforeAll(() => {
+  vi.stubGlobal("window", globalThis);
+  vi.stubGlobal("requestAnimationFrame", (then: () => void) => then());
+});
 
 describe("disposizione", () => {
   it("cambia solo quando lo schermo diventa più alto che largo", () => {

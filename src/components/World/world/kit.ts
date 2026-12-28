@@ -8,8 +8,19 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
  * spigoli smussati, superfici opache come argilla, pochi accenti lucidi.
  */
 
-/** Lascia respirare la pagina tra un pezzo di mondo e l'altro: mai un blocco lungo */
-export const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
+/** Oltre questo tempo (ms) non si aspetta il disegno: a scheda nascosta non arriva mai */
+const NO_FRAME = 60;
+
+/** Lascia respirare la pagina tra un pezzo di mondo e l'altro: si riparte solo dopo che il
+ *  browser ha disegnato, così due pezzi non finiscono mai nello stesso fotogramma */
+export const breathe = () =>
+  new Promise<void>((done) => {
+    const timer = window.setTimeout(done, NO_FRAME);
+    requestAnimationFrame(() => {
+      window.clearTimeout(timer);
+      window.setTimeout(done, 0);
+    });
+  });
 
 export const clay = (
   color: string,

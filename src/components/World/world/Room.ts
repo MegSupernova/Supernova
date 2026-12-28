@@ -118,7 +118,7 @@ export function shadowFrame(
   return box;
 }
 
-export function createRoom(
+export async function createRoom(
   spec: { dest: Destination; back: string; place: PortalPlace },
   lights: RoomLights,
   environment: THREE.Texture | null,
@@ -145,8 +145,8 @@ export function createRoom(
       onPoke?: () => void,
     ) => void;
     onDispose: (fn: () => void) => void;
-  }) => void,
-): Room {
+  }) => void | Promise<void>,
+): Promise<Room> {
   const scene = new THREE.Scene();
   scene.environment = environment;
   scene.environmentIntensity = lights.env;
@@ -164,7 +164,7 @@ export function createRoom(
   let before: Room["before"] = null;
   const things: Room["things"] = new Map();
   const pokes = new Map<string, () => void>();
-  build({
+  await build({
     add: (...o) => content.add(...o),
     detail: (...o) => details.add(...o),
     onUpdate: (fn) => updates.push(fn),

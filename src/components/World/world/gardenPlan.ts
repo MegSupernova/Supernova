@@ -69,12 +69,12 @@ const LANDSCAPE: GardenPlan = {
 const PORTRAIT: GardenPlan = {
   trees: [{ x: -6.9, z: -15.6, s: 1.02, kind: "tondo", tone: "foglia" }],
   shrubs: [
-    [-6.7, -4.7, 0.72, "verde"],
+    [-8, -4.7, 0.72, "verde"],
     [-6.6, -11.6, 1.05, "verde"],
     [-5.3, -13.2, 0.7, "oliva"],
     [-5.2, -17.6, 1.1, "blu"],
     [5.3, -13.4, 0.78, "oliva"],
-    [6.5, -4.4, 0.5, "oliva"],
+    [7.7, -4.4, 0.5, "oliva"],
   ],
   rosemary: [
     [-4.9, -10.2, 1.15],

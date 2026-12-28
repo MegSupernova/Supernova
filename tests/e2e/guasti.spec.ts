@@ -17,7 +17,7 @@ test("senza WebGL ci sono i testi delle stanze @mobile", async ({ page }) => {
   await noWebGL(page);
   await enter(page);
   for (const [label, name] of [
-    ["lavori", "Portfolio"],
+    ["portfolio", "Portfolio"],
     ["contatti", "contatti"],
     ["ciao!", "ciao!"],
   ]) {
@@ -68,7 +68,7 @@ test("se le stanze non si costruiscono restano i testi", async ({ page }) => {
 test("se three.js non si scarica si entra lo stesso", async ({ page }) => {
   await page.route(/three\.core.*\.js/, (r) => r.abort());
   await enter(page);
-  await menu(page, "lavori").click();
+  await menu(page, "portfolio").click();
   await expect(page.locator("[data-works]")).toBeVisible();
 });
 
@@ -97,7 +97,7 @@ test("clic a raffica sul menu: si finisce nell'ultima scelta", async ({
   page,
 }) => {
   await enter(page);
-  for (const l of ["ciao!", "lavori", "contatti", "ciao!", "lavori"])
+  for (const l of ["ciao!", "portfolio", "contatti", "ciao!", "portfolio"])
     await menu(page, l).click({ delay: 0 });
   await inside(page, "lavori");
 });
@@ -109,7 +109,7 @@ test("girando a lungo tra le stanze la memoria video non cresce", async ({
   await enter(page, "/?vai=ciao");
   const tour = async () => {
     for (const [l, d] of [
-      ["lavori", "lavori"],
+      ["portfolio", "lavori"],
       ["contatti", "contatti"],
       ["ciao!", "ciao"],
     ] as const) {
@@ -321,7 +321,7 @@ test("un errore a stanze costruite lascia il menu funzionante", async ({
   await enter(page);
   await menu(page, "contatti").click();
   await expect(contacts(page)).toBeVisible({ timeout: 20_000 });
-  await menu(page, "lavori").click();
+  await menu(page, "portfolio").click();
   await expect(page.locator("[data-works]")).toBeVisible();
   await expect(contacts(page)).toBeHidden();
 });
@@ -339,7 +339,7 @@ test("il mondo resta appeso: dopo il limite ci sono i testi, e se arriva tardi s
   await (await late).finished();
   await page.waitForTimeout(1500);
   expect(await world(page)).toBeUndefined();
-  await menu(page, "lavori").click();
+  await menu(page, "portfolio").click();
   await expect(page.locator("[data-works]")).toBeVisible();
 });
 
@@ -383,7 +383,7 @@ test("una scelta fatta mentre si torna alla hero viene servita", async ({
   await enter(page, "/?vai=ciao");
   await inside(page, "ciao");
   await page.getByRole("link", { name: "Meg Supernova" }).click();
-  await menu(page, "lavori").click();
+  await menu(page, "portfolio").click();
   await menu(page, "contatti").click();
   await inside(page, "contatti");
 });
@@ -395,7 +395,7 @@ test("il nome cliccato di nuovo annulla la scelta: si resta nella hero", async (
   await inside(page, "ciao");
   const brand = page.getByRole("link", { name: "Meg Supernova" });
   await brand.click();
-  await menu(page, "lavori").click();
+  await menu(page, "portfolio").click();
   await brand.click();
   await page.waitForTimeout(3000);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -413,7 +413,7 @@ test.describe("col disegno fermo", () => {
       .locator(".Header__Brand")
       .evaluate((b: HTMLElement) => b.click());
     await page.waitForTimeout(3500);
-    await menu(page, "lavori").evaluate((b: HTMLElement) => b.click());
+    await menu(page, "portfolio").evaluate((b: HTMLElement) => b.click());
     await inside(page, "lavori");
   });
 });

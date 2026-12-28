@@ -51,20 +51,9 @@
     letter-spacing: -0.045em;
     white-space: nowrap;
 
-    // focus dato dallo script, non interattivo
     &:focus {
       outline: none;
     }
-  }
-
-  &__Word {
-    display: flex;
-    align-items: baseline;
-    text-transform: uppercase;
-  }
-
-  &__Letter {
-    display: block;
   }
 
   &__List {

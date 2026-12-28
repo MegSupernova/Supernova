@@ -26,13 +26,15 @@ export function setupClientWorld() {
 
   // le voci del menu portano alle stanze (anche prima che il mondo sia pronto)
   const asked = new URLSearchParams(location.search).get("vai");
-  // `portfolio`: dalla pagina di un progetto si torna all'elenco, che sta sotto allo studio
+  // Portfolio è lo studio (`studio`) e, sotto, l'elenco dei progetti (`portfolio`): dentro al
+  // codice la stanza si chiama ancora "lavori"
   const toList = asked === "portfolio";
-  let pending: Destination | null = toList
-    ? "lavori"
-    : isDestination(asked)
-      ? asked
-      : null;
+  let pending: Destination | null =
+    toList || asked === "studio"
+      ? "lavori"
+      : isDestination(asked)
+        ? asked
+        : null;
   let here: Destination | null = null; // la stanza segnata nel menu
   let live = false; // il prato c'è
   let open = false; // e anche le stanze

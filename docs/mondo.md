@@ -14,13 +14,15 @@ Unità: 1 = raggio del pupo. Origine nel punto di atterraggio, portali a z negat
 
 |          | Schermi larghi                  | Verticali              |
 | -------- | ------------------------------- | ---------------------- |
-| Ciao!   | x −8,2 · z −7,6 · girato di 29° | x −3,55 · z −5,2 · 17° |
+| Ciao!    | x −8,2 · z −7,6 · girato di 29° | x −3,55 · z −5,2 · 17° |
 | Lavori   | x 0 · z −12,5                   | x 0 · z −15, più alto  |
 | Contatti | x 8,2 · z −7,6 · −29°           | x 3,55 · z −5,2 · −17° |
 
 Le misure sono in `world/config.ts`. Sotto il rapporto 1:1 si usa la disposizione verticale.
 
 ## 3. Concept
+
+Il prato è dipinto ad acquerello, come le stanze: terreno, erba, fiori, alberi, porte e ruscello tengono forme e movimenti, e `PaintedPlants.ts` ne cambia i colori; cielo, mare, sole e montagne sono il dipinto di Contatti visto da qui (`PaintedBackdrop.ts`). Per chi visita la stanza Lavori si chiama "portfolio" (menu, bottoni, indirizzi).
 
 Le tre porte sono la stessa architettura (`arcade` in `world/gates.ts`): due colonne, un giro di conci grandi bordato da uno sottile, pietra chiara ed edera. Il corpo di malta arriva fin sotto al giro sottile, così tra le pietre non si vede mai il fondo. Pietre in `masonry.ts`, foglie e fiori in `climbers.ts`, mossi dallo stesso vento del prato. In hover le porte non si ingrandiscono.
 
@@ -51,13 +53,13 @@ Libreria viola ad angolo (due moduli da due colonne) con pochi oggetti, accanto 
 
 ### Il giardino sul mare
 
-Intorno al prato c'è un paesaggio illustrato: montagne tonde a sinistra, una cala con la spiaggia a destra, un ruscello, nuvole e ogni tanto uno stormo.
+Intorno al prato c'è un paesaggio illustrato: montagne tonde a sinistra, una cala con la spiaggia a destra, un ruscello e ogni tanto uno stormo.
 
-- **`Landscape.ts`** Montagne (quattro quinte ad arco, sfumate verso il colore dell'orizzonte; neve sulle due più alte, nello shader), mare, ruscello, nuvole, uccelli. La linea di costa è una curva sola, `shoreX`, uguale nel terreno e negli shader (`SHORE_GLSL`): cambiandone una va cambiata l'altra.
+- **`Landscape.ts`** Montagne (quattro quinte ad arco, sfumate verso il colore dell'orizzonte; neve sulle due più alte, nello shader), mare, ruscello, nuvole, uccelli. Montagne, mare e nuvole non si vedono più: il dipinto prende da qui il profilo delle cime e ne nasconde le forme. La linea di costa è una curva sola, `shoreX`, uguale nel terreno e negli shader (`SHORE_GLSL`): cambiandone una va cambiata l'altra.
 - **`gardenPlan.ts`** Il progetto del giardino: solo posti e misure, con il motivo di ogni gruppo, in due versioni (larga e verticale). L'idea: pochi elementi. Margherite e tulipani sparsi insieme, in modo uniforme, su tutta l'erba (`meadow`: `gap` la distanza, `tulips` quanti sono tulipani, un po' meno della metà), un rosmarino per lato davanti al ponte, cespugli ai fianchi, due alberi a sinistra e un pino sulla spiaggia. Nessuna pianta sta in acqua (lo controlla `tests/unit/world.test.ts`). Per spostare una pianta si cambia qui.
 - **`Garden.ts`** Mette a dimora il progetto. Dentro ai gruppi il caso decide solo le piccole differenze. Sotto le piante a cuscino (`footprints`) non crescono né erba né fiori.
 - **`flora.ts`** Le forme. `aTint` dice quali vertici prendono il colore dell'istanza. Il vento è lo stesso dell'erba.
-- Il cielo azzurro è CSS (`.Landing::before`), acceso da `--sky` quando il pupo è a terra.
+- Il cielo dipinto in alto sfuma nella carta crema della pagina (`.Landing::before`), accesa da `--sky` quando il pupo è a terra.
 - Movimento ridotto: mare, ruscello, piante e nuvole fermi, niente uccelli. Dispositivi deboli: meno foglie, maglie più larghe, niente ombre dai fiori.
 - Costo misurato su M2 Pro a 1440×900, densità 2: circa 1,5 ms a frame in più.
 
