@@ -13,21 +13,10 @@ import {
 import { box, cylinder, lathe, tube } from "./kit";
 import { clip, createMasonry, type Dice, outsideCircle } from "./masonry";
 
-/*
- * Le tre porte, viste da chi arriva (z+): l'apertura è a z = 0, la porta le sta davanti.
- * Sono tutte la stessa architettura (`arcade`): due colonne, un giro di conci grandi e uno
- * sottile che lo borda, nella stessa pietra chiara, con l'edera.
- *   ciao!     l'arco, coi fiori bianchi
- *   lavori    lo stesso arco, più largo, dentro a un ponte con due staccionate
- *   contatti  l'arco, con la buganvillea
- */
-
 interface Gate {
   opening: THREE.Shape;
-  /** sagoma intera, per il clic */
   outline: THREE.Shape;
   parts: THREE.Object3D[];
-  /** colore di fondo della stanza, dietro a tutto */
   back: string;
 }
 interface GateOptions {
@@ -37,9 +26,7 @@ interface GateOptions {
 }
 type V3 = [number, number, number];
 
-/** Quanto le porte scendono sotto il prato */
 const BASE = -0.6;
-/** Spessore dei conci, e del giro sottile che li borda */
 const THICK = 0.52;
 const RIM = 0.17;
 const STONE = {
@@ -50,7 +37,6 @@ const MORTAR = "#d8bd97";
 const IVY: [string, string, string] = ["#3f8560", "#76b06f", "#d3df8c"];
 const LEAF = 0.23;
 
-/** Arco a tutto sesto: larghezza e altezza in chiave */
 function arch(w: number, h: number, y0 = 0) {
   const s = new THREE.Shape();
   const r = w / 2;
@@ -64,12 +50,8 @@ function arch(w: number, h: number, y0 = 0) {
 const tint = (a: string, b: string, t: number) =>
   new THREE.Color(...blend(a, b, t));
 
-/* ---------- rampicanti sulla pietra ---------- */
-
-/** Un tralcio: linea che sale sulla pietra, foglie fitte attorno, qualche fiore */
 interface Vine {
   points: V3[];
-  /** larghezza del fogliame, all'inizio e in punta */
   wide: [number, number];
   leaves: number;
   blooms: number;
@@ -98,7 +80,6 @@ function vines(
     );
     const spot = (t: number, lift: number) => {
       const w = v.wide[0] + (v.wide[1] - v.wide[0]) * t;
-      // a cuscino: più spesso in mezzo
       const a = rnd() * 6.283;
       const r = Math.sqrt(rnd());
       line.getPoint(t, at);
@@ -122,7 +103,6 @@ function vines(
         lit < 0.5 ? tint(dark, half, lit * 2) : tint(half, light, lit * 2 - 1),
       );
     }
-    // i fiori stanno a grappoli
     for (let i = 0; i < v.blooms; ) {
       spot(rnd(), 0.07);
       const [cx, cy, cz] = at.toArray();
@@ -164,15 +144,10 @@ function vines(
   return out;
 }
 
-/* ---------- l'arco, uguale per tutte ---------- */
-
 type Masonry = ReturnType<typeof createMasonry>;
 
-/** Colonne, conci e soglia: raggio dell'apertura e altezza da cui parte la curva */
 function arcade(masonry: Masonry, r: number, cy: number) {
   const outer = r + THICK;
-  // il corpo di malta arriva fin sotto al giro sottile: tra una pietra e l'altra si vede lui,
-  // mai quello che c'è dietro
   const top = outer + RIM - 0.06;
   const body = new THREE.Shape();
   body.moveTo(-outer + 0.06, BASE);
@@ -204,7 +179,6 @@ function arcade(masonry: Masonry, r: number, cy: number) {
       long: [0.6, 0.6],
       z: [0, 0.92],
     });
-  // conci sempre della stessa misura, in numero dispari: uno sta in chiave
   const odd = (size: number, radius: number) =>
     2 * Math.round((Math.PI * radius) / size / 2) + 1;
   masonry.ring({
@@ -215,7 +189,6 @@ function arcade(masonry: Masonry, r: number, cy: number) {
     z: [0, 0.98],
     key: 0.16,
   });
-  // il giro sottile entra un po' nei conci grandi: nessuna fessura in mezzo
   masonry.ring({
     cy,
     r: outer - 0.07,
@@ -224,7 +197,6 @@ function arcade(masonry: Masonry, r: number, cy: number) {
     z: [0.02, 1.08],
   });
 
-  /* colonne addossate, con base e capitello */
   const column = lathe(
     [
       [0, -0.5],
@@ -248,7 +220,6 @@ function arcade(masonry: Masonry, r: number, cy: number) {
   for (const side of [-1, 1]) {
     const x = side * (r + THICK / 2 + 0.02);
     masonry.piece(column.clone().translate(x, 0, 1), "#f3e2c4");
-    // abaco: ci si appoggia l'arco
     masonry.piece(
       box(0.98, 0.13, 1.42, 0.03, 2).translate(x, cy - 0.17, 0.7),
       "#f6e8cd",
@@ -259,7 +230,6 @@ function arcade(masonry: Masonry, r: number, cy: number) {
     );
   }
   column.dispose();
-  // la soglia, consumata al centro
   const slabs = Math.round((2 * r + 0.7) / 0.88);
   const long = (2 * r + 0.7) / slabs;
   for (let i = 0; i < slabs; i++)
@@ -275,7 +245,6 @@ function arcade(masonry: Masonry, r: number, cy: number) {
     );
 }
 
-/** Un punto sul bordo dell'arco: angolo in gradi, quanto in fuori */
 const along =
   (r: number, cy: number) =>
   (deg: number, off: number, z = 1.12): V3 => {
@@ -284,15 +253,11 @@ const along =
     return [Math.cos(a) * R, cy + Math.sin(a) * R, z];
   };
 
-/* ---------- ciao! e contatti ---------- */
-
 function stoneArch(
   options: GateOptions,
   look: {
     seed: number;
-    /** da che parte sta il fogliame pieno */
     side: 1 | -1;
-    /** i rametti che pendono in mezzo: solo dove non coprono la stanza */
     hanging: boolean;
     flowers: string[];
     back: string;
@@ -308,7 +273,6 @@ function stoneArch(
 
   const over = along(r, cy);
   const list: Vine[] = [
-    // dal piede sale fuori dalla colonna e si butta sull'arco
     {
       points: [
         [outer + 0.25, -0.1, 0.8],
@@ -322,7 +286,6 @@ function stoneArch(
       leaves: 620,
       blooms: 190,
     },
-    // dall'altra parte un tralcio più magro, che non arriva in cima
     {
       points: [
         [-outer - 0.12, -0.1, 0.8],
@@ -355,7 +318,6 @@ function stoneArch(
         blooms: 0,
       },
     );
-  // i due archi si guardano: il fogliame pieno sta sempre verso l'esterno
   for (const v of list)
     v.points = v.points.map(([x, y, z]) => [x * look.side, y, z]);
   return {
@@ -366,19 +328,15 @@ function stoneArch(
   };
 }
 
-/* ---------- lavori: ponte ---------- */
-
 function stoneBridge(options: GateOptions): Gate {
   const { portrait } = options;
   const rnd = random(31);
   const r = 2.8;
-  // sui telefoni è più alto, e spunta sopra agli altri due che gli stanno davanti
   const cy = portrait ? 3.6 : 1.4;
   const outer = r + THICK + RIM;
-  const half = portrait ? 8 : 10.4; // dal centro a dove il ponte torna a terra
+  const half = portrait ? 8 : 10.4;
   const crown = cy + outer + 0.3;
   const [back, front] = [-1.7, 0.8];
-  /** il piano del ponte: quasi piatto in mezzo, poi scende ai due lati */
   const deck = (x: number) => {
     const k = Math.min(1, Math.abs(x) / half);
     return -0.1 + (crown + 0.1) * (0.5 + 0.5 * Math.cos(Math.PI * k ** 1.25));
@@ -386,7 +344,6 @@ function stoneBridge(options: GateOptions): Gate {
   const masonry = createMasonry(rnd, STONE);
   arcade(masonry, r, cy);
 
-  /* il muro attorno all'arco */
   const body = new THREE.Shape();
   body.moveTo(-half, BASE);
   for (let i = 0; i <= 48; i++) {
@@ -427,7 +384,6 @@ function stoneBridge(options: GateOptions): Gate {
           : outsideCircle(under, 0, cy, outer);
       },
     );
-  // cordolo: lastre lungo i due bordi, su cui poggiano le staccionate
   for (const [z0, z1] of [
     [front - 0.4, front + 0.18],
     [back - 0.1, back + 0.4],
@@ -448,7 +404,6 @@ function stoneBridge(options: GateOptions): Gate {
       x += l;
     }
 
-  /* due staccionate uguali, una per lato: è quello che dice "qui sopra si cammina" */
   const wood: THREE.BufferGeometry[] = [];
   const timber = (g: THREE.BufferGeometry) =>
     wood.push(
@@ -490,7 +445,6 @@ function stoneBridge(options: GateOptions): Gate {
   );
   rail.castShadow = true;
 
-  // l'edera scende dal bordo ai due lati dell'arco
   const on = (x: number, down: number): V3 => [x, deck(x) - down, front + 0.12];
   const climbers = vines(
     [

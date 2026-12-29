@@ -1,17 +1,10 @@
-/*
- * Il bottone si preme davvero: al click si schiaccia in fretta e torna su con un piccolo
- * rimbalzo (tempi e misure di meg-supernova-ui). Vale per mouse, dito e tastiera.
- * Un solo ascoltatore per tutta la pagina; con il movimento ridotto non succede niente.
- */
-
-/** Quanto si schiaccia ogni famiglia di bottoni */
 const DEPTH: [selector: string, scale: number][] = [
   [".PillButton", 0.92],
   [".Toggle", 0.85],
   [".RoomCard__Close", 0.85],
   [".Button", 0.88],
 ];
-const DOWN = 120; // ms
+const DOWN = 120;
 const UP = 400;
 
 export function setupPress() {
@@ -23,7 +16,6 @@ export function setupPress() {
       for (const [selector, depth] of DEPTH) {
         const button = e.target.closest<HTMLElement>(selector);
         if (!button) continue;
-        // premuto di nuovo mentre risale: riparte da dov'è
         const from = getComputedStyle(button).scale;
         button.animate(
           [

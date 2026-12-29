@@ -9,18 +9,9 @@ import {
 import type { RoomView } from "./Room";
 import { portalToWorld, type WorldPath } from "./WorldPath";
 
-/*
- * Camera: accompagna il pupo, non la guida l'utente. La posa dipende solo da dove si è:
- *   insieme   tre portali, il pupo davanti; si sposta appena verso quello scelto
- *   seguito   dietro al pupo, sulla stessa strada (così passa dalla porta anche lei)
- *   stanza    l'inquadratura della stanza
- * L'andata e il ritorno passano dalle stesse pose. Coordinate del mondo.
- */
-
 export interface CameraPose {
   pos: THREE.Vector3;
   target: THREE.Vector3;
-  /** apertura verticale in gradi */
   fov: number;
 }
 
@@ -30,7 +21,6 @@ const newPose = (): CameraPose => ({
   fov: 45,
 });
 
-/** Quanto sta indietro rispetto al pupo: lontana sul prato, vicina passando la porta */
 const trailAt = (s: number, path: WorldPath) =>
   mix(6.4, 3.7, smooth(path.door * 0.45, path.length, s));
 
@@ -50,11 +40,9 @@ export function createCameraController(layout: () => WorldLayout) {
 
   return {
     pose,
-    /** 0..1: quanto l'inquadratura è quella della stanza */
     get inRoom() {
       return inRoom;
     },
-    /** la camera ha passato la soglia: da qui si vede solo la stanza */
     isInside: (s: number, path: WorldPath | null) =>
       !!path && (s - trailAt(s, path) > path.door - 0.22 || inRoom > 0.02),
     snap(value: number) {
@@ -65,7 +53,6 @@ export function createCameraController(layout: () => WorldLayout) {
       s: number;
       path: WorldPath | null;
       view: RoomView | null;
-      /** arrivato: la camera si sistema sull'inquadratura della stanza */
       arrived: boolean;
       selected: Destination | null;
       aspect: number;
@@ -75,7 +62,6 @@ export function createCameraController(layout: () => WorldLayout) {
       const l = layout();
       const pick = state.selected ? l.portals[state.selected] : null;
       pan = THREE.MathUtils.damp(pan, pick && !state.still ? pick.x : 0, 3, dt);
-      // schermi meno larghi del previsto: la camera arretra finché ci stanno i tre portali
       const back = l.portrait
         ? clamp((0.52 / state.aspect - 1) * 17, -6, 9)
         : Math.max(0, 1.5 / state.aspect - 1) * 13;
@@ -105,7 +91,6 @@ export function createCameraController(layout: () => WorldLayout) {
           const t = portalToWorld(path.place, view.target[0], view.target[2]);
           room.pos.set(p.x, view.pos[1], p.z);
           room.target.set(t.x, view.target[1], t.z);
-          // stanza su schermi stretti: più campo, non più distanza
           room.fov = clamp(
             view.fov *
               (l.portrait ? Math.max(1, (view.fit ?? 0.5) / state.aspect) : 1),

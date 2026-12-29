@@ -1,14 +1,6 @@
 import * as THREE from "three";
 import { BRUSH_GLSL } from "../contact/PaintedSea";
 
-/*
- * Lo specchio del salotto riflette davvero: prima della stanza si ridisegna la stessa scena da
- * una camera capovolta dietro al muro, solo nel riquadro dello specchio, e il risultato va sul
- * vetro. Il pupo, la poltroncina e tutto il resto ci sono perché sono quelli veri.
- *
- * Quello che esiste solo di là (la parete dietro alla camera) sta nel livello BEYOND, che la camera della pagina non vede.
- */
-
 export const BEYOND = 1;
 const SHELLS = 12;
 
@@ -35,7 +27,6 @@ export function createMirror(
   const uniforms = {
     uImage: { value: target.texture },
     uFrame: { value: new THREE.Matrix4() },
-    /** 0: solo cielo (da fuori, dove il riflesso non si calcola), 1: riflesso */
     uLive: { value: 0 },
     uGrain: { value: 1 },
   };
@@ -59,11 +50,9 @@ export function createMirror(
         varying vec2 vP;
         ${BRUSH_GLSL}
         void main() {
-          // vetro dipinto: il riflesso trema appena, coi bordi delle pennellate
           vec2 slip = vec2(noise(vP * 5.0), noise(vP * 5.0 + 9.0)) - 0.5;
           vec3 seen = texture2D(uImage, vAt.xy / vAt.w + slip * 0.006).rgb;
           vec3 sky = mix(vec3(0.78, 0.86, 0.98), vec3(0.93, 0.95, 1.0), wash(vP * 0.8 + 3.0));
-          // un velo d'azzurro, e due riflessi di luce in diagonale
           vec3 c = mix(sky, mix(seen, sky, 0.2), uLive);
           float ray = vP.x * 0.9 + vP.y * 0.5 + 0.12 * wash(vP * 2.0);
           float shine = smoothstep(0.1, 0.2, ray) * smoothstep(0.62, 0.5, ray)
@@ -94,7 +83,6 @@ export function createMirror(
 
   return {
     glass,
-    /** Il riflesso compare e sparisce sfumando (entrando dalla porta) */
     update(near: number) {
       const goal = shown ? 1 : 0;
       uniforms.uLive.value +=
@@ -108,7 +96,6 @@ export function createMirror(
       back: string,
       stencil: number,
     ) {
-      // a camera ferma il riflesso si ridisegna un fotogramma su tre: cambia poco, e costa
       const fixed =
         uniforms.uLive.value > 0.98 && last.equals(camera.matrixWorld);
       turnOf = (turnOf + 1) % 3;
@@ -124,7 +111,6 @@ export function createMirror(
       normal.set(0, 0, 1).applyMatrix4(turn);
       if (look.copy(from).sub(at).dot(normal) <= 0) return;
 
-      // la camera allo specchio
       eye.position.copy(from).sub(at).reflect(normal).add(at);
       turn.extractRotation(camera.matrixWorld);
       look.set(0, 0, -1).applyMatrix4(turn).add(from);
@@ -137,7 +123,6 @@ export function createMirror(
       P.copy(camera.projectionMatrix);
       P.elements[8] *= -1;
 
-      // solo il riquadro dello specchio, a tutta risoluzione
       let [x0, x1, y0, y1] = [1, -1, 1, -1];
       for (const sx of [-0.5, 0.5])
         for (const sy of [-0.5, 0.5]) {
@@ -182,7 +167,6 @@ export function createMirror(
         .multiply(eye.matrixWorldInverse)
         .multiply(glass.matrixWorld);
 
-      // si vede solo ciò che sta davanti al vetro: il piano vicino della camera è lo specchio
       plane.setFromNormalAndCoplanarPoint(normal, at);
       plane.applyMatrix4(eye.matrixWorldInverse);
       clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
@@ -201,7 +185,6 @@ export function createMirror(
       eye.projectionMatrix.copy(P);
       eye.projectionMatrixInverse.copy(P).invert();
 
-      // il pelo riflesso è piccolo e dietro a un vetro: bastano pochi gusci
       const furs: { fur: THREE.InstancedMesh; count: number }[] = [];
       scene.traverseVisible((o) => {
         const fur = o as THREE.InstancedMesh;
@@ -215,7 +198,7 @@ export function createMirror(
 
       const { shadowMap } = renderer;
       const auto = shadowMap.autoUpdate;
-      shadowMap.autoUpdate = false; // le ombre sono le stesse
+      shadowMap.autoUpdate = false;
       glass.visible = false;
       renderer.setRenderTarget(target);
       renderer.setClearColor(back, 1);

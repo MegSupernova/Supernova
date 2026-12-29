@@ -1,15 +1,14 @@
 .WorkPage {
-  --edge: clamp(0.75rem, 1.6vw, 1.5rem); // aria attorno all'immagine
-  --head: clamp(8.5rem, 22svh, 13rem); // navbar e titolo
+  --edge: clamp(0.75rem, 1.6vw, 1.5rem);
+  --head: clamp(8.5rem, 22svh, 13rem);
 
-  // dopo l'ultimo non si affaccia niente: resta il posto per la riga in basso
   &--Last {
     padding-bottom: calc(var(--dock) + 3.25rem);
   }
 
   &__Head {
     position: relative;
-    z-index: 1; // aprendosi, le parole passano sopra all'immagine che cresce
+    z-index: 1;
     display: grid;
     align-items: end;
     justify-items: center;
@@ -26,7 +25,6 @@
     text-align: center;
     text-wrap: balance;
 
-    // focus dato dallo script, non interattivo
     &:focus {
       outline: none;
     }
@@ -54,7 +52,6 @@
     object-fit: cover;
   }
 
-  // stesso disegno delle modaline di ciao! (RoomCard)
   &__Card {
     position: absolute;
     top: var(--edge);
@@ -73,11 +70,9 @@
       color-mix(in srgb, var(--clr-ink) 22%, transparent);
   }
 
-  // posto per la scritta che gira attorno al bottone
   &__Open {
     padding: 0.75rem 0 0.75rem 0.75rem;
 
-    // senza mouse la scritta si vede sempre
     @media (hover: none) {
       padding: 1.75rem;
 
@@ -98,7 +93,6 @@
     line-height: 1.6;
   }
 
-  // il progetto dopo si affaccia dal fondo: si vede solo la parte alta della sua fascia
   &__Next {
     height: 46svh;
     margin: 0;
@@ -109,7 +103,6 @@
   @media (width < 768px) {
     --head: 9.5rem;
 
-    // il riquadro coprirebbe l'immagine: ci sta sotto, a cavallo del bordo
     &__Cover {
       height: auto;
       min-height: 0;
@@ -135,7 +128,6 @@
     }
   }
 
-  // Il segnaposto è un poster intero, con la didascalia fuori dal disegno.
   &--Soon &__Cover {
     width: min(calc(100% - 2 * var(--edge)), 60svh);
     height: auto;

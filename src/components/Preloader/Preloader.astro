@@ -1,16 +1,4 @@
 ---
-/*
- * Preloader della home. Una linea viola si costruisce da sinistra a destra
- * seguendo il caricamento reale (src/scripts/loading.ts); il pupo, disegnato come
- * sticker, la accompagna: normale alla partenza, col pelo arruffato mentre corre,
- * felice al 100%. All'inizio della linea c'è la percentuale. In alto resta la navbar con il solo nome.
- * Al 100% compaiono, al centro, "Entra con l'audio" sopra la linea e "Entra senza audio" sotto: il preloader resta
- * finché non si sceglie, poi la linea taglia lo schermo e le due metà si aprono
- * sul sito.
- *
- * Senza JavaScript non compare: lo attiva lo script in linea qui sotto, prima
- * che la pagina si disegni.
- */
 import "./Preloader.scss";
 import RollLink from "../RollLink/RollLink.astro";
 import Sticker from "../Sticker/Sticker.astro";
@@ -23,22 +11,31 @@ const {
   enterSilent = "Entra senza audio",
 } = Astro.props;
 
-// In sviluppo il preloader non c'è (e ricaricando si resta dove si era): per vederlo `/?preloader`,
-// o `/?lento=8`, che simula una rete lenta.
 const dev = import.meta.env.DEV;
 ---
 
 <script is:inline define:vars={{ dev }}>
-  // a ogni caricamento si parte dalla hero, non da dove si era rimasti
   history.scrollRestoration = "manual";
   window.scrollTo(0, 0);
-  // prima del primo disegno: il sito resta coperto e fermo finché non si entra
-  if (!dev || /[?&](preloader|lento)\b/.test(location.search))
-    document.documentElement.classList.add("is-preloading");
-  // rete di sicurezza: se lo script del preloader non arriva, il sito si mostra lo stesso
-  setTimeout(() => {
-    if (!window.__preloader) document.documentElement.classList.remove("is-preloading");
-  }, 10000);
+  const html = document.documentElement;
+  if (!dev || /[?&](preloader|lento)\b/.test(location.search)) html.classList.add("is-preloading");
+  // se uno script di partenza non arriva, qui si fa la sua parte: si entra, e al posto del pupo c'è il disegno
+  const enter = () => {
+    if (window.__preloader || !html.classList.contains("is-preloading")) return;
+    html.classList.remove("is-preloading");
+    window.dispatchEvent(new CustomEvent("site:enter"));
+  };
+  const settle = () => {
+    enter();
+    if ("pupoFall" in window) return;
+    document.querySelector(".Pupo")?.classList.add("is-fallback");
+    window.dispatchEvent(new CustomEvent("pupo:skip"));
+  };
+  // a questo punto gli script hanno girato tutti, tranne quelli che non si sono scaricati
+  document.addEventListener("DOMContentLoaded", settle);
+  // uno script appeso, invece, non fa mai arrivare l'evento
+  setTimeout(enter, 10000);
+  setTimeout(settle, 15000);
 </script>
 
 <div class="Preloader" data-preloader>
@@ -46,7 +43,6 @@ const dev = import.meta.env.DEV;
   <div class="Preloader__Half Preloader__Half--Bottom" data-preloader-half></div>
 
   <div class="Preloader__Stage">
-    <!-- a chi usa lo screen reader lo dice il messaggio di stato in fondo -->
     <span class="Preloader__Count" aria-hidden="true" data-preloader-count>0</span>
     <div class="Preloader__Track" data-preloader-track>
       <div class="Preloader__Line" data-preloader-line></div>
@@ -63,7 +59,6 @@ const dev = import.meta.env.DEV;
   </div>
 
     <div class="Preloader__Actions" data-preloader-actions hidden>
-      <!-- l'icona dell'audio della navbar, già accesa, con la scritta sempre visibile -->
       <button type="button" class="Preloader__Choice Preloader__Sound" data-preloader-enter="sound">
         <svg class="Preloader__SoundIcon" viewBox="0 0 25 25" aria-hidden="true" focusable="false">
           <circle class="Preloader__SoundCircle" cx="12.5" cy="12.5" r="12"></circle>

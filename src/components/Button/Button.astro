@@ -1,10 +1,4 @@
 ---
-/*
- * Bottone tondo con la freccia. Al passaggio del mouse un disco bianco cresce
- * dal centro (la freccia prende il colore del bottone) e fuori dal cerchio
- * compare una scritta che ne segue il bordo.
- * Senza href diventa un <button>.
- */
 import "./Button.scss";
 import type { ButtonProps } from "./Button.ts";
 
@@ -20,7 +14,6 @@ const {
   ...rest
 } = Astro.props;
 
-// id unico per il tracciato del testo (più bottoni nella stessa pagina)
 const pathId = `Button-arc-${Math.random().toString(36).slice(2, 9)}`;
 const Tag = href ? "a" : "button";
 ---
@@ -42,7 +35,6 @@ const Tag = href ? "a" : "button";
     </svg>
   </span>
 
-  <!-- scritta sul cerchio: il tracciato parte dall'alto e gira in senso orario -->
   <svg class="Button__Label" viewBox="0 0 200 200" aria-hidden="true">
     <defs>
       <path id={pathId} d="M100 26 a74 74 0 1 1 -0.01 0"></path>

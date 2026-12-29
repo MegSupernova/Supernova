@@ -1,25 +1,5 @@
 import * as THREE from "three";
 
-/*
- * Simulazione della pettinatura del pelo (carezza), tutta sulla GPU.
- *
- * Il campo vive in una texture ottaedrica: ogni texel è una direzione sulla testa
- * (lo stesso modo in cui il pelo trova i suoi peli). Per ogni direzione:
- *   stato     rgb = piega del pelo (vettore tangente, spazio della testa), a = pressione
- *   velocità  rgb = velocità della piega
- * Ogni frame (solo mentre serve) un passo di simulazione:
- *   - molla smorzata verso il riposo, appena sotto lo smorzamento critico: il pelo torna
- *     su con un minimo di rimbalzo, come una fibra elastica;
- *   - rigidità che varia piano sulla superficie: le zone non tornano tutte insieme;
- *   - accoppiamento tra vicini (laplaciano): una fibra piegata trascina un po' quelle
- *     accanto, la deformazione si allarga morbida;
- *   - il "dito": un segmento (da dove era a dove è, così anche i movimenti veloci non
- *     lasciano buchi) con impronta morbida; trascina la piega verso il verso del gesto
- *     e preme, aprendo le fibre a raggiera intorno al punto di contatto.
- * Due render target a 2 uscite (stato + velocità) in ping-pong: nessuna lettura sulla
- * CPU, nessuna allocazione per frame.
- */
-
 const OCTA = /* glsl */ `
   vec2 octEncode(vec3 n) {
     n /= abs(n.x) + abs(n.y) + abs(n.z);
@@ -39,20 +19,14 @@ const OCTA = /* glsl */ `
   }
 `;
 
-/** Da usare negli shader che leggono il campo (il pelo) */
 export const GROOM_GLSL = OCTA;
 
 export interface Brush {
-  /** Il dito è sul pelo */
   on: boolean;
-  /** Inizio e fine del tratto di questo frame (direzioni sulla testa) */
   from: THREE.Vector3;
   to: THREE.Vector3;
-  /** Verso e intensità della piega che il dito impone (tangente, |v| ≤ 0.9) */
   comb: THREE.Vector3;
-  /** Pressione 0..1 */
   press: number;
-  /** Raggio dell'impronta (corda sulla sfera unitaria) */
   radius: number;
 }
 
@@ -120,14 +94,11 @@ export function createGroom(renderer: THREE.WebGLRenderer, lowPower: boolean) {
       layout(location = 1) out vec4 oVel;
       ${OCTA}
 
-      // ritorno elastico: il pelo tiene la piega per un attimo e si rialza in ~2 s,
-      // con un rimbalzo appena visibile (smorzamento ~0,85 del critico)
       const float STIFF = 2.6;
       const float DAMP = 2.7;
-      const float COUPLE = 6.0;   // influenza delle fibre vicine
-      // attrito tra fibre vicine: smorza le pieghe strette (senza, vibrano a lungo)
+      const float COUPLE = 6.0;
       const float VISC = 5.0;
-      const float DRAG = 140.0;    // quanto il dito trascina le fibre che tocca
+      const float DRAG = 140.0;
 
       void main() {
         vec3 n = octDecode(vUv);
@@ -136,7 +107,6 @@ export function createGroom(renderer: THREE.WebGLRenderer, lowPower: boolean) {
         float press = s.a;
         vec3 v = texture(uVel, vUv).rgb;
 
-        // vicini: la piega si propaga morbida alle fibre accanto
         vec3 lap =
           texture(uState, vUv + vec2(uTexel, 0.0)).rgb +
           texture(uState, vUv - vec2(uTexel, 0.0)).rgb +
@@ -148,19 +118,16 @@ export function createGroom(renderer: THREE.WebGLRenderer, lowPower: boolean) {
           texture(uVel, vUv + vec2(0.0, uTexel)).rgb +
           texture(uVel, vUv - vec2(0.0, uTexel)).rgb - 4.0 * v;
 
-        // rigidità che cambia piano sulla superficie: il ritorno non è sincronizzato
         float vary = 0.5 + 0.5 * sin(dot(n, vec3(9.1, 12.7, 7.3))) * sin(dot(n, vec3(-6.3, 4.9, 11.2)));
         float k = STIFF * (0.75 + 0.5 * vary);
 
-        // il dito: distanza dal tratto percorso in questo frame
         vec3 ab = uBrushB - uBrushA;
         float h = clamp(dot(n - uBrushA, ab) / max(dot(ab, ab), 1e-8), 0.0, 1.0);
         vec3 c = uBrushA + ab * h;
         float dist = length(n - c);
         float w = uBrushOn * (1.0 - smoothstep(uBrushRadius * 0.2, uBrushRadius, dist));
-        w *= w * (3.0 - 2.0 * w); // bordo ancora più morbido
+        w *= w * (3.0 - 2.0 * w);
 
-        // sotto la pressione le fibre si aprono a raggiera intorno al dito
         vec3 out_ = n - c;
         out_ -= n * dot(out_, n);
         float ol = length(out_);
@@ -168,13 +135,10 @@ export function createGroom(renderer: THREE.WebGLRenderer, lowPower: boolean) {
         vec3 target = uBrushComb + splay * uBrushPress * 0.6 * smoothstep(0.0, uBrushRadius * 0.6, dist);
 
         vec3 acc = -k * d - DAMP * v + COUPLE * lap + VISC * lapV;
-        // dove il dito tocca, la piega insegue il gesto (con smorzamento proprio)
         acc += (target - d) * DRAG * w - v * 22.0 * w;
 
-        // semi-implicito: stabile anche con dt variabili
         v += acc * uDt;
         d += v * uDt;
-        // solo tangente: le fibre si piegano sulla pelle, non dentro
         d -= n * dot(d, n);
         v -= n * dot(v, n);
         float len = length(d);
@@ -183,7 +147,6 @@ export function createGroom(renderer: THREE.WebGLRenderer, lowPower: boolean) {
           v *= 0.5;
         }
 
-        // pressione: si appoggia in fretta, si rialza più piano (e non tutta insieme)
         float pt = w * uBrushPress;
         press = pt > press
           ? mix(press, pt, 1.0 - exp(-16.0 * uDt))
@@ -210,24 +173,23 @@ export function createGroom(renderer: THREE.WebGLRenderer, lowPower: boolean) {
     renderer.setClearColor(clearColor, alpha);
     renderer.setRenderTarget(null);
   };
-  if (supported) {
+  let restIn = 0;
+  const reset = () => {
+    if (!supported) return;
     clear(read);
     clear(write);
-  }
-
-  // la simulazione gira solo mentre c'è qualcosa da muovere
-  let restIn = 0;
+    restIn = 0;
+  };
+  reset();
 
   const step = (dt: number, brush: Brush) => {
     if (!supported) return;
     if (brush.on) restIn = 6;
     else if (restIn <= 0) return;
     restIn -= dt;
-    // passi da al massimo 1/60 s: stabilità uguale a qualsiasi frame rate
     const steps = Math.min(4, Math.ceil(dt * 60));
     const h = dt / steps;
     for (let i = 0; i < steps; i++) {
-      // il tratto del dito si distribuisce sui sotto-passi
       uniforms.uBrushA.value.lerpVectors(brush.from, brush.to, i / steps);
       uniforms.uBrushB.value.lerpVectors(brush.from, brush.to, (i + 1) / steps);
       uniforms.uBrushOn.value = brush.on ? 1 : 0;
@@ -245,9 +207,9 @@ export function createGroom(renderer: THREE.WebGLRenderer, lowPower: boolean) {
   };
 
   return {
-    /** Stato corrente da leggere nel pelo (null se il browser non può simulare) */
     texture: () => (supported ? read.textures[0] : null),
     step,
+    reset,
     dispose() {
       read.dispose();
       write.dispose();

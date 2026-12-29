@@ -101,7 +101,7 @@ export const scrollWorks = (page: Page, to: "top" | "end") =>
   }, to);
 
 export const menu = (page: Page, label: string) =>
-  page.getByRole("navigation").getByRole("button", { name: label });
+  page.getByRole("navigation").getByRole("link", { name: label });
 
 /** Sul prato, coi portali in scena */
 export async function toMeadow(page: Page) {

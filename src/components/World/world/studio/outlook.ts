@@ -1,19 +1,10 @@
 import * as THREE from "three";
 import { withLimit } from "../../../../scripts/loading";
 
-/*
- * Quello che si vede dalla finestra dello studio: una fotografia del paesaggio vero, scattata una
- * volta sola quando si costruiscono le stanze. Così la finestra somiglia sempre a quello che c'è
- * fuori, comunque sia dipinto. I pixel si copiano in un canvas: restano anche se il contesto
- * WebGL si perde e ritorna.
- */
-
-const SIZE = 768; // px
-/** Dal prato, davanti al ponte: fiori, colline, riva e mare */
+const SIZE = 768;
 const EYE = [0.6, 5, -6] as const;
-const TURN = 0.06; // un po' verso il mare
+const TURN = 0.06;
 
-/** @param land il paesaggio, senza porte né pupo; torna dov'era */
 export async function photograph(
   renderer: THREE.WebGLRenderer,
   scene: THREE.Scene,
@@ -22,7 +13,6 @@ export async function photograph(
   const target = new THREE.WebGLRenderTarget(SIZE, SIZE, { samples: 4 });
   target.texture.colorSpace = THREE.SRGBColorSpace;
   target.texture.internalFormat = "RGBA8";
-  // disegnata come lo schermo: stessi colori finiti, stessi shader già pronti (vedi mirror.ts)
   (target as unknown as { isXRRenderTarget: boolean }).isXRRenderTarget = true;
   const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 400);
   camera.position.set(...EYE);
@@ -55,7 +45,6 @@ export async function photograph(
     land.visible = visible;
     if (home) {
       home.add(land);
-      // di nuovo allo stesso posto tra i fratelli: l'ordine della scena non cambia
       home.children.splice(place, 0, ...home.children.splice(-1));
     }
     for (const o of shown) o.visible = true;
@@ -73,12 +62,11 @@ export async function photograph(
   canvas.width = canvas.height = SIZE;
   const g = canvas.getContext("2d");
   if (g) {
-    // in alto il dipinto sfuma nel cielo della pagina (Landing.scss): qui va rifatto
     const image = g.createImageData(SIZE, SIZE);
     const paper = [255, 250, 234];
     for (let y = 0; y < SIZE; y++) {
       for (let x = 0; x < SIZE; x++) {
-        const from = ((SIZE - 1 - y) * SIZE + x) * 4; // la scheda grafica parte dal basso
+        const from = ((SIZE - 1 - y) * SIZE + x) * 4;
         const to = (y * SIZE + x) * 4;
         const clear = 1 - pixels[from + 3] / 255;
         for (let c = 0; c < 3; c++)

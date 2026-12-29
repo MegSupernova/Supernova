@@ -3,42 +3,23 @@ import type { EyeRig } from "../../../Pupo/Pupo.model";
 import { box, extrude, glaze, merge, mesh, tube } from "../kit";
 import { BRUSH_GLSL } from "./PaintedSea";
 
-/*
- * Il pupo al sole, in Contatti: la sdraio di legno col materassino a righe e gli occhiali
- * neri. Chi si siede e quando lo decide CharacterController; qui ci sono misure e forme.
- * Misure in raggi del pupo.
- */
-
 export const LOUNGE = {
-  /** dalla fermata al posto sulla sdraio: più in là, verso il mare (coordinate del portale) */
   away: -2.3,
-  /** altezza della seduta */
   seat: 0.46,
-  /** da che parte guarda (0 = verso chi guarda, π = le spalle): verso il sole, ma di tre
-   *  quarti, così un po' di viso si vede */
   yaw: 1.12,
-  /** il viso è girato un filo di più verso chi guarda rispetto alla sdraio */
   glance: 0.2,
-  /** quanto si appoggia all'indietro */
   lean: 0.2,
 };
 
-const BACK = 0.86; // inclinazione dello schienale (rad)
+const BACK = 0.86;
 const WIDTH = 2.3;
-const FOOT = 1.95; // dalla seduta ai piedi
+const FOOT = 1.95;
 const BACK_L = 1.95;
-const PAD = 0.17; // spessore del materassino
-/** piega tra seduta e schienale: il pupo (raggio 1) tocca tutti e due */
+const PAD = 0.17;
 const HINGE = -1.02 * Math.tan(BACK / 2);
 
-/**
- * La sdraio è dipinta come il mare: stessi colori e stessa grana, niente luci della stanza.
- * Le facce rivolte al cielo prendono la carta, quelle in ombra il lilla; le righe hanno
- * l'orlo che si scioglie e il colore non è mai steso uguale.
- */
 function paint(kind: "cloth" | "wood", bed: THREE.Object3D) {
   const uniforms = {
-    /** dal mondo alla sdraio */
     uInv: { value: new THREE.Matrix4() },
     uPupo: { value: new THREE.Vector3() },
     uEye: { value: new THREE.Vector3() },
@@ -62,7 +43,6 @@ function paint(kind: "cloth" | "wood", bed: THREE.Object3D) {
       ${BRUSH_GLSL}
       void main() {
         vec3 n = normalize(vNor);
-        // velature nello spazio della sdraio: il colore si raccoglie e si dirada
         vec2 q = vPos.xz + vPos.y * vec2(0.7, -0.9);
         float pool = wash(q * 1.5 + 4.0);
         float lit = 0.5 + 0.5 * dot(n, normalize(vec3(-0.35, 0.85, 0.4)));
@@ -82,11 +62,9 @@ function paint(kind: "cloth" | "wood", bed: THREE.Object3D) {
         c = mix(c, HONEY, 0.35 * smoothstep(0.5, 0.75, wash(q * 2.7 + 9.0)));
         c = mix(c, mix(LILAC, c * LILAC, 0.6), 0.7 * smoothstep(0.8, 0.25, lit));`
         }
-        // sotto al pupo un'ombra di lilla e blu, morbida
         vec2 d = vPos.xz - uPupo.xz;
         float shade = exp(-dot(d, d) / 0.8) * step(0.2, n.y);
         c = mix(c, mix(LILAC, BLUE, 0.35), 0.55 * shade);
-        // di taglio il colore si scioglie nella carta
         float rim = 1.0 - abs(dot(n, normalize(uEye - vPos)));
         c = mix(c, CREAM, 0.4 * smoothstep(0.55, 1.0, rim));
         gl_FragColor = vec4(grain(c, uGrain), 1.0);
@@ -110,15 +88,13 @@ function paint(kind: "cloth" | "wood", bed: THREE.Object3D) {
 
 const pad = (length: number) => box(WIDTH, PAD, length, 0.08, 4);
 
-/** Sdraio: guarda verso z+, il pupo siede sopra l'origine */
 export function createSunbed() {
   const bed = new THREE.Group();
   const wood = paint("wood", bed);
   const cloth = paint("cloth", bed);
-  const top = LOUNGE.seat - PAD; // piano di legno
+  const top = LOUNGE.seat - PAD;
   const side = WIDTH / 2 - 0.02;
 
-  /* telaio basso: due longheroni che proseguono dietro, gambe corte, doghe */
   const frame: THREE.BufferGeometry[] = [];
   const add = (
     g: THREE.BufferGeometry,
@@ -144,7 +120,6 @@ export function createSunbed() {
   const seatL = FOOT - HINGE;
   bed.add(cloth(pad(seatL), [0, LOUNGE.seat - PAD / 2, HINGE + seatL / 2]));
 
-  /* schienale: ruota sulla piega */
   const back = new THREE.Group();
   back.position.set(0, LOUNGE.seat, HINGE);
   back.rotation.x = BACK;
@@ -169,7 +144,6 @@ export function createSunbed() {
   back.add(wood(merge(slats)));
   bed.add(back);
 
-  /* puntelli: dallo schienale al telaio */
   const at = 1.25;
   const py = LOUNGE.seat + Math.sin(BACK) * at - 0.2;
   const pz = HINGE - Math.cos(BACK) * at - 0.1;
@@ -183,7 +157,6 @@ export function createSunbed() {
   return bed;
 }
 
-/** Contorno di una lente: tonda sotto, più larga e piena in alto */
 function lens(w: number, h: number) {
   const s = new THREE.Shape();
   const x = w / 2;
@@ -196,7 +169,6 @@ function lens(w: number, h: number) {
   return s;
 }
 
-/** Occhiali da sole neri, nello spazio della testa: una lente davanti a ogni occhio */
 export function createSunglasses(eyes: EyeRig[]) {
   const group = new THREE.Group();
   const black = glaze("#0f0c14", 0.24);
@@ -215,7 +187,7 @@ export function createSunglasses(eyes: EyeRig[]) {
     [Math.sin(angle) * r, y, Math.cos(angle) * r] as [number, number, number];
   for (const { rig } of eyes) {
     rig.updateMatrix();
-    const s = Math.sign(rig.position.x); // lato
+    const s = Math.sign(rig.position.x);
     const place = (g: THREE.BufferGeometry, z: number) =>
       g
         .translate(0, -0.03, z)
@@ -230,7 +202,6 @@ export function createSunglasses(eyes: EyeRig[]) {
     glasses.push(
       place(extrude(lens(W - 0.13, H - 0.13), 0.04, 0.015, 20), 0.065),
     );
-    // stanghetta: dal bordo della lente gira intorno alla testa, dentro al pelo
     frames.push(
       tube(
         [
@@ -255,7 +226,6 @@ export function createSunglasses(eyes: EyeRig[]) {
   return {
     group,
     materials: [black, glass] as THREE.Material[],
-    /** 0 tolti, 1 sugli occhi: scendono dall'alto e si posano con un piccolo rimbalzo */
     wear(k: number) {
       group.visible = k > 0;
       if (!k) return;

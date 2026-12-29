@@ -2,22 +2,14 @@ import * as THREE from "three";
 import { type random, smooth } from "./config";
 import { blend, join, solid } from "./flora";
 
-/*
- * Muratura: pietre squadrate a mano, una per una, coi colori nei vertici. Ogni pietra è un
- * poligono un po' storto, con gli angoli smussati; tra l'una e l'altra si vede la malta, che è
- * il corpo dell'arco. Tutto finisce in una geometria sola per porta.
- */
-
 export type Dice = ReturnType<typeof random>;
 type P2 = [number, number];
 
-/** Semipiano: si tiene ciò che sta dalla parte della normale */
 export interface Cut {
   at: P2;
   normal: P2;
 }
 
-/** Taglia un poligono convesso lungo una retta */
 export function clip(poly: P2[], { at, normal }: Cut): P2[] {
   const side = ([x, y]: P2) =>
     (x - at[0]) * normal[0] + (y - at[1]) * normal[1];
@@ -42,7 +34,6 @@ export const area = (poly: P2[]) =>
     }, 0),
   ) / 2;
 
-/** Quello che resta fuori da un cerchio, vicino al poligono: il taglio è la tangente */
 export function outsideCircle(poly: P2[], cx: number, cy: number, r: number) {
   const [mx, my] = poly.reduce(
     ([a, b], [x, y]) => [a + x / poly.length, b + y / poly.length],
@@ -54,22 +45,18 @@ export function outsideCircle(poly: P2[], cx: number, cy: number, r: number) {
 }
 
 export interface StoneTones {
-  /** pietre: si sceglie a caso */
   stones: string[];
-  /** in basso e negli spigoli, dove resta l'umido */
   damp: string;
 }
 
 export function createMasonry(rnd: Dice, tones: StoneTones) {
   const parts: THREE.BufferGeometry[] = [];
-  /** Una pietra: contorno, da quale z a quale z */
   const stone = (poly: P2[], z0: number, z1: number, gap = 0.035) => {
     if (poly.length < 3 || area(poly) < 0.035) return;
     const [mx, my] = poly.reduce(
       ([a, b], [x, y]) => [a + x / poly.length, b + y / poly.length],
       [0, 0],
     );
-    // un filo di malta tutt'attorno, e la mano di chi le ha tagliate
     const pts = poly.map(([x, y]) => {
       const l = Math.hypot(x - mx, y - my);
       const k = Math.max(0.3, 1 - (gap * 1.35) / l) + (rnd() - 0.5) * 0.03;
@@ -105,7 +92,6 @@ export function createMasonry(rnd: Dice, tones: StoneTones) {
       solid(g, (x, y, z) => {
         const spot = Math.sin(x * 5.1 + z * 3) * Math.sin(y * 6.3 + x);
         const wet = 0.42 * smooth(1.2, 0, y) + 0.1 * spot + shade;
-        // la faccia è chiara, lo smusso va verso la malta
         return blend(tone, tones.damp, z > out - 0.02 ? wet : wet + 0.28);
       }),
     );
@@ -113,7 +99,6 @@ export function createMasonry(rnd: Dice, tones: StoneTones) {
 
   return {
     stone,
-    /** I conci dell'arco: a ventaglio da un'imposta all'altra; quello in chiave sporge */
     ring(c: {
       cy: number;
       r: number;
@@ -139,7 +124,6 @@ export function createMasonry(rnd: Dice, tones: StoneTones) {
         );
       }
     },
-    /** Filari orizzontali, a giunti sfalsati; `trim` taglia ogni pietra al suo posto */
     courses(
       c: { x: P2; y: P2; row: number; long: P2; z: P2 },
       trim: (poly: P2[]) => P2[] = (p) => p,
@@ -152,7 +136,6 @@ export function createMasonry(rnd: Dice, tones: StoneTones) {
         while (x < c.x[1] - 0.01) {
           let w = c.long[0] + rnd() * (c.long[1] - c.long[0]);
           if (x === c.x[0] && j % 2) w *= 0.6;
-          // l'ultima prende quel che resta: mai una scheggia
           if (c.x[1] - x - w < c.long[0] * 0.6) w = c.x[1] - x;
           stone(
             trim([
@@ -168,7 +151,6 @@ export function createMasonry(rnd: Dice, tones: StoneTones) {
         }
       }
     },
-    /** Un pezzo già fatto (base, capitello, corpo di malta) */
     piece(g: THREE.BufferGeometry, tone: string) {
       parts.push(
         solid(g, (x, y, z) =>

@@ -1,8 +1,3 @@
-/*
- * Entrata e uscita di un riquadro bianco: cresce dal punto `origin` con un piccolo rimbalzo ed
- * esce rimpicciolendo. Lo usano le modaline di ciao! e la presentazione dei progetti.
- */
-
 export const cardIn = (
   line: gsap.core.Timeline,
   card: HTMLElement,
@@ -22,7 +17,6 @@ export const cardIn = (
     at,
   );
 
-/** I testi se ne vanno per primi, dall'ultimo */
 export const rowsOut = (
   line: gsap.core.Timeline,
   rows: (HTMLElement | null)[],

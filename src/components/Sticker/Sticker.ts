@@ -1,4 +1,3 @@
-/** Stati d'animo del pupo disegnati come sticker. */
 export type StickerMood =
   "ciao" | "curioso" | "elettrico" | "nanna" | "coccole";
 
@@ -7,7 +6,6 @@ export interface StickerProps {
   class?: string;
 }
 
-/** Descrizione per lo screen reader */
 export const STICKER_MOODS: Record<StickerMood, string> = {
   ciao: "Il pupo di fronte che ti guarda",
   curioso: "Il pupo con la testa inclinata che sbircia di lato, incuriosito",

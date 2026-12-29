@@ -1,18 +1,12 @@
 import { revealLine, waveTitle } from "../../scripts/reveal";
 
-/*
- * Il titolo entra a onda, da lavanda a inchiostro, una riga dopo l'altra: mentre il preloader
- * si apre o, se non c'è, appena i caratteri sono pronti. Con il movimento ridotto è già lì.
- */
-
-const OPENING = 0.45; // secondi: le due metà del preloader hanno scoperto il titolo
+const OPENING = 0.45;
 
 export function setupClientHero() {
   const name = document.querySelector<HTMLElement>(".Hero__Name");
   const title = document.querySelector<HTMLElement>(".Hero__Title");
   if (!name || !title) return;
 
-  // il nome sta in un posto solo: quando qui passa sotto la navbar, compare lì
   new IntersectionObserver(
     ([entry]) =>
       document.documentElement.classList.toggle(
@@ -27,7 +21,6 @@ export function setupClientHero() {
   const play = (delay: number) => {
     revealLine(name).delay(delay);
     const lines = [...title.querySelectorAll<HTMLElement>(".Hero__Line")];
-    // finché è diviso in lettere, chi usa lo screen reader sente il titolo intero
     title.setAttribute("aria-label", title.textContent?.trim() ?? "");
     let at = delay;
     let left = lines.length;

@@ -1,32 +1,22 @@
 import type { Destination, PortalPlace } from "./config";
 
-/** Punto della stanza in cui il pupo si ferma (coordinate del portale, z negativa = dentro) */
 export type StopPoint = [number, number];
 
 export interface PathPoint {
   x: number;
   z: number;
-  /** direzione di marcia: rotazione y che porta z+ sulla tangente */
   heading: number;
 }
 
-/** Dal sistema del portale (origine sulla soglia, z+ verso il prato) al mondo */
 export function portalToWorld(p: PortalPlace, x: number, z: number) {
   const c = Math.cos(p.rot);
   const s = Math.sin(p.rot);
   return { x: p.x + x * c + z * s, z: p.z - x * s + z * c };
 }
 
-/**
- * Strada verso un portale: una curva dal punto di atterraggio alla soglia, poi un tratto
- * dentro la stanza. Parametrizzata per lunghezza (unità del raggio del pupo): è la stessa
- * per il disegno a terra, il rotolamento e la camera che lo segue.
- */
 export class WorldPath {
   readonly length: number;
-  /** distanza a cui si attraversa la soglia */
   readonly door: number;
-  /** punti della parte esterna, per disegnare la strada */
   readonly outside: { x: number; z: number }[] = [];
   private readonly pts: { x: number; z: number; s: number }[] = [];
 
@@ -68,7 +58,6 @@ export class WorldPath {
     }
   }
 
-  /** Posizione a distanza s; fuori dai capi prosegue dritta */
   private pos(s: number) {
     const p = this.pts;
     let lo = 0;
@@ -86,7 +75,6 @@ export class WorldPath {
   }
 
   at(s: number): PathPoint {
-    // tangente su un tratto corto: la direzione cambia in modo continuo tra i segmenti
     const e = 0.3;
     const mid = Math.min(Math.max(s, e), this.length - e);
     const a = this.pos(mid - e);

@@ -1,41 +1,15 @@
-/*
- * I sottofondi: il mare dal prato in poi (più piano nelle stanze, niente nella hero) e la musica di
- * casa nella stanza ciao!. Seguono l'interruttore dell'audio (passano dall'uscita principale di
- * sound.ts) e si scaricano solo con l'audio acceso: il mare in anticipo sull'arrivo, la musica
- * la prima volta che si entra in casa.
- *
- * Quando un sottofondo comincia o smette di sentirsi parte "sound:playing" su window
- * (detail: { playing }): l'onda dell'interruttore si muove solo allora.
- *
- * I file sono src/assets/audio/{mare,casa}.m4a; se uno manca, semplicemente non si sente.
- * mare: da "Onades, waves, Mediterranian sea" di helenicglauc (CC0, freesound.org/s/727834):
- * da 71 s in poi, la parte più calma, senza le basse sotto i 150 Hz.
- */
+import file from "../assets/audio/mare.m4a?url";
 import { soundContext } from "./sound";
 
-const GLIDE = 0.35; // secondi: quanto dolcemente il volume segue la scena
-
-const files = import.meta.glob<string>("../assets/audio/{mare,casa}.m4a", {
-  query: "?url",
-  import: "default",
-  eager: true,
-});
+const GLIDE = 0.35;
 
 interface TrackOptions {
   volume: number;
-  /** secondi: da dove si comincia */
   from: number;
-  /** secondi di dissolvenza tra la fine e l'inizio */
   seam: number;
-  /** si scarica appena l'audio è acceso, prima che serva */
-  early: boolean;
 }
 
-function createTrack(
-  name: string,
-  { volume, from, seam, early }: TrackOptions,
-) {
-  const file = files[`../assets/audio/${name}.m4a`];
+function createTrack(file: string, { volume, from, seam }: TrackOptions) {
   let level = 0;
   let audio: AudioBuffer | null = null;
   let playing: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
@@ -60,7 +34,7 @@ function createTrack(
       sync();
       announce();
     } catch {
-      loading = false; // rete assente: si riprova al prossimo cambio di livello
+      loading = false;
     }
   };
 
@@ -68,7 +42,7 @@ function createTrack(
     const out = soundContext();
     if (!out) return;
     if (!audio) {
-      if (file && !loading && (early || level > 0)) load(out.ctx);
+      if (!loading) load(out.ctx);
       return;
     }
     const now = out.ctx.currentTime;
@@ -76,7 +50,6 @@ function createTrack(
       playing ??= play(audio, out.ctx, out.master);
       playing.gain.gain.setTargetAtTime(level * volume, now, GLIDE);
     } else if (playing) {
-      // sfuma e si ferma: la prossima volta riparte dall'inizio
       playing.gain.gain.setTargetAtTime(0, now, GLIDE);
       playing.source.stop(now + GLIDE * 6);
       playing = null;
@@ -98,36 +71,22 @@ function createTrack(
   };
 }
 
-// si comincia da un'onda che arriva, non da una pausa tra due
-const sea = createTrack("mare", {
+const sea = createTrack(file, {
   volume: 0.3,
   from: 31.5,
   seam: 4,
-  early: true,
-});
-// un giro di musica è già tagliato a tempo: basta un soffio di dissolvenza
-const home = createTrack("casa", {
-  volume: 0.16,
-  from: 0,
-  seam: 0.03,
-  early: false,
 });
 
-/** Quanto si sentono il mare e la musica di casa, 0..1. Si può chiamare a ogni frame. */
-export function setAmbience(seaLevel: number, homeLevel = 0) {
-  sea.set(seaLevel);
-  home.set(homeLevel);
-}
+export const setAmbience = (level: number) => sea.set(level);
 
 const sync = () => {
   sea.sync();
-  home.sync();
   announce();
 };
 
 let announced = false;
 function announce() {
-  const playing = sea.playing || home.playing;
+  const playing = sea.playing;
   if (playing === announced) return;
   announced = playing;
   window.dispatchEvent(
@@ -162,5 +121,5 @@ function seamless(ctx: AudioContext, audio: AudioBuffer, seconds: number) {
 if (typeof window !== "undefined") {
   window.addEventListener("sound:change", sync);
   window.addEventListener("sound:ready", sync);
-  sync(); // audio già acceso prima che questo modulo arrivasse
+  sync();
 }

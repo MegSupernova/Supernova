@@ -1,5 +1,3 @@
-// Bottone tondo con la freccia e la scritta che compare lungo il cerchio.
-// Il riquadro del bottone è il cerchio; la scritta sta fuori (overflow visibile).
 .Button {
   --size: 4.5rem;
   --color: var(--clr-button-light);
@@ -33,7 +31,6 @@
     --color: var(--clr-lilac);
   }
 
-  // ---- cerchio colorato con il disco bianco che cresce dal centro ----
   &__Disc {
     position: absolute;
     inset: 0;
@@ -73,10 +70,8 @@
     scale: -1 1;
   }
 
-  // ---- scritta lungo il cerchio ----
   &__Label {
     position: absolute;
-    // il cerchio del testo (r 74 su 200) sta appena fuori dal bottone (r 50 su 135)
     inset: -24%;
     width: 148%;
     max-width: none; // il reset globale limiterebbe l'svg alla misura del bottone
@@ -84,7 +79,6 @@
     overflow: visible;
     pointer-events: none;
     opacity: 0;
-    // entra scorrendo lungo il cerchio, dall'alto verso il suo posto
     rotate: -28deg;
     transition:
       opacity 0.35s ease,
@@ -99,7 +93,6 @@
     }
   }
 
-  // ---- stato attivo: hover o focus da tastiera ----
   &:hover,
   &:focus-visible {
     .Button__Disc::before {

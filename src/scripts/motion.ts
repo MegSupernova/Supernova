@@ -11,7 +11,6 @@ const STORAGE_KEY = "motion";
 
 let paused = false;
 
-/** I movimenti spontanei sono in pausa? */
 export function isMotionPaused() {
   return paused;
 }
@@ -26,16 +25,11 @@ export function toggleMotion() {
   apply(!paused);
   try {
     localStorage.setItem(STORAGE_KEY, paused ? "paused" : "running");
-  } catch {
-    // archiviazione non disponibile (navigazione privata): vale solo per questa visita
-  }
+  } catch {}
 }
 
-/** Riprende la scelta salvata. La chiama l'interruttore: senza, niente resta in pausa. */
 export function restoreMotion() {
   try {
     if (localStorage.getItem(STORAGE_KEY) === "paused") apply(true);
-  } catch {
-    // archiviazione non disponibile
-  }
+  } catch {}
 }

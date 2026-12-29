@@ -1,6 +1,8 @@
 # build output
 dist/
 anteprima/
+release/
+release.zip
 # generated types
 .astro/
 

@@ -23,16 +23,9 @@ import {
 } from "./Landscape";
 import type { WorldPath } from "./WorldPath";
 
-/*
- * Il prato: terreno con dislivelli leggeri, tre strade scavate nell'erba (ognuna col suo
- * materiale), margherite. Il terreno prosegue nel paesaggio: colline a sinistra, spiaggia a
- * destra. Intorno crescono il giardino (Garden) e il panorama (Landscape). È tutto lì da
- * prima che il pupo cada: ci atterra sopra.
- */
-
-const SIZE = 44; // lato della parte con strade ed erba
+const SIZE = 44;
 const CENTER_Z = -6;
-const MASK = 256; // risoluzione della mappa delle strade
+const MASK = 256;
 
 const noise = (x: number, z: number) =>
   Math.sin(x * 0.55 + 1.3) * Math.cos(z * 0.47 - 0.6) * 0.6 +
@@ -41,23 +34,19 @@ const noise = (x: number, z: number) =>
 
 export interface Environment {
   group: THREE.Group;
-  /** lo stesso vento muove anche le piante delle porte */
   breeze: Breeze;
   update: (state: {
     time: number;
-    /** altezza del pupo da terra, in raggi del corpo (0 o meno: appoggiato) */
     gap: number;
     pupo: { x: number; z: number };
     selected: Destination | null;
     dt: number;
     still: boolean;
-    /** animazioni in pausa: `time` è fermo, resta solo ciò che muove il pupo */
     paused: boolean;
   }) => void;
   dispose: () => void;
 }
 
-/** Si costruisce a pezzi, con la pagina che respira in mezzo: dietro c'è il preloader che si muove */
 export async function createEnvironment(
   paths: Record<Destination, WorldPath>,
   lowPower: boolean,
@@ -65,11 +54,9 @@ export async function createEnvironment(
   const group = new THREE.Group();
   const portrait = Math.abs(paths.ciao.place.x) < 5;
   const shift = shoreShift(portrait);
-  /** distanza dal bagnasciuga: negativa a terra, positiva in mare */
   const coast = (x: number, z: number) => x - shoreX(z, shift);
   const stream = streamPoints(portrait, shift);
   const streamBox = new THREE.Box3().setFromPoints(stream).expandByScalar(5);
-  /** distanza dal ruscello; oltre 5 non serve a nessuno sapere quanto */
   const streamFar = (x: number, z: number) => {
     const { min, max } = streamBox;
     if (z > -14 || z < min.z || z > max.z || x < min.x || x > max.x) return 1e9;
@@ -78,9 +65,8 @@ export async function createEnvironment(
     return Math.sqrt(d2);
   };
 
-  /* ---------- strade: distanza dalla linea di mezzo ---------- */
   const near = (x: number, z: number) => {
-    let best = 1e18; // al quadrato: la radice si fa una volta sola, alla fine
+    let best = 1e18;
     let which = 0;
     DESTINATIONS.forEach((dest, i) => {
       const p = paths[dest].outside;
@@ -103,16 +89,13 @@ export async function createEnvironment(
     });
     return { d: Math.sqrt(best), which };
   };
-  /** 1 sulla strada, 0 nel prato; la larghezza varia un po' lungo il percorso */
   const pathAmount = (x: number, z: number, d: number) => {
     const w = 0.82 + 0.16 * noise(x * 1.7, z * 1.7);
     const road = 1 - smooth(w - 0.12, w + 0.3, d);
-    // le strade cominciano poco più in là: il pupo atterra sull'erba
     return (
       road * smooth(1.7, 2.6, Math.hypot(x, z) + 0.25 * noise(x * 3, z * 3))
     );
   };
-  // spianate davanti ai portali: niente erba dentro le facciate
   const clearing = (x: number, z: number) => {
     let c = 0;
     for (const dest of DESTINATIONS) {
@@ -138,7 +121,6 @@ export async function createEnvironment(
       const a = pathAmount(x, z, d);
       const k = j * MASK + i;
       amount[k] = a;
-      // sponde del ruscello; a zero sul bordo della mappa, che oltre si ripete
       const bank =
         smooth(2.1, 1, streamFar(x, z)) *
         smooth(0, 6, Math.min(i, j, MASK - i));
@@ -169,7 +151,6 @@ export async function createEnvironment(
     );
     return data[(j * MASK + i) * 4 + 2] / 255;
   };
-  /** Dislivelli: solo lontano da strade, portali e radura (il pupo rotola in piano) */
   const height = (x: number, z: number) => {
     const flat = Math.max(nearPath(x, z), 1 - smooth(1.5, 5, Math.hypot(x, z)));
     let portals = 0;
@@ -181,17 +162,14 @@ export async function createEnvironment(
       );
     }
     let h = (0.28 + 0.42 * noise(x, z)) * (1 - Math.max(flat, portals));
-    // oltre il prato il terreno si alza in colline
     const away = Math.hypot(x, z + 4);
     if (away > 17) {
       h +=
         smooth(17, 34, away) *
         (1.1 + 1.3 * Math.sin(x * 0.19 + 1) * Math.cos(z * 0.16));
     }
-    // letto del ruscello: tutto, anche dove passa vicino al ponte
     const s = streamFar(x, z);
     h = h * smooth(0.8, 5, s) - 0.16 * smooth(1.5, 0.5, s);
-    // verso il mare: prato, poi sabbia che scende sotto l'acqua
     const k = coast(x, z);
     if (k > -10) {
       const sand = k < 0 ? SEA * (1 + k / 6) : SEA - 0.22 * k;
@@ -200,9 +178,7 @@ export async function createEnvironment(
     return h;
   };
 
-  /* ---------- terreno ---------- */
   await breathe();
-  // maglia fitta dove ci sono strade e portali, sempre più larga verso le colline
   const inner = lowPower ? 60 : 110;
   const outer = lowPower ? 14 : 24;
   const axis = (c: number, before: number, after: number) => {
@@ -221,7 +197,6 @@ export async function createEnvironment(
   for (let i = 0; i < pos.count; i++) {
     const x = xs[i % xs.length];
     const z = zs[Math.floor(i / xs.length)];
-    // la strada è appena incassata nel prato
     pos.setXYZ(i, x, height(x, z) - 0.05 * amountAt(x, z), z);
   }
   groundGeo.computeVertexNormals();
@@ -236,7 +211,6 @@ export async function createEnvironment(
     uHaze: { value: new THREE.Color(HAZE) },
     uSand: { value: new THREE.Color("#fbe6c0") },
     uShore: { value: shift },
-    // terra rosata, ghiaia lilla chiara, sabbia gialla
     uSoil: {
       value: ["#f6cdbd", "#ddd4f2", "#f7e2a6"].map((c) => new THREE.Color(c)),
     },
@@ -283,22 +257,17 @@ export async function createEnvironment(
         soil *= 0.86 + 0.2 * grain + 0.22 * pick;
         vec3 lawn = mix(uGrassA, uGrassB, 0.35 + 0.5 * vnoise(vPlace * 0.8) + 0.25 * (grain - 0.5));
         float far = length(vec2(vPlace.x, min(vPlace.y + 4.0, (vPlace.y + 4.0) * 0.7)));
-        // oltre l'erba vera: chiazze larghe, come campi dipinti
         vec3 field = uFar * (0.93 + 0.14 * smoothstep(0.35, 0.65, vnoise(vPlace * 0.16 + 3.0)) + 0.06 * (grain - 0.5));
         lawn = mix(lawn, field, smoothstep(9.0, 19.0, far));
         lawn = mix(lawn, uHaze, smoothstep(22.0, 90.0, -vPlace.y) * 0.45);
-        // sponde del ruscello e spiaggia
         float sea = coast(vPlace);
         float sandy = smoothstep(-6.4, -5.1, sea + (vnoise(vPlace * 0.9) - 0.5) * 1.7 + (grain - 0.5) * 0.6);
         vec3 sand = uSand * (0.95 + 0.09 * grain);
-        // increspature del vento e bagnasciuga più scuro
         sand *= 1.0 - 0.035 * smoothstep(0.3, 0.9, sin(sea * 5.0 + vnoise(vPlace * 0.7) * 7.0)) * smoothstep(-0.8, -1.8, sea);
         sand = mix(sand, sand * vec3(0.86, 0.82, 0.8), smoothstep(-1.1, 0.1, sea + (grain - 0.5) * 0.3));
         lawn = mix(lawn, sand, max(sandy, smoothstep(0.25, 0.8, road.a + (grain - 0.5) * 0.4) * 0.8));
-        // bordo della strada: un filo d'ombra dell'erba
         float rim = smoothstep(0.2, 0.55, road.r) * (1.0 - smoothstep(0.55, 0.95, road.r));
         diffuseColor.rgb = mix(lawn, soil, onRoad) * (1.0 - 0.2 * rim);
-        // ombra di contatto del pupo: compare e si stringe mentre arriva
         float under = length(vPlace - uPupo - vec2(0.1, -0.12));
         diffuseColor.rgb *= mix(vec3(0.5, 0.42, 0.62), vec3(1.0), smoothstep(0.15, 2.1 - 0.85 * uShade, under) * uShade + 1.0 - uShade);`,
       );
@@ -307,7 +276,6 @@ export async function createEnvironment(
   ground.receiveShadow = true;
   group.add(ground);
 
-  /* ---------- erba ---------- */
   await breathe();
   const plan = planFor(portrait);
   const beds = footprints(plan);
@@ -318,14 +286,12 @@ export async function createEnvironment(
     (x, z) =>
       clearing(x, z) ||
       streamFar(x, z) < 1.7 ||
-      // sotto le piante a cuscino niente fili che bucano le foglie
       beds.some((b) => (b.x - x) ** 2 + (b.z - z) ** 2 < (b.r * 0.8) ** 2)
         ? 0
         : (1 - smooth(0.12, 0.6, amountAt(x, z))) * smooth(-5, -7, coast(x, z)),
   );
   group.add(grass.mesh);
 
-  /* ---------- pietre: ogni strada ha le sue ---------- */
   const rnd = random(21);
   const stones: Record<Destination, THREE.InstancedMesh> = {} as never;
   const stoneMats = {} as Record<Destination, THREE.MeshStandardMaterial>;
@@ -336,7 +302,6 @@ export async function createEnvironment(
     for (let s = 2.4; s < path.door - 0.4; s += slab ? 0.86 : 0.5) {
       const { x, z, heading } = path.at(s);
       if (slab) {
-        // lastre regolari, posate a mano: progetto con un po' di gioco
         list.push({
           p: [x + (rnd() - 0.5) * 0.12, -0.02, z],
           r: [0, heading + (rnd() - 0.5) * 0.14, 0],
@@ -372,7 +337,6 @@ export async function createEnvironment(
     group.add(stones[dest]);
   }
 
-  /* ---------- giardino e panorama ---------- */
   const breeze = { uTime: grass.uniforms.uTime, uWind: grass.uniforms.uWind };
   await breathe();
   const garden = await createGarden(
@@ -395,18 +359,16 @@ export async function createEnvironment(
 
   const pick = [0, 0, 0];
   let lastGap = 0;
-  let gust = 9; // secondi dall'ultimo impatto
+  let gust = 9;
   let gustPower = 0;
   return {
     group,
     breeze,
     update({ time, gap, pupo, selected, dt, still, paused }) {
-      // ombra: sfuma con la quota; erba piegata solo quando la tocca davvero
       const shade = Math.exp(-0.9 * Math.max(0, gap));
       groundUniforms.uShade.value = shade;
       grass.uniforms.uShade.value = shade;
       grass.uniforms.uTouch.value = 1 - smooth(0, 0.3, gap);
-      // impatto: un'onda d'aria corre nell'erba, tanto più forte quanto più è veloce
       if (gap <= 0.01 && lastGap > 0.01 && !still) {
         gust = 0;
         gustPower = clamp((lastGap - gap) / Math.max(dt, 1e-3) / 9, 0.1, 1);
@@ -419,7 +381,6 @@ export async function createEnvironment(
       );
       groundUniforms.uPupo.value.set(pupo.x, pupo.z);
       landscape.update({ dt: paused ? 0 : dt, time, still });
-      // movimento ridotto: fermi anche mare e ruscello, che usano lo stesso orologio
       grass.uniforms.uTime.value = still ? 0 : time;
       grass.uniforms.uWind.value = still ? 0 : 1;
       grass.uniforms.uPupo.value.set(pupo.x, pupo.z);

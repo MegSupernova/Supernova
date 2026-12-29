@@ -1,4 +1,3 @@
-// Presentazione a sinistra e due colonne di elenchi.
 .About {
   display: grid;
   grid-template-columns: 1.15fr 1fr 1fr;
@@ -10,7 +9,6 @@
     gap: 1.25rem;
   }
 
-  // il reset non toglie i margini ai titoli
   :is(h2, h3, p) {
     margin: 0;
   }
@@ -21,13 +19,11 @@
     letter-spacing: -0.035em;
     text-wrap: balance;
 
-    // focus dato dallo script, non interattivo
     &:focus {
       outline: none;
     }
   }
 
-  // una frase intera, non un titolo breve: più piccola degli altri h2
   &__Name {
     font-size: var(--fs-600);
     line-height: 1.2;
@@ -77,9 +73,12 @@
     margin: 0;
     padding: 0;
     list-style: none;
+
+    &--Plain {
+      gap: 0.4rem;
+    }
   }
 
-  // nome in evidenza e anni a destra; sotto, più leggero, il dettaglio
   &__Row {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -106,7 +105,6 @@
     text-wrap: pretty;
   }
 
-  // tablet: la presentazione sopra, gli elenchi affiancati
   @media (width <= 1024px) {
     grid-template-columns: 1fr 1fr;
 
@@ -120,7 +118,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  // la presentazione resta ferma mentre gli elenchi scorrono (se ci sta tutta)
   @media (width > 1024px) and (height >= 720px) {
     &__Intro {
       position: sticky;

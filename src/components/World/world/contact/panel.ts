@@ -1,21 +1,14 @@
 import gsap from "gsap";
 import { revealLine, waveTitle } from "../../../../scripts/reveal";
 
-/*
- * Entrata del pannello dei contatti: lo sfondo si scopre da destra verso sinistra (dal basso
- * sugli schermi verticali); a metà strada entra il titolo, a onda ([data-title]), poi le righe
- * una dopo l'altra ([data-rise]) e, dopo l'email, i social uno per volta ([data-rise="next"]).
- * Con il movimento ridotto compare tutto e basta.
- */
-
-const OPEN = 1.5; // secondi
+const OPEN = 1.5;
 const CLOSE = 1;
-const PACE = 1.35; // i testi vanno più svelti del loro passo normale
+const PACE = 1.35;
 const TITLE_AT = 0.65;
 const LINES_AT = TITLE_AT + 0.45;
-const LINE_GAP = 0.14; // tra una riga e la successiva
-const SOCIAL_WAIT = 0.24; // dall'email al primo social
-const SOCIAL_GAP = 0.1; // tra un social e il successivo
+const LINE_GAP = 0.14;
+const SOCIAL_WAIT = 0.24;
+const SOCIAL_GAP = 0.1;
 
 export function createContactPanel(panel: HTMLElement) {
   const title = panel.querySelector<HTMLElement>("[data-title]");
@@ -28,7 +21,7 @@ export function createContactPanel(panel: HTMLElement) {
 
   let line: gsap.core.Timeline | null = null;
   let undo: (() => void)[] = [];
-  let shut: (() => void) | null = null; // chi aspetta che il pannello sia chiuso
+  let shut: (() => void) | null = null;
   const isShut = () => {
     shut?.();
     shut = null;
@@ -41,13 +34,11 @@ export function createContactPanel(panel: HTMLElement) {
     undo = [];
     gsap.set([panel, ...rows], { clearProps: "clipPath,transform,opacity" });
   };
-  // chi arriva con il TAB su un link non aspetta la fine
   panel.addEventListener("focusin", (e) => {
     if ((e.target as Element).closest("a, button")) line?.progress(1);
   });
 
   return {
-    /** `quick`: dal menu, un po' più svelto */
     open(quick = false) {
       reset();
       if (still.matches) return;
@@ -76,7 +67,6 @@ export function createContactPanel(panel: HTMLElement) {
       });
       if (quick) line.timeScale(1.5);
     },
-    /** Si richiude come si è aperto; la promessa si compie a pannello chiuso */
     close() {
       line?.kill();
       if (still.matches) {

@@ -4,11 +4,6 @@ import type { Put } from "../ciao/watercolor";
 import { random } from "../config";
 import { box, cylinder, lathe, tube } from "../kit";
 
-/*
- * I mobili dello studio di Meg, dipinti come il salotto. Ogni funzione mette i pezzi nel mucchio
- * (`put`) nelle coordinate dell'oggetto: base a y = 0, fronte verso z+. Misure in raggi del pupo.
- */
-
 type V3 = [number, number, number];
 const PI = Math.PI;
 const CREAM = "#fff6e6";
@@ -17,7 +12,6 @@ const CORAL = "#ff8577";
 const SAGE = "#8fcaa8";
 
 const ball = (r: number, w = 18, h = 12) => new THREE.SphereGeometry(r, w, h);
-/** Solido tornito dal profilo morbido: bastano pochi punti */
 const turned = (profile: [number, number][], seg = 26, steps = 18) =>
   lathe(
     new THREE.SplineCurve(profile.map(([x, y]) => new THREE.Vector2(x, y)))
@@ -25,13 +19,10 @@ const turned = (profile: [number, number][], seg = 26, steps = 18) =>
       .map((p): [number, number] => [Math.max(0, p.x), p.y]),
     seg,
   );
-/** Legno chiaro: venature lunghe, appena mosse */
 const pine = (p: THREE.Vector3) => {
   const v = Math.sin(p.x * 9 + 0.8 * Math.sin(p.y * 2.2) + p.z * 3);
   return v > 0.55 ? "#efbf88" : "#f8d2a2";
 };
-
-/* ---------- oggetti: base a y = 0, alti circa 0.7 ---------- */
 
 type Thing = (put: Put) => void;
 
@@ -175,7 +166,6 @@ const upright =
       x += t + 0.015;
     }
   };
-/** Due oggetti nello stesso vano, uno sopra o accanto all'altro */
 const pair =
   (a: Thing, b: Thing, at: V3): Thing =>
   (put) => {
@@ -185,9 +175,6 @@ const pair =
     );
   };
 
-/* ---------- libreria viola: moduli da due colonne ---------- */
-
-/** `from`: da quale oggetto comincia, così due moduli vicini non sono uguali */
 export function bookcase(put: Put, w: number, h: number, from = 0) {
   const depth = 0.95;
   const rows = 6;
@@ -202,7 +189,6 @@ export function bookcase(put: Put, w: number, h: number, from = 0) {
       t / 2 + i * step,
       0,
     ]);
-  // dal basso: le cose pesanti giù, quelle leggere in alto
   const cells: Thing[] = [
     upright(1),
     basket,
@@ -235,8 +221,6 @@ export function bookcase(put: Put, w: number, h: number, from = 0) {
   });
 }
 
-/* ---------- scrivania, due schermi, tastiera ---------- */
-
 export function desk(put: Put, w: number, h: number) {
   put(box(w, 0.16, 1.9, 0.07, 3), pine, [0, h - 0.08, 0]);
   for (const x of [-1, 1])
@@ -249,7 +233,6 @@ export function desk(put: Put, w: number, h: number) {
   put(box(w - 0.5, 0.26, 0.1, 0.04, 2), CREAM, [0, h - 0.28, -0.7]);
 }
 
-/** Uno schermo sul suo piede; `gradient`: 0 in basso, 1 in alto */
 export function monitor(put: Put, gradient: (t: number) => THREE.Color) {
   const [w, h] = [1.8, 1.12];
   put(
@@ -278,7 +261,6 @@ export function keyboard(put: Put) {
 
 const LAPTOP = { w: 1.7, h: 1.12, tilt: -0.24 };
 
-/** Computer portatile, semplice: base, un'unica tastiera piena, schermo con una sfumatura */
 export function laptop(put: Put, gradient: (t: number) => THREE.Color) {
   const { w, h, tilt } = LAPTOP;
   const shell = "#e6e2f4";
@@ -299,9 +281,6 @@ export function laptop(put: Put, gradient: (t: number) => THREE.Color) {
   );
 }
 
-/* ---------- mensola ad arco: il pothos che scende e la pianta grassa ---------- */
-
-/** Telaio sottile appeso al muro: piano a y = 0, due archi con gli angoli tondi */
 export function archShelf(put: Put, w: number, h: number) {
   const depth = 0.8;
   const r = 0.75;
@@ -322,7 +301,6 @@ export function archShelf(put: Put, w: number, h: number) {
   ];
   for (const z of [-depth / 2, depth / 2])
     put(tube(line, 0.045, 90, 7), SAGE, [0, 0, z]);
-  // piano e traversi
   put(box(w + 0.09, 0.08, depth + 0.09, 0.03, 2), SAGE);
   for (const [tx, ty] of [
     [-x, (h - r) * 0.98],
@@ -352,13 +330,12 @@ export function clayPot(put: Put) {
   );
 }
 
-/** Foglia a cuore: larga vicino al picciolo, a punta in fondo (verso y-) */
 function heart() {
   const g = ball(1, 8, 8);
   const p = g.getAttribute("position");
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i);
-    const k = 0.5 + 0.5 * y; // 0 in punta, 1 al picciolo
+    const k = 0.5 + 0.5 * y;
     p.setXYZ(
       i,
       p.getX(i) * (0.35 + 0.65 * Math.sqrt(k)) * 0.8,
@@ -370,7 +347,6 @@ function heart() {
   return g;
 }
 
-/** Pothos: un ciuffo in cima e i rami che scendono dal davanti, lunghi come in `falls` */
 export function pothos(put: Put, falls: number[], seed: number) {
   const rnd = random(seed);
   const greens = ["#7cc08a", "#9bd08c", "#63ad84", "#b9dc92"];
@@ -416,7 +392,6 @@ export function pothos(put: Put, falls: number[], seed: number) {
   });
 }
 
-/** Pianta grassa: una palla a coste con la figlia accanto e un fiore rosa. Terra a y = 0.48 */
 export function cactus(put: Put) {
   const ribs = (r: number) => {
     const g = ball(r, 60, 14);
@@ -448,8 +423,6 @@ export function cactus(put: Put) {
   put(ball(0.06, 10, 8), "#ffd56b", [-0.04, 1.3, 0]);
 }
 
-/* ---------- mobile basso di legno, e quello che ci sta sopra ---------- */
-
 export function sideboard(put: Put, w: number, h: number) {
   const doors = 3;
   const step = w / doors;
@@ -465,7 +438,6 @@ export function sideboard(put: Put, w: number, h: number) {
         [-w / 2 + i * step + 0.03 + pw * (k + 0.5), h / 2 - 0.05, 0.65],
       );
     }
-    // qualche nodo del pino
     for (const [u, v] of [
       [0.28, 0.66],
       [0.62, 0.3],
@@ -480,7 +452,6 @@ export function sideboard(put: Put, w: number, h: number) {
   }
 }
 
-/** Scatola blu con sopra quella a righe */
 export function boxes(put: Put) {
   put(box(1, 0.24, 0.66, 0.03, 2), "#7f97ee", [0, 0.12, 0]);
   put(
@@ -489,7 +460,6 @@ export function boxes(put: Put) {
     [0.05, 0.4, 0],
   );
 }
-/** Candela alta sul portacandele a bolle */
 export function candle(put: Put) {
   for (const [x, y, r] of [
     [-0.1, 0.12, 0.13],
@@ -499,7 +469,6 @@ export function candle(put: Put) {
     put(ball(r), "#ffe59a", [x, y, 0.02]);
   put(cylinder(0.045, 0.06, 0.72, 14), "#6cc3a0", [0, 0.74, 0]);
 }
-/** Pinguino di peluche, seduto */
 export function penguin(put: Put) {
   const coat = "#35313f";
   const beak = "#ffb04f";
@@ -513,7 +482,6 @@ export function penguin(put: Put) {
   );
   put(ball(0.33, 24, 16), coat, [0, 0.98, 0], [0, 0, 0], [1.04, 0.96, 0.96]);
   for (const s of [-1, 1]) {
-    // la mascherina chiara, a cuore
     put(
       ball(0.19, 18, 12),
       "#fffaf0",
@@ -546,7 +514,6 @@ export function penguin(put: Put) {
   }
   put(ball(0.07, 16, 12), beak, [0, 0.94, 0.35], [0, 0, 0], [1.15, 0.7, 1.1]);
 }
-/** Due anelli di ceramica rosa, uno sull'altro */
 export function rings(put: Put) {
   put(
     new THREE.TorusGeometry(0.26, 0.085, 10, 28),
@@ -562,23 +529,20 @@ export function rings(put: Put) {
   );
 }
 
-/** Globo a righe che scende dal soffitto: centro a y = 0 */
-export function globeLamp(put: Put, r: number, cable: number) {
+export function globe(put: Put, r: number) {
   put(ball(r, 96, 48), (p) => {
     const a = Math.atan2(p.z, p.x);
     return Math.sin(a * 9 + (p.y / r) * 5.5) > 0.05 ? CORAL : "#fff7ec";
   });
+}
+export function lampCable(put: Put, r: number, cable: number) {
   put(cylinder(0.12, 0.16, 0.12, 20), CREAM, [0, r + 0.02, 0]);
   put(cylinder(0.022, 0.022, cable, 8), CREAM, [0, r + cable / 2, 0]);
 }
 
-/* ---------- sedia da studio, corallo ---------- */
-
-/** Dove siede il pupo */
 export const CHAIR_SEAT = 1;
 
 export function chair(put: Put) {
-  // base a cinque razze, con le rotelle
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * PI * 2 + 0.3;
     put(
@@ -601,7 +565,6 @@ export function chair(put: Put) {
     ]);
   }
   put(cylinder(0.11, 0.13, 0.6, 20), CREAM, [0, 0.6, 0]);
-  // cuscino: un solido tornito, liscio (sulle facce piatte la mano libera aprirebbe delle righe)
   const cushion = lathe(
     Array.from({ length: 17 }, (_, i): [number, number] => {
       const a = (i / 16 - 0.5) * PI;
@@ -611,9 +574,8 @@ export function chair(put: Put) {
     40,
   );
   put(cushion, CORAL, [0, 0.83, 0.05], [0, 0, 0], [1, 1, 0.94]);
-  // schienale: un guscio che gira attorno, più alto dietro
   const N = 40;
-  const REACH = 1.4; // quanto gira da ogni lato, in radianti
+  const REACH = 1.4;
   const profile = Array.from({ length: 24 }, (_, i) => {
     const t = (i / 23) * PI * 2;
     return [1.4 + 0.12 * Math.cos(t), 1.1 + Math.sin(t)] as const;
@@ -627,9 +589,9 @@ export function chair(put: Put) {
   const p = g.getAttribute("position");
   for (let i = 0; i < p.count; i++) {
     const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
-    const off = Math.abs(Math.atan2(x, -z)) / REACH; // 0 dietro, 1 ai lati
+    const off = Math.abs(Math.atan2(x, -z)) / REACH;
     const low = Math.sqrt(Math.max(0, 1 - off ** 4));
-    const k = (y - 0.1) / 2; // 0 in basso, 1 in alto
+    const k = (y - 0.1) / 2;
     p.setY(
       i,
       0.95 + 0.6 * (1 - low) + k * (0.12 + 1.65 * low * (1 - 0.3 * off ** 2)),

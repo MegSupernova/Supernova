@@ -1,10 +1,4 @@
 ---
-/*
- * Un progetto: titolo grande, immagine quasi a tutto schermo con sopra il riquadro della
- * presentazione (disegno e movimento di RoomCard, src/scripts/card.ts), poi i testi e, in fondo,
- * la fascia del progetto dopo. Si usa nella stanza Lavori, dove ci si arriva dall'immagine che
- * si ingrandisce (Works.client.ts), e nella pagina `/lavori/<slug>/`.
- */
 import "./WorkPage.scss";
 import { Image } from "astro:assets";
 import { nextWork, works } from "../../data/works";
@@ -28,7 +22,7 @@ const id = `progetto-${work.slug}`;
   </div>
   <div class="WorkPage__Cover">
     <div class="WorkPage__Frame" data-page-frame>
-      {work.soon ? <ComingSoonPoster /> : <Image class="WorkPage__Image" src={work.image} alt="" widths={[800, 1600, 2400]} sizes="100vw" loading={level === 1 ? "eager" : "lazy"} />}
+      {!work.image ? <ComingSoonPoster /> : <Image class="WorkPage__Image" src={work.image} alt="" widths={[800, 1600, 2400]} sizes="100vw" loading={level === 1 ? "eager" : "lazy"} />}
     </div>
     <div class="WorkPage__Card" data-page-card>
       <p data-rise>{work.intro}</p>

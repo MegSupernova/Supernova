@@ -1,11 +1,12 @@
 import { loadTask, withLimit } from "../../scripts/loading";
+import { to } from "../../scripts/paths";
 import type { PupoScene } from "../Pupo/Pupo.scene";
 import type { Destination } from "./world/config";
 import type { createWorldDirector as create } from "./world/WorldDirector";
 
 type WorldDirector = ReturnType<typeof create>;
 
-const FADE_OUT = 550; // ms: la dissolvenza verso la hero
+const FADE_OUT = 550;
 const FADE_IN = 700;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -23,11 +24,11 @@ export function setupClientWorld() {
   const layer = root?.querySelector<HTMLElement>("[data-world-layer]");
   const ui = root?.querySelector<HTMLElement>("[data-world-ui]");
   if (!root || !layer || !ui) return;
+  root.classList.add("is-alive");
 
-  // le voci del menu portano alle stanze (anche prima che il mondo sia pronto)
-  const asked = new URLSearchParams(location.search).get("vai");
-  // Portfolio è lo studio (`studio`) e, sotto, l'elenco dei progetti (`portfolio`): dentro al
-  // codice la stanza si chiama ancora "lavori"
+  // l'àncora c'è quando una voce del menu si apre in un'altra scheda
+  const asked =
+    new URLSearchParams(location.search).get("vai") ?? location.hash.slice(1);
   const toList = asked === "portfolio";
   let pending: Destination | null =
     toList || asked === "studio"
@@ -35,15 +36,17 @@ export function setupClientWorld() {
       : isDestination(asked)
         ? asked
         : null;
-  let here: Destination | null = null; // la stanza segnata nel menu
-  let live = false; // il prato c'è
-  let open = false; // e anche le stanze
-  let flat = false; // niente mondo 3D: restano i testi
-  let homing = false; // si sta tornando alla hero
-  let afterHome: Destination | null = null; // scelta fatta intanto
+  let here: Destination | null = null;
+  let live = false;
+  let open = false;
+  let flat = false;
+  let homing = false;
+  let afterHome: Destination | null = null;
   const showFlat = (d: Destination) => {
     window.dispatchEvent(new CustomEvent("pupo:drop"));
     openFlat(ui, d);
+    // a scendere pensa la caduta del pupo: se il suo script non c'è, si scende da qui
+    if (!("pupoFall" in window)) root.scrollIntoView();
   };
   const go = (d: Destination) => {
     if (homing) {
@@ -58,7 +61,6 @@ export function setupClientWorld() {
         giveUp();
       }
     } else {
-      // ci si va appena le stanze sono pronte; intanto il menu segna già la scelta
       pending = d;
       window.dispatchEvent(new CustomEvent("world:place", { detail: d }));
       if (flat) showFlat(d);
@@ -69,12 +71,27 @@ export function setupClientWorld() {
   ))
     link.addEventListener("click", (e) => {
       const d = link.dataset.worldLink;
-      if (!isDestination(d) || link instanceof HTMLAnchorElement) return;
+      if (!isDestination(d)) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       go(d);
     });
 
-  // senza 3D: la scelta mostra il testo della stanza
+  // un'àncora scritta a mano nell'indirizzo: il browser sposta la pagina, e qui torna al suo posto
+  window.addEventListener("hashchange", () => {
+    const name = location.hash.slice(1);
+    const d = name === "portfolio" ? "lavori" : name;
+    if (!live || !name) return;
+    const down =
+      here || document.documentElement.classList.contains("is-past-hero");
+    window.scrollTo({
+      top: down ? root.getBoundingClientRect().top + window.scrollY : 0,
+      behavior: "instant",
+    });
+    history.replaceState(null, "", to("/"));
+    if (isDestination(d)) go(d);
+  });
+
   for (const b of ui.querySelectorAll<HTMLElement>("[data-world-go]"))
     b.addEventListener("click", () => {
       const d = b.dataset.worldGo;
@@ -89,7 +106,6 @@ export function setupClientWorld() {
       if (!live) openFlat(ui, null);
     });
 
-  // il menu segna la stanza in cui si è
   window.addEventListener("world:place", (e) => {
     const { detail } = e as CustomEvent<Destination | null>;
     here = detail;
@@ -105,9 +121,7 @@ export function setupClientWorld() {
   html.classList.add("is-growing");
   const loading = loadTask("mondo", 5);
 
-  // solo in sviluppo: ricaricando si resta dove si era (una stanza o il prato), senza caduta né
-  // viaggio. Vale solo per la ricarica: arrivando da un link c'è la hero
-  let reopen: Destination | "prato" | null = null;
+  let reopen: Destination | "prato" | null = asked === "prato" ? "prato" : null;
   if (import.meta.env.DEV) {
     const PLACE = "dev:posto";
     const stored = sessionStorage.getItem(PLACE);
@@ -139,8 +153,6 @@ export function setupClientWorld() {
     window.addEventListener("site:enter", () => resolve(), { once: true });
   });
 
-  // il nome nella navbar: si torna alla hero senza ricaricare. Prima si chiude il pannello,
-  // poi la pagina sfuma e riappare in cima. Senza 3D resta un link normale
   const page = document.querySelector<HTMLElement>("main");
   const brand = document.querySelector<HTMLElement>(".Header__Brand--Home");
   let director: WorldDirector | null = null;
@@ -155,9 +167,7 @@ export function setupClientWorld() {
     });
     await veil.finished;
     window.dispatchEvent(new CustomEvent("pupo:home"));
-    // il pupo è tornato nel suo riquadro: si riappare quando è ridisegnato
     await wait(100);
-    // il nome nella navbar sta per sparire: chi usa la tastiera riparte dal titolo
     if (document.activeElement === brand)
       document
         .querySelector<HTMLElement>(".Hero__Name")
@@ -176,15 +186,12 @@ export function setupClientWorld() {
     if (!live || !director || !page) return;
     e.preventDefault();
     if (homing) {
-      // ripensamento: si resta nella hero
       afterHome = null;
       window.dispatchEvent(new CustomEvent("world:place", { detail: null }));
     } else toHero(director, page);
   });
 
   const scene = () => (window as unknown as { pupo?: PupoScene }).pupo;
-  /** Il mondo 3D non c'è, o non c'è più: si smonta quello che era pronto e restano i bottoni
-   *  normali e i testi, a partire dalla scelta in sospeso o dalla stanza in cui si era */
   const giveUp = () => {
     if (flat) return;
     flat = true;
@@ -199,13 +206,17 @@ export function setupClientWorld() {
       const d = pending ?? was;
       pending = null;
       if (d) showFlat(d);
+      else if (reopen === "prato") {
+        window.dispatchEvent(new CustomEvent("pupo:drop"));
+        if (!("pupoFall" in window)) root.scrollIntoView();
+      }
+      reopen = null;
     });
   };
 
   const start = async () => {
     const pupo = scene();
     if (!pupo) return giveUp();
-    // dopo ogni attesa: se intanto si è rinunciato al 3D, quello che arriva si scarta
     try {
       const { createWorldDirector } = await withLimit(
         import("./world/WorldDirector"),
@@ -215,7 +226,6 @@ export function setupClientWorld() {
       loading.progress(0.15);
       director = createWorldDirector(pupo.stage, layer, ui);
       pupo.setDirector(director);
-      // utile per le prove da console
       (window as unknown as { world?: typeof director }).world = director;
       await director.meadow;
       if (flat) return;
@@ -233,15 +243,13 @@ export function setupClientWorld() {
           new CustomEvent("pupo:drop", { detail: { now: true } }),
         );
       else if (reopen) director.reopen(reopen);
-      pending = null;
+      pending = reopen = null;
     } catch (error) {
-      // rete caduta, scheda grafica in difficoltà: restano i bottoni normali e i testi
       console.error(error);
       giveUp();
     }
   };
   window.addEventListener("pupo:ready", start, { once: true });
-  // il pupo 3D non parte (o è fuori schermo): il prato non si aspetta
   window.addEventListener("pupo:skip", () => {
     if (document.querySelector(".Pupo.is-fallback")) giveUp();
     else grown();
@@ -253,7 +261,6 @@ export function setupClientWorld() {
 
 function openFlat(ui: HTMLElement, d: Destination | null) {
   for (const p of ui.querySelectorAll<HTMLElement>("[data-world-panel]")) {
-    // i progetti sono già a tutto schermo: la descrizione dello studio, che non c'è, non serve
     p.hidden = p.dataset.worldPanel !== d || d === "lavori";
     if (!p.hidden)
       p.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
@@ -264,7 +271,6 @@ function openFlat(ui: HTMLElement, d: Destination | null) {
   works?.classList.toggle("is-flat", d === "lavori");
   if (d === "lavori")
     works?.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
-  // il testo della stanza scorre insieme agli altri
   const about = ui.querySelector<HTMLElement>('[data-world-panel="ciao"]');
   if (about) under?.querySelector("[data-world-scroll]")?.prepend(about);
   const nav = ui.querySelector<HTMLElement>("[data-world-nav]");

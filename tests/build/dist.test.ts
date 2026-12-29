@@ -26,11 +26,17 @@ describe("pagine", () => {
     expect(html).toMatch(/<title>[^<]+<\/title>/);
     expect(html.match(/<h1[\s>]/g)?.length ?? 0).toBeLessThanOrEqual(1);
   });
-  it("le pagine di prova non si indicizzano e non sono nella sitemap", () => {
-    for (const p of ["design-system", "test-pupo", "test-poster"]) {
-      expect(read(`${p}/index.html`)).toContain("noindex");
-      expect(read("sitemap-0.xml")).not.toContain(p);
-    }
+  it("la 404 sta dove il server la cerca, fuori dai motori di ricerca", () => {
+    expect(read("404.html")).toContain("noindex");
+    expect(read("sitemap-0.xml")).not.toContain("404");
+    // si apre da indirizzi a qualunque profondità: niente percorsi relativi
+    expect(read("404.html")).not.toMatch(
+      /\s(?:href|src)="(?!\/|#|mailto:|https:)/,
+    );
+  });
+  it("il design system non si indicizza e non è nella sitemap", () => {
+    expect(read("design-system/index.html")).toContain("noindex");
+    expect(read("sitemap-0.xml")).not.toContain("design-system");
     expect(read("index.html")).not.toContain("noindex");
   });
 });
@@ -64,6 +70,9 @@ describe("sicurezza", () => {
     expect(html).not.toMatch(/href="(javascript:|http:|tel:)/);
     expect(html).not.toMatch(/\+39/);
   });
+  it("niente testi segnaposto", () => {
+    expect(html).not.toMatch(/lorem\s+ipsum/i);
+  });
   it("niente source map pubblicate", () => {
     expect(files.filter((f) => f.endsWith(".map"))).toEqual([]);
   });
@@ -80,12 +89,22 @@ describe("peso", () => {
     expect(first.join()).not.toMatch(/three|WorldDirector|Pupo\.(scene|model)/);
   });
   // se il bundler cambia questi nomi, i test che bloccano i file passerebbero a vuoto
-  it.each(["three.core", "Pupo.scene", "WorldDirector"])(
-    "%s è un file a sé, come si aspetta e2e/guasti",
-    (name) => {
-      expect(js.filter((f) => f.includes(`${name}.`))).toHaveLength(1);
-    },
-  );
+  it.each([
+    "three.core",
+    "Pupo.scene",
+    "WorldDirector",
+    "Preloader.astro",
+    "World.astro",
+    "Pupo.astro",
+    "loading",
+    "lenis",
+    "sound",
+  ])("%s è un file a sé, come si aspetta e2e/guasti", (name) => {
+    const own = js.filter((f) =>
+      /^[._]/.test(f.split(`_astro/${name}`)[1] ?? ""),
+    );
+    expect(own).toHaveLength(1);
+  });
   it("JavaScript in tutto sotto i 310 KB", () => {
     expect(sum(js)).toBeLessThan(310);
   });

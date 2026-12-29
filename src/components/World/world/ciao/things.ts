@@ -5,25 +5,17 @@ import {
 } from "../../../RoomCard/RoomCard.client";
 import type { Room } from "../Room";
 
-/*
- * Gli oggetti di ciao! e dello studio che rispondono: le piante si muovono (col mouse al passaggio, col dito al tocco), nello studio
- * il computer porta ai progetti, gli altri aprono la loro modalina (RoomCard, testi in src/data/ciao.ts).
- * Col mouse e col dito si tocca la tela (sagome in RoomCiao.ts e RoomStudio.ts); per tastiera e screen reader
- * ci sono bottoni veri, trasparenti, appoggiati sugli oggetti, come sulle porte.
- */
-
-const PLANTS = new Set(["tulipani", "pianta"]);
-const SMALLEST = 24; // px
+const MOVING = new Set(["tulipani", "pianta", "pinguino"]);
+const LAMP = "lampada";
+const SMALLEST = 24;
 
 export function createThings(
   ui: HTMLElement,
   events: {
     room: () => Room | null;
-    /** dentro la stanza, a camera ferma */
     ready: () => boolean;
     onPortfolio: () => void;
     still: () => boolean;
-    /** qualcosa si muove: va ridisegnato */
     onMove: () => void;
   },
 ) {
@@ -34,30 +26,47 @@ export function createThings(
   for (const b of group?.querySelectorAll<HTMLElement>("[data-thing]") ?? []) {
     const id = b.dataset.thing as string;
     buttons.set(id, b);
+    if (b instanceof HTMLAnchorElement) continue;
     b.addEventListener("click", () => api.use(id), { signal: abort.signal });
-    // col TAB succede quello che col mouse succede passandoci sopra
+    if (id === LAMP) {
+      b.ariaPressed = "false";
+      continue;
+    }
     b.addEventListener(
       "focus",
       () => b.matches(":focus-visible") && api.brush(id),
       { signal: abort.signal },
     );
+    b.addEventListener("blur", () => api.leave(id), { signal: abort.signal });
   }
   for (const c of ui.querySelectorAll<HTMLDialogElement>("[data-room-card]"))
     cards.set(c.dataset.roomCard as string, setupClientRoomCard(c));
 
   const corner = new THREE.Vector3();
   let usable = false;
-  /** col movimento ridotto le piante stanno ferme: non si cliccano */
-  const works = (id: string) => !(events.still() && PLANTS.has(id));
+  let lit: Room | null = null;
+  const works = (id: string) => !(events.still() && MOVING.has(id));
+  const light = (on: boolean) => {
+    lit?.leave(LAMP);
+    lit = on ? events.room() : null;
+    lit?.poke(LAMP);
+    buttons.get(LAMP)?.setAttribute("aria-pressed", String(on));
+    events.onMove();
+  };
 
   const api = {
-    /** Ci si passa sopra: le piante ondeggiano, nel quadro passa una stella cadente */
     brush(id: string) {
-      if (!api.usable || events.still()) return;
-      events.room()?.poke(id);
+      if (!api.usable || !works(id)) return;
+      if (id === LAMP) light(true);
+      else if (MOVING.has(id)) events.room()?.poke(id);
       events.onMove();
     },
-    isPlant: (id: string) => PLANTS.has(id),
+    leave(id: string) {
+      if (id === LAMP) light(false);
+      else events.room()?.leave(id);
+      events.onMove();
+    },
+    byHover: (id: string) => id === LAMP || MOVING.has(id),
     get usable() {
       return usable && !api.open;
     },
@@ -65,7 +74,6 @@ export function createThings(
       for (const c of cards.values()) if (c.open) return true;
       return false;
     },
-    /** L'oggetto sotto al raggio, il più vicino */
     at(ray: THREE.Raycaster): string | null {
       let best: string | null = null;
       let near = Number.POSITIVE_INFINITY;
@@ -82,16 +90,22 @@ export function createThings(
     use(id: string) {
       if (!api.usable) return;
       if (id === "computer") events.onPortfolio();
-      else if (PLANTS.has(id)) events.room()?.poke(id);
-      else {
+      else if (id === LAMP) light(!lit);
+      else if (MOVING.has(id)) {
+        events.room()?.poke(id);
+        events.room()?.leave(id);
+        events.onMove();
+      } else {
         const by = buttons.get(id);
-        if (by) cards.get(id)?.show(by);
+        if (by instanceof HTMLAnchorElement)
+          window.open(by.href, "_blank", "noopener");
+        else if (by) cards.get(id)?.show(by);
       }
     },
-    /** A ogni frame: i bottoni sugli oggetti */
     place(camera: THREE.Camera, w: number, h: number, lift: number) {
       usable = events.ready();
       if (group && group.hidden === usable) group.hidden = !usable;
+      if (!usable && lit) light(false);
       const room = events.room();
       if (!usable || !room) return;
       for (const [id, b] of buttons) {
@@ -121,7 +135,6 @@ export function createThings(
           y0 = Math.min(y0, y);
           y1 = Math.max(y1, y);
         }
-        // tagliato dal bordo dello schermo: vale la parte che si vede
         x0 = Math.max(0, x0);
         x1 = Math.min(w, x1);
         const bw = Math.max(SMALLEST, x1 - x0);
@@ -132,7 +145,6 @@ export function createThings(
         b.style.height = `${bh.toFixed(0)}px`;
       }
     },
-    /** Si cambia stanza: via subito */
     close() {
       for (const c of cards.values()) if (c.open) c.shut();
     },

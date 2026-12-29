@@ -10,6 +10,7 @@ describe("scroll tra le stanze", () => {
   let place: ScrollPlace = "room";
   let text: HTMLElement | null = null;
   let holds = false;
+  let strict = false;
   let door: ReturnType<typeof createScrollDoor>;
   const onStep = vi.fn((_down: boolean) => true);
 
@@ -32,6 +33,7 @@ describe("scroll tra le stanze", () => {
     place = "room";
     text = null;
     holds = false;
+    strict = false;
     vi.stubGlobal("window", win);
     vi.spyOn(performance, "now").mockImplementation(() => now);
     onStep.mockClear();
@@ -41,7 +43,7 @@ describe("scroll tra le stanze", () => {
       place: () => place,
       onStep,
       steps: () => false,
-      strict: () => false,
+      strict: () => strict,
     });
   });
   afterEach(() => {
@@ -103,6 +105,16 @@ describe("scroll tra le stanze", () => {
     expect(onStep).not.toHaveBeenCalled();
     wheel(120, 400); // la spinta dopo sì
     expect(onStep).toHaveBeenCalledOnce();
+  });
+  it("col movimento ridotto la rotella che ha portato sul prato non lo salta", () => {
+    strict = true;
+    place = null; // ancora nella hero
+    wheel(120);
+    place = "meadow";
+    for (let i = 0; i < 12; i++) wheel(120, i % 3 ? 80 : 180); // a mano non è regolare
+    expect(onStep).not.toHaveBeenCalled();
+    wheel(120, 400);
+    expect(onStep).toHaveBeenCalledExactlyOnceWith(true);
   });
   it("chiusa, non ascolta più", () => {
     door.dispose();

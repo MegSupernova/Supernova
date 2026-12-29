@@ -1,11 +1,9 @@
 .Landing {
-  // linea di contatto: a che altezza della sezione il pupo tocca terra
   --contact: 84%;
 
   position: relative;
   min-height: 100svh;
 
-  // i due cieli stanno dietro a tutto (hero compresa: vedi `isolation` in Stage.scss)
   &::before,
   &::after {
     content: "";
@@ -14,7 +12,6 @@
     pointer-events: none;
   }
 
-  // cielo: dal fondo della hero a un rosa appena accennato sull'orizzonte
   &::after {
     z-index: -2;
     background: linear-gradient(
@@ -23,9 +20,6 @@
     );
   }
 
-  // cielo aperto: la carta crema in cui sfuma il dipinto (PaintedBackdrop). Lo accende il mondo quando il pupo
-  // è a terra (--sky, da 0 a 1). Nasce già dentro la hero, sfumando: scorrendo tra le due
-  // sezioni non si vede un bordo
   &::before {
     --above: 70svh;
     --top: #fffaea;
@@ -42,7 +36,6 @@
     opacity: var(--sky, 0);
   }
 
-  // prato di riserva: sta sotto quello 3D, e si vede da solo se il 3D non parte
   &__Ground {
     position: absolute;
     inset: 60% 0 0;
@@ -57,7 +50,6 @@
     height: 0;
   }
 
-  // ombra di contatto: la caduta ne cambia misura, opacità e sfocatura
   &__Shadow {
     position: absolute;
     width: calc(var(--pupo-w, 20rem) * 0.95);

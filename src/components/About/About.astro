@@ -1,9 +1,4 @@
 ---
-/*
- * Chi è Meg: presentazione a sinistra, che resta ferma scorrendo, e due colonne di elenchi
- * (impaginazione di katiasmet.com/about). Testi in src/data/about.ts.
- * [data-title] e [data-rise] entrano con le animazioni di chi lo ospita (ciao/under.ts).
- */
 import "./About.scss";
 import { about, aboutColumns } from "../../data/about.ts";
 import type { AboutProps } from "./About.ts";
@@ -29,10 +24,10 @@ const { titleId, class: className } = Astro.props;
         {lists.map(({ title, rows }) => (
           <section class="About__Block" data-rise>
             <h3 class="About__Heading">{title}</h3>
-            <ul class="About__List" role="list">
+            <ul class:list={["About__List", rows.every((r) => !r.label) && "About__List--Plain"]} role="list">
               {rows.map(({ label, note, detail }) => (
                 <li class="About__Row">
-                  <span class="About__Label">{label}</span>
+                  {label && <span class="About__Label">{label}</span>}
                   {note && <span class="About__Note">{note}</span>}
                   {detail && <span class="About__Detail">{detail}</span>}
                 </li>

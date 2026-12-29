@@ -1,11 +1,6 @@
 import * as THREE from "three";
 import type { Dice } from "./masonry";
 
-/*
- * Rampicanti e ghirlande: foglie e fiori appoggiati su una superficie, per istanze. Chi li usa
- * dice dove (punto e normale), qui si orientano: il dorso in fuori, la punta che ricade.
- */
-
 const DOWN = new THREE.Vector3(0, -1, 0);
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -22,7 +17,6 @@ export function createSprays(rnd: Dice) {
   return {
     around,
     pick: (list: string[]) => list[Math.floor(rnd() * list.length)],
-    /** Foglia (punta verso y+, dorso z+): segue la superficie e scende */
     leaf(
       to: SprayItems,
       at: THREE.Vector3,
@@ -39,7 +33,6 @@ export function createSprays(rnd: Dice) {
       m.makeBasis(x, y, z).scale(s3.setScalar(size)).setPosition(at);
       to.push({ m: m.clone(), c: color });
     },
-    /** Fiore, o piuma (aperti verso y+): guarda dove guarda la normale */
     bloom(
       to: SprayItems,
       at: THREE.Vector3,

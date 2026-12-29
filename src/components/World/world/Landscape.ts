@@ -3,21 +3,9 @@ import { clamp, random, smooth } from "./config";
 import { type Breeze, blend, join, sheet, solid } from "./flora";
 import { disposeTree } from "./kit";
 
-/*
- * Il paesaggio intorno al prato: montagne a sinistra, mare e spiaggia a destra, un ruscello,
- * nuvole e, ogni tanto, qualche uccello. Sta tutto oltre i portali: qui si decide anche la
- * forma della costa, che il terreno (EnvironmentManager) e il mare condividono.
- */
-
-/** Livello del mare: il prato sta poco sopra lo zero */
 export const SEA = -0.42;
-/** Foschia: ci sfuma tutto quello che è lontano. È il colore del cielo sull'orizzonte */
 export const HAZE = "#dcefff";
 
-/**
- * Linea di costa: x del bagnasciuga a ogni z. Una cala dietro ai portali, poi la spiaggia
- * si allunga verso un promontorio. Sugli schermi stretti è più vicina.
- */
 export const shoreX = (z: number, shift: number) =>
   8.2 +
   shift +
@@ -26,9 +14,7 @@ export const shoreX = (z: number, shift: number) =>
   12 * smooth(-58, -92, z) +
   0.5 * Math.sin(z * 0.35) +
   0.4 * Math.sin(z * 0.13 + 1);
-/** Sugli schermi stretti la costa è più vicina */
 export const shoreShift = (portrait: boolean) => (portrait ? -3.6 : 0);
-/** La stessa curva per gli shader */
 export const SHORE_GLSL = /* glsl */ `
   uniform float uShore;
   float coast(vec2 p) {
@@ -39,7 +25,6 @@ export const SHORE_GLSL = /* glsl */ `
     return p.x - line;
   }`;
 
-/** Il ruscello scende dalle colline, passa dietro Lavori e arriva alla spiaggia */
 export function streamPoints(portrait: boolean, shift: number) {
   const dz = portrait ? -3 : 0;
   const mouth = -26 + dz;
@@ -82,8 +67,6 @@ export function createLandscape(
   const rnd = random(64);
   const haze = new THREE.Color(HAZE);
 
-  /* ---------- montagne: quattro quinte ad arco, dalla più vicina alla più lontana ---------- */
-  // cime: [direzione in gradi (0 davanti, negativo a sinistra), altezza, larghezza in gradi]
   type Peak = [number, number, number];
   const RIDGES: {
     r: number;
@@ -164,11 +147,9 @@ export function createLandscape(
     },
   ];
   const ridgeHeight = (peaks: Peak[], deg: number) => {
-    // unione morbida delle cime: valli rotonde, niente spigoli
     let sum = 0;
     for (const [at, h, w] of peaks) {
       const t = Math.abs(deg - at) / w;
-      // un fianco più ripido dell'altro
       const k = deg > at ? 2.3 : 1.9;
       sum += (h * Math.exp(-(t ** k) * 1.1)) ** 3;
     }
@@ -181,7 +162,6 @@ export function createLandscape(
   ): [number, number, number] => {
     const h = ridgeHeight(ridge.peaks, deg);
     const a = THREE.MathUtils.degToRad(deg);
-    // costoni: la parete rientra e sporge, così la luce disegna i volumi
     const rib = noise(deg * 0.16 + ridge.r, v * 1.4) * ridge.depth * 0.24;
     const back = ridge.depth * v ** 1.25 + rib * Math.sin(Math.PI * v);
     const y =
@@ -204,7 +184,6 @@ export function createLandscape(
           const k = v * 0.5 + 0.5;
           const patch = noise(u * 34 + ridge.r, k * 5);
           const [r, g, b] = blend(ridge.low, ridge.high, k * 0.8 + patch * 0.3);
-          // foschia: più in basso e più lontano, più chiaro
           const f = clamp(ridge.fade + (1 - k) ** 2 * 0.3, 0, 1);
           return [
             r + (haze.r - r) * f,
@@ -221,7 +200,6 @@ export function createLandscape(
     side: THREE.DoubleSide,
     envMapIntensity: 0.8,
   });
-  // la neve si decide per pixel: coi colori dei vertici il bordo verrebbe sfocato
   rock.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vLand;")
@@ -235,11 +213,9 @@ export function createLandscape(
         "#include <color_fragment>",
         /* glsl */ `#include <color_fragment>
         float far = length(vLand.xz);
-        // solo le due quinte più alte, ognuna con la sua quota
         if (far > 78.0) {
           float a = atan(vLand.x, -vLand.z) * (far > 108.0 ? 1.35 : 1.0);
           float line = far > 108.0 ? 19.6 : 14.9;
-          // lingue di neve che scendono nei canaloni
           line += 0.75 * sin(a * 74.0) + 0.45 * sin(a * 131.0 + 1.7) + 0.2 * sin(a * 290.0);
           float snow = smoothstep(-0.12, 0.12, vLand.y - line);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0), snow * 0.94);
@@ -249,7 +225,6 @@ export function createLandscape(
   const mountainMesh = new THREE.Mesh(mountains, rock);
   group.add(mountainMesh);
 
-  /* ---------- mare ---------- */
   const seaGeo = new THREE.PlaneGeometry(
     1,
     1,
@@ -259,7 +234,6 @@ export function createLandscape(
   seaGeo.rotateX(-Math.PI / 2);
   const sp = seaGeo.getAttribute("position");
   for (let i = 0; i < sp.count; i++) {
-    // maglia fitta vicino alla riva, larga verso l'orizzonte
     const u = sp.getX(i) + 0.5;
     const v = 0.5 - sp.getZ(i);
     sp.setXYZ(i, -8 + 60 * u + 280 * u ** 4, SEA, 34 - 90 * v - 220 * v ** 4);
@@ -287,7 +261,6 @@ export function createLandscape(
           vec3 p = position;
           vPlace = p.xz;
           float off = smoothstep(0.0, 9.0, coast(p.xz));
-          // le creste seguono la costa e vanno tutte verso riva (come nel fragment shader)
           float m = coast(p.xz) + uTime * 0.36;
           p.y += off * (0.07 * sin(m * 0.55) + 0.05 * sin(m * 0.9 + 1.3 * sin(p.z * 0.24)));
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
@@ -309,20 +282,16 @@ export function createLandscape(
         }
         void main() {
           float k = coast(vPlace);
-          // m: distanza dalla riva in un sistema che avanza verso la spiaggia. Tutto quello
-          // che si muove è disegnato lì, così le onde hanno una sola direzione
           float m = k + uTime * 0.36;
           float n = vnoise(vPlace * vec2(0.22, 0.5));
           vec3 c = mix(uShallow, uMid, smoothstep(0.4, 5.5, k + n * 1.6));
           c = mix(c, uDeep, smoothstep(5.0, 24.0, k + n * 5.0));
-          // onde: mezzelune chiare, come tratti di pennello. Lontano si sciolgono
           float near = 1.0 - smoothstep(26.0, 95.0, vDist);
           float swell = m * 1.35 + vnoise(vec2(m * 0.16, vPlace.y * 0.2)) * 3.2;
           float crest = smoothstep(0.86, 0.99, sin(swell));
           float gaps = smoothstep(0.52, 0.72, vnoise(vec2(m * 0.5, vPlace.y * 0.3) + 7.0));
           c = mix(c, uFoam, crest * gaps * 0.5 * near * smoothstep(1.2, 4.0, k));
           c *= 1.0 + 0.05 * sin(swell - 0.9) * near;
-          // riva: un bordo di schiuma sottile che va e viene
           float breath = 0.34 * sin(uTime * 0.486 + 0.7 * sin(vPlace.y * 0.21)) + 0.1 * sin(vPlace.y * 0.9);
           float lace = vnoise(vec2(m, vPlace.y) * 3.2) * 0.22;
           float edge = k - 0.42 - breath - lace;
@@ -332,7 +301,6 @@ export function createLandscape(
           gl_FragColor = vec4(c, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
-          // foschia nei colori dello schermo: deve incontrare il cielo, che è CSS
           gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, smoothstep(30.0, 230.0, vDist) * 0.86);
         }`,
     }),
@@ -340,7 +308,6 @@ export function createLandscape(
   sea.frustumCulled = false;
   group.add(sea);
 
-  /* ---------- ruscello: un nastro che segue la curva ---------- */
   const n = stream.length - 1;
   const ribbon = sheet(
     n,
@@ -387,7 +354,6 @@ export function createLandscape(
           float wob = 0.07 * sin(vUv2.x * 90.0);
           float a = 1.0 - smoothstep(0.78 + wob, 0.9 + wob, side);
           vec3 c = mix(uMid, uShallow, smoothstep(0.2, 0.85, side));
-          // la corrente: fili chiari che scendono piano
           float run = sin(vUv2.x * 130.0 - uTime * 0.9 + sin(vUv2.y * 7.0) * 1.6);
           c = mix(c, uFoam, smoothstep(0.82, 0.98, run) * (1.0 - side) * 0.55);
           c = mix(c, uFoam, smoothstep(0.66 + wob, 0.8 + wob, side) * 0.5);
@@ -399,7 +365,6 @@ export function createLandscape(
   );
   group.add(brook);
 
-  /* ---------- nuvole ---------- */
   const o = new THREE.Object3D();
   const cloudMat = new THREE.ShaderMaterial({
     name: "nuvole",
@@ -432,7 +397,6 @@ export function createLandscape(
         const g = new THREE.SphereGeometry(r, 24, 16);
         g.translate(x, y, z);
         const p = g.getAttribute("position");
-        // pancia piatta e un po' irregolare
         for (let i = 0; i < p.count; i++)
           if (p.getY(i) < 0) p.setY(i, p.getY(i) * 0.28);
         return solid(g, () => [1, 1, 1]);
@@ -462,7 +426,6 @@ export function createLandscape(
       [2, 0.14, 0.1, 0.46],
     ]),
   ];
-  // [direzione, quota in gradi sull'orizzonte, distanza, misura, forma]
   const CLOUDS: [number, number, number, number, number][] = [
     [-26, 10.4, 150, 5.4, 0],
     [-9, 9.2, 185, 4.6, 1],
@@ -509,7 +472,6 @@ export function createLandscape(
   };
   placeClouds(0);
 
-  /* ---------- uccelli: uno stormo piccolo, ogni tanto ---------- */
   const FLOCK = 5;
   const wing = (side: number) =>
     sheet(
@@ -517,7 +479,6 @@ export function createLandscape(
       2,
       (u, v) => {
         const chord = 0.17 * (1 - u) ** 0.6 + 0.012;
-        // ala a gomito: avanti fino al polso, poi indietro
         const sweep = u < 0.45 ? u * 0.22 : 0.099 - (u - 0.45) * 0.42;
         return [
           side * (0.04 + u),
@@ -566,7 +527,7 @@ export function createLandscape(
   birds.frustumCulled = false;
   birds.visible = false;
   group.add(birds);
-  let flight = -7; // secondi: negativi = attesa del prossimo passaggio
+  let flight = -7;
   let way = 1;
   let count = 3;
   const CROSSING = 24;
@@ -574,7 +535,6 @@ export function createLandscape(
     const t = flight / CROSSING;
     const half = portrait ? 30 : 58;
     for (let i = 0; i < FLOCK; i++) {
-      // formazione sciolta: ognuno col suo ritmo
       const lag = i * 0.028 + (i % 2) * 0.012;
       const deg = (-half + 2 * half * (t * 1.16 - lag)) * way;
       const a = THREE.MathUtils.degToRad(deg);
@@ -589,7 +549,6 @@ export function createLandscape(
       o.scale.setScalar(i < count ? 0.92 - i * 0.05 : 0);
       o.updateMatrix();
       birds.setMatrixAt(i, o.matrix);
-      // qualche battito, poi planata
       const flap = smooth(-0.25, 0.35, Math.sin(time * 0.85 + i * 1.9));
       beat[i] = 0.16 + flap * 0.62 * Math.sin(time * 8.2 + i * 2.1);
     }

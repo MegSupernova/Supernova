@@ -22,24 +22,15 @@ import {
 } from "./gardenPlan";
 import { breathe, clay, disposeTree, instances } from "./kit";
 
-/*
- * Il giardino messo a dimora: prende il progetto (`gardenPlan.ts`: cosa, dove e perché) e
- * ne fa alberi, cespugli, rosmarini, tulipani, margherite, erbe da spiaggia.
- * Dentro a ogni gruppo il caso decide solo le piccole differenze. Tutto per istanze.
- */
-
 type Items = Parameters<typeof instances>[2];
 type V3 = [number, number, number];
 
 export interface Ground {
   height: (x: number, z: number) => number;
-  /** prato libero: né strada, né portale, né acqua */
   open: (x: number, z: number) => boolean;
-  /** distanza dal bagnasciuga: negativa a terra */
   coast: (x: number, z: number) => number;
 }
 
-/** Palla di una chioma: centro e raggi */
 interface Lobe {
   c: THREE.Vector3;
   r: THREE.Vector3;
@@ -58,7 +49,6 @@ const PETAL: Record<Petal, string[]> = {
   giallo: ["#ffe04d", "#ffd83a"],
 };
 const REED = ["#9ccb7a", "#7fbd84", "#b9d98a"];
-/** Chiome: ombra, mezzo, luce */
 const CANOPY: Record<TreeTone, [string, string, string]> = {
   foglia: ["#4d9078", "#7fbf83", "#cfe59a"],
   fresco: ["#5b9c74", "#9bcf7e", "#e6eea0"],
@@ -77,9 +67,8 @@ export async function createGarden(
   const rnd = random(21);
   const more = random(903);
   const around = (n: number) => (more() - 0.5) * 2 * n;
-  const shadows: Items = []; // ombre di contatto alla base
+  const shadows: Items = [];
   const contact = (x: number, z: number, r: number) => {
-    // segue la pendenza: un disco piatto la duna lo taglierebbe di netto
     const h = (dx: number, dz: number) => height(x + dx * r, z + dz * r);
     shadows.push({
       p: [x, Math.max(h(0, 0), (h(-1, 0) + h(1, 0)) / 2) + 0.035, z],
@@ -92,7 +81,6 @@ export async function createGarden(
     });
   };
 
-  /* ---------- fogliame: foglioline che rivestono chiome e cespugli ---------- */
   const leaves: { m: THREE.Matrix4; c: THREE.Color }[] = [];
   const DOWN = new THREE.Vector3(0, -1, 0);
   const cover = (
@@ -122,13 +110,11 @@ export async function createGarden(
       );
       const s0 = size * (lowPower ? 1.25 : 1);
       for (let i = 0; i < count; i++) {
-        // spirale di Fibonacci: copertura uniforme senza file
         const v = 1 - (2 * (i + 0.5)) / count;
         const a = i * 2.39996 + more() * 0.5;
         const h = Math.sqrt(1 - v * v);
         n.set(Math.cos(a) * h, v, Math.sin(a) * h);
         p.copy(n).multiply(r).add(c);
-        // dietro non si vede mai, e sotto resta l'ombra della chioma
         if (n.z < -0.45 || n.y < -0.8) continue;
         if (
           lobes.some(
@@ -138,7 +124,6 @@ export async function createGarden(
         )
           continue;
         n.divide(r).normalize();
-        // la punta scende lungo la chioma e si stacca un po'
         y.copy(DOWN)
           .addScaledVector(n, 0.5 + n.y)
           .add(q.set(around(0.4), around(0.25), around(0.4)))
@@ -166,7 +151,6 @@ export async function createGarden(
     }
   };
 
-  /* ---------- cespugli ---------- */
   const bushes: Items = [];
   const bush = (x: number, z: number, size: number, tint: string[]) => {
     const lobes: Lobe[] = [];
@@ -206,12 +190,10 @@ export async function createGarden(
   );
   group.add(bushMesh);
 
-  /* ---------- alberi: uno per uno ---------- */
   const wood: THREE.BufferGeometry[] = [];
   const crowns: THREE.BufferGeometry[] = [];
   const thickness = (r0: number, r1: number, t: number) =>
     mix(r0, r1, t ** 0.8);
-  /** `root`: quanto si allarga alla base (solo i tronchi, che escono da terra) */
   const limb = (
     points: THREE.Vector3[],
     r0: number,
@@ -252,7 +234,6 @@ export async function createGarden(
     );
     return curve;
   };
-  /** Chiome disegnate a mano: [x, y, z, raggio, schiacciamento] per ogni volume */
   const CROWN: Record<TreeKind, [number, number, number, number, number][]> = {
     tondo: [
       [0.1, 4.1, 0, 1.45, 0.88],
@@ -280,7 +261,6 @@ export async function createGarden(
       [0.75, 4.75, 0.05, 0.66, 0.92],
     ],
   };
-  // la base sta ben sotto terra: sulle colline il terreno disegnato è più grezzo di `height`
   const BRANCH: Record<TreeKind, V3[][]> = {
     tondo: [
       [
@@ -336,7 +316,6 @@ export async function createGarden(
   plan.trees.forEach(({ x, z, s, kind, tone }, i) => {
     const tint = CANOPY[tone];
     const y = height(x, z);
-    // ognuno girato e deformato a modo suo: nessuna silhouette ripetuta
     const turn = ((i * 1.7) % 0.9) - 0.45;
     const flip = i % 2 ? -1 : 1;
     const put = (px: number, py: number, pz: number): V3 => {
@@ -358,8 +337,6 @@ export async function createGarden(
         trunk = limb(points, r0, r1, bark, 0.75);
         continue;
       }
-      // il ramo nasce dentro il tronco, più sottile e nella sua direzione, poi se ne stacca:
-      // così la base resta nascosta e l'attacco è una biforcazione, non un tubo appoggiato
       let from = 0;
       let near = Number.POSITIVE_INFINITY;
       for (let t = 0; t <= 1; t += 0.02) {
@@ -421,30 +398,26 @@ export async function createGarden(
   leafMesh.receiveShadow = true;
   group.add(leafMesh);
 
-  /* ---------- fiori e foglie, a gruppi ---------- */
   await breathe();
   const tulipsA: Items = [];
   const tulipsB: Items = [];
   const daisies: Items = [];
   const strap: Items = [];
   const taken = footprints(plan);
-  // il centro resta libero (qui atterra il pupo) e nessun fiore spunta dentro a una pianta
   const free = (x: number, z: number, lawn = 2.7) =>
     open(x, z) &&
     coast(x, z) < -5.2 &&
     Math.hypot(x, z) > lawn &&
     !taken.some((t) => Math.hypot(x - t.x, z - t.z) < t.r + 0.08);
 
-  // maglia a quinconce, ogni fiore un po' fuori posto: uniforme, ma non in fila
   const { gap, tulips, x: across, z: deep } = plan.meadow;
   const petals = Object.values(PETAL).flat();
-  let share = 0; // sale a ogni fiore: i tulipani escono a distanza regolare, mai a chiazze
+  let share = 0;
   for (let row = 0, z = deep[0]; z < deep[1]; row++, z += gap * 0.866)
     for (let x = across[0] + (row % 2) * gap * 0.5; x < across[1]; x += gap) {
       const px = x + around(gap * 0.2);
       const pz = z + around(gap * 0.2);
       if (!free(px, pz, 2.1)) continue;
-      // si fermano dove l'erba comincia a sfumare (vedi `edge` in GrassSystem)
       if (Math.hypot(px, pz + 4) > 13.6 + more() * 1.2) continue;
       share += tulips + around(0.3);
       const y = height(px, pz);
@@ -468,7 +441,6 @@ export async function createGarden(
       });
     }
 
-  /** Ciuffo di foglie: le interne più dritte, le esterne ricadono */
   const tuft = (
     to: Items,
     x: number,
@@ -493,7 +465,6 @@ export async function createGarden(
     contact(x, z, size * 0.85);
   };
 
-  /* rosmarini: ogni pianta girata e proporzionata a modo suo */
   const rosemaries: Items = plan.rosemary.map(([x, z, size], i) => {
     contact(x, z, size * 0.95);
     return {
@@ -503,7 +474,6 @@ export async function createGarden(
     };
   });
 
-  // sul ruscello e sulla duna: canne ed erbe da spiaggia
   for (let i = 0; i < (portrait ? 9 : 15); i++) {
     const z = mix(portrait ? -2 : 0, -24, i / 14);
     for (let x = portrait ? 4 : 7; x < 20; x += 0.25) {
@@ -544,15 +514,12 @@ export async function createGarden(
     group.add(m);
   }
 
-  /* ---------- sassi levigati sulla riva ---------- */
   const pebbles: Items = [];
   for (let i = 0; i < (portrait ? 26 : 46); i++) {
     const z = 2 - more() * 26;
     const k = -2.8 + more() * 3.1;
-    // si cerca la x che sta a quella distanza dall'acqua
     let x = 20;
     while (coast(x, z) > k && x > 0) x -= 0.1;
-    // solo sassolini: i più grandi sembravano oggetti dimenticati sulla sabbia
     const s = 0.07 + more() ** 3 * 0.09;
     pebbles.push({
       p: [x, height(x, z) + s * 0.14, z],
@@ -569,7 +536,6 @@ export async function createGarden(
   pebbleMesh.name = "sassi";
   group.add(pebbleMesh);
 
-  /* ---------- ombre di contatto ---------- */
   const disc = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   const contactMesh = instances(
     disc,

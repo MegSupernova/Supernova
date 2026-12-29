@@ -1,0 +1,78 @@
+---
+import Button from "../components/Button/Button.astro";
+import Sticker from "../components/Sticker/Sticker.astro";
+import Layout from "../layouts/Layout.astro";
+import { to } from "../scripts/paths";
+---
+
+<Layout title="Pagina non trovata - Meg Supernova" noindex>
+  <div class="NotFound">
+    <h1 class="NotFound__Title">404</h1>
+    <div class="NotFound__Code" aria-hidden="true">4<Sticker mood="curioso" class="NotFound__Zero" />4</div>
+    <p class="t-lead NotFound__Text">
+      La pagina che stai cercando non esiste, ma non preoccuparti puoi sempre tornare sui tuoi passi
+    </p>
+    <Button class="NotFound__Back" label="Torna sul prato" variant="Lilac" back href={to("/?vai=prato")} />
+  </div>
+</Layout>
+
+<style lang="scss" is:global>
+  body:has(.NotFound) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100svh;
+
+    main {
+      flex: 1;
+      display: grid;
+    }
+  }
+
+  .NotFound {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    padding: 6rem var(--space-page) 3.5rem;
+    text-align: center;
+
+    &__Title {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    &__Code {
+      display: flex;
+      align-items: center;
+      font-family: var(--ff-display);
+      font-size: clamp(7rem, min(38vw, 48svh), 26rem);
+      font-weight: var(--fw-black);
+      line-height: 0.86;
+    }
+
+    &__Zero {
+      --size: 0.98em;
+
+      flex-shrink: 0;
+      margin-inline: -0.055em -0.08em;
+    }
+
+    &__Text {
+      max-width: 34rem;
+      margin-top: 1rem;
+      text-wrap: balance;
+    }
+
+    &__Back {
+      margin-top: 2.75rem;
+
+      .Button__Label {
+        opacity: 1;
+        rotate: 0deg;
+      }
+    }
+  }
+</style>

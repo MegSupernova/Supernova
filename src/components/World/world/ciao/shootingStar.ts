@@ -1,10 +1,6 @@
 import * as THREE from "three";
 
-/*
- * La stella cadente nel quadro della Via Lattea: un velo trasparente davanti alla tela, grande
- * quanto lei, così la scia non esce dalla cornice. Attraversa il cielo di traverso al nastro.
- */
-const LASTS = 1.15; // secondi
+const LASTS = 1.15;
 
 export function createShootingStar(w: number, h: number) {
   const uniforms = {
@@ -34,7 +30,7 @@ export function createShootingStar(w: number, h: number) {
           vec2 b = vec2(0.9, 0.2) * uSize;
           vec2 dir = normalize(b - a);
           vec2 d = p - mix(a, b, uT);
-          float behind = -dot(d, dir) / uSize.x; // quanto sta dietro alla testa
+          float behind = -dot(d, dir) / uSize.x;
           float off = abs(dot(d, vec2(-dir.y, dir.x))) / uSize.x;
           float len = 0.36 * smoothstep(0.0, 0.3, uT);
           float k = clamp(1.0 - behind / max(len, 0.001), 0.0, 1.0) * step(0.0, behind);
@@ -51,7 +47,6 @@ export function createShootingStar(w: number, h: number) {
   let from = -1e9;
   return {
     veil,
-    /** Parte; se una sta già passando, si lascia finire */
     go() {
       if (performance.now() - from > LASTS * 1000) from = performance.now();
     },

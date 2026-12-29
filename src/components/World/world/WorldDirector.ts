@@ -34,22 +34,8 @@ import { createScrollDoor, type ScrollPlace, SLACK } from "./ScrollDoor";
 import { photograph } from "./studio/outlook";
 import { WorldPath } from "./WorldPath";
 
-/*
- * Regia del mondo: mette insieme prato, portali, stanze, pupo e camera.
- *
- * Continuità con la caduta: stesso renderer, stessa scena, stesso pupo. Appena si lascia la
- * hero la tela, che era il riquadro del pupo, si allarga a tutto lo schermo. Il prato è già
- * nella sezione d'arrivo, inquadrato come sarà all'atterraggio; il pupo cade sopra, con la
- * proiezione del suo riquadro. Stesso punto di vista per tutti e due, quindi la profondità
- * è comune e a terra le due proiezioni coincidono. I portali sono già lì: a terra arretra solo
- * la camera.
- *
- * Origine mobile: il pupo resta sempre in x = z = 0 e il mondo gli scorre intorno (le sue
- * luci, il pelo, lo sguardo e il contatto a terra sono scritti per stare lì).
- */
-
-const INTRO = 3; // secondi: la camera arretra, poi si sceglie una porta
-const GROW = 2.3; // secondi: i portali che salgono, solo se arrivano a pupo già atterrato
+const INTRO = 3;
+const GROW = 2.3;
 
 type Rooms = Record<Destination, Room>;
 
@@ -58,18 +44,11 @@ export function createWorldDirector(
   layer: HTMLElement,
   ui: HTMLElement,
 ): PupoDirector & {
-  /** il prato c'è: da qui il pupo può cadere */
   meadow: Promise<void>;
-  /** costruisce portali e stanze, pronti da disegnare */
   openPortals: () => Promise<void>;
   go: (d: Destination) => void;
-  /** dal menu: subito nella stanza, senza passare dal prato */
-  /** `below`: al piano di sotto, solo arrivando da un'altra pagina */
   goStraight: (d: Destination, below?: boolean) => void;
-  /** già dentro la stanza, senza caduta né viaggio (ricarica in sviluppo) */
   reopen: (d: Destination) => void;
-  /** Si va alla hero: chiude il pannello aperto e ferma tutto il resto finché la pagina non
-   *  è tornata in cima (`pupo:home`). La promessa si compie a pannello chiuso */
   close: () => Promise<void>;
   debug: () => unknown;
 } {
@@ -78,22 +57,20 @@ export function createWorldDirector(
   const homeNext = canvas.nextSibling;
   const still = () => stage.reducedMotion.matches;
 
-  /* ---------- costruzione ---------- */
   let layout: WorldLayout = layoutFor(layer.clientWidth / layer.clientHeight);
   let paths = {} as Record<Destination, WorldPath>;
   let specs = {} as Record<Destination, RoomSpec>;
   let env: Environment;
   let portals: PortalSystem | null = null;
   let rooms: Rooms | null = null;
-  camera.far = 360; // il panorama arriva lontano
-  const world = new THREE.Group(); // prato e portali, dentro la scena del pupo
-  let planted = false; // il prato c'è
-  let ready = false; // portali e stanze ci sono
+  camera.far = 360;
+  const world = new THREE.Group();
+  let planted = false;
+  let ready = false;
   let wantPortals = false;
   let building = 0;
-  let raising = 0; // la costruzione che sta alzando porte e stanze
+  let raising = 0;
 
-  /** Strade, prato e panorama per una disposizione (schermo largo o alto) */
   const makeGround = async (next: WorldLayout) => {
     const { portrait } = next;
     const specs = {
@@ -105,7 +82,6 @@ export function createWorldDirector(
     for (const d of DESTINATIONS)
       paths[d] = new WorldPath(d, next.portals[d], specs[d].stop);
     const env = await createEnvironment(paths, lowPower);
-    // forme e movimenti restano quelli del prato: qui prendono i colori dell'acquerello
     await breathe();
     paintBackdrop(env, portrait ? 0.5 : 2);
     await breathe();
@@ -113,8 +89,6 @@ export function createWorldDirector(
     paintMeadow(env.group, env.breeze);
     return { specs, paths, env };
   };
-  /** Portali e stanze, a pezzi: la pagina resta fluida mentre si costruiscono.
-   *  null se nel frattempo non servono più */
   const makePortals = async (
     next: WorldLayout,
     ground: Environment,
@@ -136,7 +110,6 @@ export function createWorldDirector(
       ciao: () =>
         createRoomCiao(place.ciao, back("ciao"), tex, lowPower, portrait),
       lavori: async () => {
-        // dalla finestra si vede il paesaggio che c'è fuori
         setShadow(1);
         const photo = photograph(renderer, scene, ground.group);
         if (!active) setShadow(0);
@@ -170,7 +143,6 @@ export function createWorldDirector(
       if (stale()) return drop();
       list[d] = await make[d]();
     }
-    // shader compilati in parallelo prima di mostrare qualcosa
     await Promise.all([
       renderer.compileAsync(made.group, camera, scene).catch(() => {}),
       ...DESTINATIONS.map((d) =>
@@ -178,10 +150,14 @@ export function createWorldDirector(
       ),
       keyPad?.compile(renderer).catch(() => {}),
     ]);
+    relight(list); // il contesto può essersi perso e ritrovato durante la costruzione
     return stale() ? drop() : { portals: made, rooms: list, drop };
   };
 
-  /** Solo il prato: sta nel caricamento iniziale, perché il pupo ci cade sopra */
+  const relight = (rooms: Rooms) => {
+    for (const d of DESTINATIONS) rooms[d].relight(scene.environment);
+  };
+
   async function plant() {
     const id = ++building;
     layout = layoutFor(layer.clientWidth / layer.clientHeight);
@@ -190,7 +166,6 @@ export function createWorldDirector(
     ({ specs, paths, env } = ground);
     world.add(env.group);
     scene.add(world);
-    // shader e texture pronti prima della caduta: nessuno scatto alla partenza
     world.visible = true;
     const job = renderer.compileAsync(scene, camera).catch(() => {});
     world.visible = active;
@@ -219,8 +194,6 @@ export function createWorldDirector(
     ready = true;
     stage.invalidate();
   }
-  /** Geometrie, texture e ombre arrivano alla scheda grafica al primo disegno: si fa adesso, un
-   *  pezzo per volta, o la caduta comincerebbe con uno scatto */
   async function warmUp(rooms: Rooms) {
     if (active) return;
     const draw = (what: THREE.Scene, shadows: number) => {
@@ -234,7 +207,6 @@ export function createWorldDirector(
       world.visible = what === scene;
       renderer.render(what, camera);
       for (const o of culled) o.frustumCulled = true;
-      // quello che si vede resta la hero
       world.visible = false;
       setShadow(0);
       renderer.render(scene, camera);
@@ -246,8 +218,6 @@ export function createWorldDirector(
     }
   }
 
-  /** Telefono ruotato, finestra da larga ad alta: il mondo nuovo si prepara da parte e prende
-   *  il posto del vecchio in un colpo, solo a finestra ferma e col pupo sul prato */
   let relayTimer = 0;
   let relaying = false;
   const checkLayout = () => {
@@ -258,14 +228,12 @@ export function createWorldDirector(
     if (!planted) return;
     const next = layoutFor(layer.clientWidth / layer.clientHeight);
     if (next === layout) {
-      // è tornata com'era: quello che si stava preparando non serve
       if (relaying) building++;
       relaying = false;
-      // se le porte stanno già salendo si lasciano finire: ricominciare vuol dire farle due volte
       if (wantPortals && !ready && raising !== building) build();
       return;
     }
-    if (hero.dest) return; // ci ripensa al ritorno (onHome)
+    if (hero.dest) return;
     const id = ++building;
     relaying = true;
     const ground = await makeGround(next);
@@ -302,9 +270,8 @@ export function createWorldDirector(
     rooms = null;
   }
 
-  /* ---------- pupo, camera, scelta ---------- */
   const cam = createCameraController(() => layout);
-  let wanted: Destination | null = null; // scelta fatta prima che il mondo sia pronto
+  let wanted: Destination | null = null;
   const hero = createCharacterController(
     () => paths,
     () => specs,
@@ -328,7 +295,6 @@ export function createWorldDirector(
     },
   );
   let leftFrom: Destination | null = null;
-  /** Fuori da ogni stanza */
   function left(d: Destination | null) {
     works.reset();
     nav.leave(d);
@@ -337,14 +303,11 @@ export function createWorldDirector(
   const sheet = ui.querySelector<HTMLElement>('[data-world-panel="contatti"]');
 
   const back = createBackButton(ui, still);
-  /** Nella stanza: compaiono i testi e il bottone per tornare, dal lato da cui si arriva */
   function arrived(d: Destination, side: Side = 1, quick = false) {
     if (d === "lavori") works.prepare();
     nav.arrived(d, quick);
     if (!under.open) back.show(side, d === "ciao");
   }
-  /** Da ciao! a sotto casa, dallo studio al portfolio, e ritorno. In ciao! il bottone sale con la
-   *  stanza e con lei ridiscende; ai lavori resta, perché lì serve anche dai progetti */
   const goUnder = (on: boolean) => {
     if (hero.dest === "lavori") return works.toggle(on);
     if (on === under.open) return;
@@ -354,7 +317,6 @@ export function createWorldDirector(
   };
 
   const driving = () => hero.mode === "driving";
-  /** in viaggio da solo o in una stanza */
   const away = () => hero.mode !== "meadow" && !driving();
   const nav = createPortalNavigation(ui, {
     onSelect(d) {
@@ -366,8 +328,8 @@ export function createWorldDirector(
     onConfirm: (d) => confirm(d),
     onBack() {
       if (works.page) works.back();
-      // il secondo clic di un doppio clic cade sul bottone del prato, appena comparso
-      else if (!works.moving) goHome();
+      else if (works.moving) works.forget();
+      else goHome();
     },
     onStep(down, { repeat, page }) {
       if (!place()) return;
@@ -375,7 +337,6 @@ export function createWorldDirector(
         if (!repeat) step(down);
         return;
       }
-      // prima si scorre il testo, se ce n'è ancora
       const text = readable() ?? sheet;
       const left = text
         ? down
@@ -405,7 +366,6 @@ export function createWorldDirector(
   });
 
   const under = createUnderHouse(layer, ui, still, () => stage.invalidate());
-  /** i progetti, sotto allo studio */
   const works = createWorks(
     layer.parentElement as HTMLElement,
     ui.querySelector("[data-works]") as HTMLElement,
@@ -415,16 +375,12 @@ export function createWorldDirector(
       onDraw: () => stage.invalidate(),
     },
   );
-  /** Sotto a due stanze c'è ancora qualcosa da leggere: si arriva scorrendo */
   const BELOW: Partial<Record<Destination, typeof under | typeof works>> = {
     ciao: under,
     lavori: works,
   };
-  /** il piano di sotto aperto adesso */
   const lower = () => (under.open ? under : works.open ? works : null);
-  /** il testo a tutto schermo che si sta leggendo */
   const readable = () => lower()?.scroll ?? null;
-  /** gli oggetti di ciao! e dello studio che rispondono al clic, con le loro modaline */
   const things = createThings(ui, {
     onMove: () => stage.invalidate(),
     room: () => (hero.dest && rooms?.[hero.dest]) || null,
@@ -441,7 +397,7 @@ export function createWorldDirector(
     onPortfolio: () => goUnder(true),
     still,
   });
-  let sliding = false; // si sta scendendo da una stanza a un'altra
+  let sliding = false;
 
   const place = (): ScrollPlace => {
     if (!active || wanted || closing || sliding || things.open) return null;
@@ -450,9 +406,7 @@ export function createWorldDirector(
     const settled = Math.abs(layer.getBoundingClientRect().top) < 4;
     return hero.mode === "meadow" && settled && intro > 0.75 ? "meadow" : null;
   };
-  /** Le stanze da cui si è scesi scorrendo: in su si ripassa di lì, poi si torna sul prato */
   let trail: { d: Destination; under: boolean }[] = [];
-  /** Lo scroll prosegue: prato, studio, progetti, contatti, ciao!, sotto casa, studio… */
   const step = (down: boolean) => {
     const at = place();
     if (at === "meadow" && down) {
@@ -469,9 +423,7 @@ export function createWorldDirector(
     if (!down) {
       const before = BEFORE[here];
       const last =
-        trail.pop() ??
-        // prima di Contatti c'è la fine dei progetti
-        (before && { d: before, under: before === "lavori" });
+        trail.pop() ?? (before && { d: before, under: before === "lavori" });
       if (last) slideTo(last.d, last);
       else goHome();
     } else if (at === "room" && BELOW[here]) goUnder(true);
@@ -490,9 +442,6 @@ export function createWorldDirector(
     strict: still,
   });
 
-  /** La stanza che c'è scorre via verso l'alto, quella sotto arriva e il pupo ci cade dentro.
-   *  Risalendo (`last`) è il contrario, e il pupo è già al suo posto; `last.under`: si torna
-   *  al piano di sotto (sotto casa, i progetti). La tela è una sola: della stanza lasciata resta un fermo immagine */
   async function slideTo(
     d: Destination,
     last?: { under: boolean },
@@ -524,7 +473,7 @@ export function createWorldDirector(
     const coming = last?.under ? BELOW[d] : undefined;
     if (leaving) gone.push(leaving.panel);
     else {
-      render(); // il disegno va copiato nello stesso istante
+      render();
       shot = document.createElement("canvas");
       shot.width = canvas.width;
       shot.height = canvas.height;
@@ -564,7 +513,6 @@ export function createWorldDirector(
     shot?.remove();
     root?.classList.remove("is-sliding");
     sliding = false;
-    // nel frattempo si può essere tornati alla hero, o ripartiti
     if (hero.dest === d && !closing) {
       change.done();
       arrived(d, from, quick);
@@ -572,14 +520,12 @@ export function createWorldDirector(
     goAfter();
   }
 
-  /** Scelta la stanza in cui si è già: da sotto si risale, da un progetto si torna all'elenco */
   const backUp = () => {
+    works.forget();
     if (works.page) works.back();
     else if (!works.moving) goUnder(false);
   };
-  /** Dal menu: dritti alla stanza. Dal prato o da un'altra stanza la nuova sale da sotto; dalla
-   *  hero la pagina sfuma e si riapre già lì, col pupo che ci cade dentro */
-  let after: Destination | null = null; // scelta mentre si stava già andando altrove
+  let after: Destination | null = null;
   const goAfter = () => {
     const then = after;
     after = null;
@@ -594,6 +540,7 @@ export function createWorldDirector(
       after = d;
       return;
     }
+    after = null;
     if (hero.dest === d && hero.mode === "inside") {
       backUp();
       return;
@@ -601,7 +548,7 @@ export function createWorldDirector(
     wanted = null;
     trail = [];
     if (active && ready && touched && keep > 0.9) {
-      if (hero.mode === "rolling" && hero.dest === d) return; // ci sta già entrando
+      if (hero.mode === "rolling" && hero.dest === d) return;
       intro = 1;
       lock();
       slideTo(d, undefined, true);
@@ -615,7 +562,6 @@ export function createWorldDirector(
     });
     veil.finished.then(() => jumpTo(d, true, below)).catch(() => {});
   }
-  /** La stanza è pronta sotto alla dissolvenza: si riappare */
   function unveil() {
     if (!veil || !page) return;
     const old = veil;
@@ -651,7 +597,6 @@ export function createWorldDirector(
     else document.documentElement.classList.remove("is-scroll-locked");
   };
 
-  /** Dissolvenza al posto del viaggio, con prefers-reduced-motion */
   const cut = (change: () => void) => {
     layer.classList.add("is-cutting");
     window.setTimeout(() => {
@@ -664,13 +609,12 @@ export function createWorldDirector(
     }, 220);
   };
 
-  let closing = false; // si sta andando alla hero: niente altri viaggi
-  let dead = false; // il mondo è stato smontato: i viaggi a metà non toccano più la pagina
+  let closing = false;
+  let dead = false;
 
   function confirm(d: Destination) {
     if (closing) return;
     if (!active || intro < 0.75 || keep < 0.9) {
-      // dal menu, o prima che i portali siano arrivati: si scende e si parte appena pronti
       wanted = d;
       toMeadow();
       return;
@@ -681,7 +625,6 @@ export function createWorldDirector(
       return;
     }
     if (driving() && hero.dest === d) {
-      // era già per strada: da qui prosegue da solo
       leftFrom = d;
       lock();
       nav.enter(d);
@@ -726,15 +669,13 @@ export function createWorldDirector(
     } else hero.leave();
     stage.invalidate();
   }
-  /** La stessa discesa che parte con lo scroll: la pagina la muove la caduta */
   function toMeadow() {
     window.dispatchEvent(new CustomEvent("pupo:drop"));
   }
 
-  /** Direttamente dentro una stanza: dal menu (il pupo ci cade), o ricaricando in sviluppo */
   let jump: Destination | null = null;
   let falling = false;
-  let deeper = false; // al piano di sotto
+  let deeper = false;
   function jumpTo(d: Destination, fall: boolean, below = false) {
     jump = d;
     falling = fall;
@@ -760,15 +701,14 @@ export function createWorldDirector(
     unveil();
   };
 
-  /* ---------- la tela: dal riquadro del pupo a tutta la sezione, e ritorno ---------- */
   let active = false;
-  let touched = false; // il pupo ha toccato il prato
-  let intro = 0; // 0..1 nel tempo
-  let grown = 0; // 0..1: i portali usciti dalla terra
-  let keep = 0; // 0..1 con lo scroll: 1 sulla sezione, 0 quando si torna su
+  let touched = false;
+  let intro = 0;
+  let grown = 0;
+  let keep = 0;
   let W = 1;
   let H = 1;
-  let view = 1; // altezza della tela: tutto lo schermo, anche con la barra del browser chiusa
+  let view = 1;
 
   let seenW = 0;
   const resize = () => {
@@ -779,7 +719,6 @@ export function createWorldDirector(
     canvas.style.height = `${view}px`;
     layer.parentElement?.style.setProperty("--world-h", `${H}px`);
     renderer.setSize(W, view, false);
-    // in una stanza la pagina è ferma: resta sulla sezione anche se la finestra cambia misura
     const off = locked && land ? land.getBoundingClientRect().top : 0;
     if (Math.abs(off) > 0.5) window.scrollTo(0, window.scrollY + off);
     checkLayout();
@@ -792,7 +731,6 @@ export function createWorldDirector(
     resize();
     world.visible = true;
   };
-  /** Il cielo azzurro (CSS, dietro la tela) si apre insieme alla camera */
   const land = layer.closest<HTMLElement>(".Landing");
   let skyWas = "";
   const setSky = (k: number) => {
@@ -814,7 +752,7 @@ export function createWorldDirector(
     intro = grown = 0;
     if (hero.dest) {
       hero.place(null);
-      shades.wear(0); // da qui in poi il pupo lo disegna la hero
+      shades.wear(0);
       cam.snap(0);
       back.hide(1);
       left(null);
@@ -836,7 +774,6 @@ export function createWorldDirector(
     stage.fit();
   };
 
-  /** Ombre: nella hero coprono solo il pupo, sul prato anche i portali */
   const keyDir = lighting.key.position.clone();
   const setShadow = (k: number) => {
     const { key } = lighting;
@@ -853,7 +790,6 @@ export function createWorldDirector(
     c.updateProjectionMatrix();
   };
 
-  /* ---------- stencil del pupo: dentro una stanza si vede solo attraverso l'apertura ---------- */
   const shades = createSunglasses(stage.model.eyes);
   stage.model.head.add(shades.group);
   const pupoMats = new Set<THREE.Material>(shades.materials);
@@ -870,10 +806,8 @@ export function createWorldDirector(
     }
   };
 
-  /* ---------- mouse sui portali ---------- */
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
-  /** Il raggio sotto al mouse; falso se c'è davanti il pupo: si accarezza lui */
   const throwRay = (e: MouseEvent) => {
     const r = canvas.getBoundingClientRect();
     ndc.set(
@@ -895,7 +829,13 @@ export function createWorldDirector(
     return null;
   };
   const pupoCenter = new THREE.Vector3();
-  let touching: string | null = null; // l'oggetto sotto al mouse
+  let touching: string | null = null;
+  const touch = (thing: string | null) => {
+    if (thing === touching) return;
+    if (touching) things.leave(touching);
+    if (thing) things.brush(thing);
+    touching = thing;
+  };
   let byMouse = false;
   const onDown = (e: PointerEvent) => {
     byMouse = e.pointerType === "mouse";
@@ -906,14 +846,12 @@ export function createWorldDirector(
     nav.hover(d);
     const thing = thingAt(e);
     canvas.style.cursor =
-      d || (thing && !things.isPlant(thing)) ? "pointer" : "";
-    if (thing && thing !== touching) things.brush(thing);
-    touching = thing;
+      d || (thing && !things.byHover(thing)) ? "pointer" : "";
+    touch(thing);
   };
   const onClick = (e: MouseEvent) => {
     const thing = thingAt(e);
-    // col mouse le piante hanno già risposto al passaggio
-    if (thing && things.isPlant(thing) && byMouse) return;
+    if (thing && things.byHover(thing) && byMouse) return;
     if (thing) {
       playClick();
       things.use(thing);
@@ -921,26 +859,23 @@ export function createWorldDirector(
     }
     const d = portalAt(e);
     if (!d) return;
-    playClick(); // le porte 3D non sono elementi della pagina: il tic si chiede qui
+    playClick();
     confirm(d);
   };
   const onLeave = () => {
     nav.hover(null);
-    touching = null;
+    touch(null);
   };
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("click", onClick);
   canvas.addEventListener("pointerleave", onLeave);
-  // la hero è tornata: si lascia la sezione subito, il disegno potrebbe essere fermo
   window.addEventListener("pupo:home", exit);
-  // in pausa il disegno si ferma: un tasto (le frecce che guidano il pupo) lo risveglia
   const onKey = () => {
     if (active) stage.invalidate();
   };
   window.addEventListener("keydown", onKey);
 
-  /* ---------- ogni frame ---------- */
   let time = 0;
   let floorY = -1.06;
   const from = {
@@ -949,7 +884,7 @@ export function createWorldDirector(
   };
   const pos = new THREE.Vector3();
   const target = new THREE.Vector3();
-  const TAN = Math.tan(THREE.MathUtils.degToRad(13)); // metà del campo della hero (26°)
+  const TAN = Math.tan(THREE.MathUtils.degToRad(13));
   const wind = new THREE.Vector3();
   const pose: PupoPose = {
     quaternion: hero.rolling.pose.quaternion,
@@ -961,7 +896,6 @@ export function createWorldDirector(
     wind,
   };
   const corner = new THREE.Vector3();
-  /** focale e centro ottico, in px della tela */
   interface Lens {
     f: number;
     x: number;
@@ -969,8 +903,8 @@ export function createWorldDirector(
   }
   const lens: Lens = { f: 1, x: 0, y: 0 };
   const air: Lens = { f: 1, x: 0, y: 0 };
-  let split = false; // prato e pupo con due proiezioni (in aria)
-  let gap = 0; // altezza da terra, in raggi del corpo
+  let split = false;
+  let gap = 0;
   const aim = ({ f, x, y }: Lens) => {
     const full = 2 * f * TAN;
     camera.aspect = 1;
@@ -978,23 +912,18 @@ export function createWorldDirector(
     camera.updateMatrixWorld();
   };
 
-  /** Contatti: il pannello copre la parte bassa (schermi alti) o il lato destro. Il pupo resta
-   *  tutto nello spazio libero, anche ruotando il telefono: se serve la scena rimpicciolisce
-   *  e si sposta */
   let sheetW = 0;
   let sheetH = 0;
   const clearSheet = () => {
     if (hero.dest !== "contatti" || !cam.inRoom) return;
-    // mentre si esce il pannello può essere già nascosto: vale l'ultima misura
     sheetW = sheet?.offsetWidth || sheetW;
     sheetH = sheet?.offsetHeight || sheetH;
     const below = sheetW > W * 0.9;
     const k = smooth(0, 1, cam.inRoom);
-    // col pelo; sulla sdraio lo spazio è quello di tutti e due
     const BODY = THREE.MathUtils.lerp(1.15, 1.4, hero.sit);
     const WIDE = THREE.MathUtils.lerp(1.15, 1.95, hero.sit);
-    const top = H * 0.1; // sotto la navbar
-    const bottom = below ? H - sheetH - H * 0.045 : H; // aria per l'ombra
+    const top = H * 0.1;
+    const bottom = below ? H - sheetH - H * 0.045 : H;
     const right = below ? W : W - sheetW;
     if (Math.min(bottom - top, right) < 60) return;
     const far = camera.position.length();
@@ -1012,11 +941,9 @@ export function createWorldDirector(
     const y = ((1 - corner.y) / 2) * view;
     const low = y + r - bottom;
     if (low > 0) lens.y -= low * k;
-    // fuori dal suo spazio: si rimette al centro
     if (x - wide < 0 || x + wide > right) lens.x += (right / 2 - x) * k;
   };
 
-  /** Bottoni HTML sopra le aperture 3D */
   const placeButtons = (portals: PortalSystem, lift: number) => {
     for (const d of DESTINATIONS) {
       const { group, door } = portals.portals[d];
@@ -1038,7 +965,6 @@ export function createWorldDirector(
           y0 = Math.min(y0, py);
           y1 = Math.max(y1, py);
         }
-      // mai più piccoli di 44 px: si toccano bene anche da lontano
       const w = Math.max(44, x1 - x0);
       const h = Math.max(44, y1 - y0);
       const st = nav.buttons[d].style;
@@ -1051,14 +977,12 @@ export function createWorldDirector(
   const update = (dt: number, fall: FallState | null): PupoPose | null => {
     const top = layer.getBoundingClientRect().top;
     const vh = window.innerHeight;
-    // la hero ferma in cima: il pupo sta nel suo riquadro, il prato non si vede
     if (!planted || !fall || (fall.home && window.scrollY <= 2)) {
       exit();
       return null;
     }
     if (!active) enter();
     const landed = fall.phase === "LANDED" || fall.phase === "SETTLING";
-    // resta vero durante i rimbalzi, fino a quando si torna nella hero
     if (landed || fall.phase === "IMPACT" || fall.phase === "COMPRESSION")
       touched = true;
     else if (fall.phase === "IDLE" || fall.phase === "RETURN") touched = false;
@@ -1069,7 +993,6 @@ export function createWorldDirector(
         ? 1
         : 0
       : smooth(0.46 * vh, 0.04 * vh, top);
-    // quasi in cima: se la pagina si sposta mentre si è in una stanza si torna al prato
     if (hero.dest && top > 0.3 * vh) {
       hero.place(null);
       cam.snap(0);
@@ -1081,22 +1004,16 @@ export function createWorldDirector(
     else intro = still() ? 1 : Math.min(1, intro + dt / INTRO);
     if (jump && ready && landed && keep > 0.9) openJump();
     const t = intro * INTRO;
-    // atterrando si trova già tutto al suo posto; chi arriva tardi sale dalla terra
     if (!ready) grown = 0;
     else grown = still() || !touched ? 1 : Math.min(1, grown + dt / GROW);
-    // movimento ridotto: la camera non si muove
     const pull = still() ? 1 : easeInOut(Math.min(1, t / 2.6)) * keep;
     setSky(pull);
-    // il mare parte quando il pupo tocca il prato (al primo rimbalzo), più lontano nelle stanze.
-    // In ciao! continua com'è sul prato
-    const indoors = hero.dest === "ciao" ? cam.inRoom : 0;
     const near = touched ? keep : 0;
-    setAmbience(near * (1 - 0.6 * (cam.inRoom - indoors)), near * indoors);
+    setAmbience(near * (1 - 0.6 * cam.inRoom));
     if (!still() && (intro < 1 || hero.dest)) stage.invalidate();
 
     const open = intro > 0.75 && keep > 0.9;
     ui.classList.toggle("is-open", open);
-    // per strada con le frecce e si torna su con la pagina: rotola a casa
     if (driving() && top > 0.03 * vh) hero.leave();
     if (!still()) hero.steer(open && !wanted ? nav.push : null);
     if (open && wanted && !hero.dest) {
@@ -1105,7 +1022,6 @@ export function createWorldDirector(
       confirm(w);
     }
 
-    /* pupo */
     hero.update(dt);
     const p = hero.position();
     floorY = fall.land.floor;
@@ -1116,8 +1032,7 @@ export function createWorldDirector(
     const box = home.getBoundingClientRect();
     const own = layer.getBoundingClientRect();
     const land = fall.land;
-    const landY = land.y - window.scrollY - own.top; // nella sezione
-    // si sta assestando: l'ultimo rimbalzo (un paio di pixel) lo fa il corpo, non la camera
+    const landY = land.y - window.scrollY - own.top;
     pose.hop =
       hero.rolling.pose.hop +
       hero.lift +
@@ -1125,17 +1040,14 @@ export function createWorldDirector(
     shades.wear(hero.shades);
     pose.stretch = hero.rolling.pose.stretch;
     pose.moving = hero.busy;
-    // quanto è girato rispetto a chi guarda: oltre un po' non può più guardarti
     pose.turned = Math.min(1, Math.abs(Math.sin(hero.yaw / 2)) * 1.6);
     pose.gaze.set(0, selected && !hero.dest ? 0.1 : 0.02);
     const path = hero.dest ? paths[hero.dest] : null;
     const heading = path ? path.at(hero.s).heading : 0;
-    // aria contraria al movimento: il pelo resta indietro
     wind
       .set(-Math.sin(heading), 0.1, -Math.cos(heading))
       .multiplyScalar(hero.v * 0.13);
 
-    /* camera: dalla posa della caduta a quella del mondo */
     stage.placeCamera(true);
     from.pos.copy(camera.position);
     from.target.copy(stage.target);
@@ -1149,7 +1061,6 @@ export function createWorldDirector(
       aspect: W / H,
       still: still(),
     });
-    // lo schermo è già tutto nella stanza: il pannello entra mentre il pupo si ferma
     if (
       path &&
       !closing &&
@@ -1164,12 +1075,9 @@ export function createWorldDirector(
     target.lerpVectors(from.target, target, pull);
     camera.position.copy(pos);
     camera.lookAt(target);
-    // la tela segue la pagina, ma parte dal bordo alto dello schermo se la sezione è più giù
     const lift = Math.max(0, own.top);
     canvas.style.transform = `translateY(${-lift}px)`;
-    // nella hero i bottoni sotto la tela restano cliccabili
     canvas.style.pointerEvents = top > 0.3 * vh ? "none" : "";
-    // proiezione: focale e centro ottico in pixel, dalla posa d'atterraggio a quella piena
     const f0 = land.size / 2 / TAN;
     const f1 = H / 2 / Math.tan(THREE.MathUtils.degToRad(cam.pose.fov / 2));
     lens.f = Math.exp(THREE.MathUtils.lerp(Math.log(f0), Math.log(f1), pull));
@@ -1179,7 +1087,6 @@ export function createWorldDirector(
       pull,
     );
     lens.y = THREE.MathUtils.lerp(landY, H / 2, pull) + lift;
-    // in aria il pupo ha la proiezione del suo riquadro
     split = !landed;
     air.f = box.width / 2 / TAN;
     air.x = box.left + box.width / 2 - own.left;
@@ -1187,7 +1094,6 @@ export function createWorldDirector(
     clearSheet();
     aim(lens);
 
-    /* mondo */
     setShadow(1);
     gap = split ? Math.max(0, land.floor - fall.floor) : 0;
     env.update({
@@ -1229,7 +1135,6 @@ export function createWorldDirector(
     return pose;
   };
 
-  /** Fa ombra al posto del pupo mentre cade: lui è disegnato con un'altra proiezione */
   const ghost = new THREE.Mesh(
     new THREE.SphereGeometry(1.08, 20, 14),
     new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
@@ -1238,11 +1143,9 @@ export function createWorldDirector(
   ghost.visible = false;
   scene.add(ghost);
 
-  /** Prato e pupo in due passate: stessa camera, due proiezioni, profondità in comune */
   const renderInAir = () => {
     const { contact } = stage;
     const contactWas = contact.visible;
-    // sul prato il pupo fa ombra da dov'è davvero: scendendo, l'ombra gli viene incontro
     contact.visible = body.visible = false;
     ghost.visible = !still();
     ghost.position.y = floorY + 1 + gap;
@@ -1253,7 +1156,6 @@ export function createWorldDirector(
     body.visible = true;
     contact.visible = contactWas;
     world.visible = false;
-    // le sue ombre addosso: fini in aria, poi quelle del prato
     setShadow(still() ? 0 : smooth(2.5, 0, gap));
     stage.placeCamera();
     aim(air);
@@ -1262,14 +1164,13 @@ export function createWorldDirector(
   };
 
   const render = () => {
-    if (under.covers || works.covers) return; // la stanza è fuori dallo schermo
+    if (under.covers || works.covers) return;
     renderer.info.reset();
     const d = hero.dest;
     const path = d ? paths[d] : null;
     const inside = d && cam.isInside(hero.s, path) ? d : null;
     const gl = renderer.state.buffers.stencil;
     if (inside && rooms) {
-      // dentro: solo la stanza, a tutto schermo (lo stencil vale ovunque)
       const room = rooms[inside];
       room.scene.add(body);
       setPupoStencil(STENCIL[inside]);
@@ -1289,7 +1190,6 @@ export function createWorldDirector(
       return;
     }
     const beyond = path ? hero.s - path.door : -9;
-    // a cavallo della soglia il pupo è metà sul prato e metà nella stanza
     if (beyond < 1.25) scene.add(body);
     else body.removeFromParent();
     setPupoStencil(0);
@@ -1315,6 +1215,9 @@ export function createWorldDirector(
     update,
     render,
     resize,
+    restore() {
+      if (rooms) relight(rooms);
+    },
     get active() {
       return active;
     },
@@ -1382,9 +1285,9 @@ export function createWorldDirector(
   };
 }
 
-const SLIDE = 1200; // ms: da una stanza a quella sotto
-const SLIDE_QUICK = 700; // dal menu
-const VEIL_OUT = 200; // dalla hero, col menu
+const SLIDE = 1200;
+const SLIDE_QUICK = 700;
+const VEIL_OUT = 200;
 const VEIL_IN = 350;
 
 const easeInOut = (t: number) =>

@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { createLighting } from "../Pupo/Pupo.lighting";
 import { buildPupo, QUALITY_HIGH } from "../Pupo/Pupo.model";
 
-/** Il poster è fermo: conserva il fotogramma in un canvas 2D e libera la scena 3D. */
 export function createPosterFrame() {
   let renderer: THREE.WebGLRenderer | undefined;
   let model: ReturnType<typeof buildPupo> | undefined;
@@ -29,7 +28,6 @@ export function createPosterFrame() {
     frame.width = frame.height = size;
     const context = frame.getContext("2d");
     if (!context) return null;
-    // Più esposizioni ravvicinate danno al pelo una scia orizzontale.
     context.globalCompositeOperation = "lighter";
     const samples = 25;
     context.globalAlpha = 1 / samples;

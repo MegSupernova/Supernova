@@ -1,13 +1,10 @@
-// Il mondo occupa tutta la sezione d'arrivo. Finché il 3D non c'è (o se non può partire)
-// i bottoni sono pillole normali; con .is-live si appoggiano, trasparenti, sulle porte.
 .World {
   position: absolute;
   inset: 0;
-  // sopra al riquadro del pupo (Stage__Track, z 2): la tela qui è a tutta sezione
   z-index: 3;
   pointer-events: none;
-  --under-dock: calc(var(--dock) + 3.25rem); // sotto a testi e pannelli: posto per la riga in basso
-  --under-time: 1.1s; // discesa sotto casa, come TIME in ciao/under.ts
+  --under-dock: calc(var(--dock) + 3.25rem);
+  --under-time: 1.1s;
 
   @media (prefers-reduced-motion: reduce) {
     --under-time: 0s;
@@ -18,20 +15,17 @@
     inset: 0;
     transition: opacity 0.2s ease;
 
-    // movimento ridotto: si cambia stanza con una dissolvenza
     &.is-cutting {
       opacity: 0;
     }
 
     canvas {
       position: absolute;
-      // l'altezza la decide lo script: tutto lo schermo, anche durante la caduta
       inset: 0 auto auto 0;
       width: 100%;
       height: 100%;
       max-width: none;
       opacity: 1;
-      // (nella hero la tela spunta con uno scostamento: qui sta a filo)
       translate: none;
       transition: translate var(--under-time) cubic-bezier(0.65, 0, 0.2, 1);
       pointer-events: auto;
@@ -55,7 +49,6 @@
     translate: -50% 0;
   }
 
-  // senza 3D: i riquadri scorrono dentro allo schermo; quello di ciao! sta in cima ai testi di Meg
   &__UnderScroll > &__Panel {
     position: static;
     flex: none;
@@ -77,8 +70,6 @@
     }
   }
 
-  // Contatti: metà schermo a destra, un velo che lascia intravedere il mare dipinto.
-  // Senza 3D è un riquadro normale, come gli altri
   &__Panel--Contact {
     display: flex;
     flex-direction: column;
@@ -107,6 +98,13 @@
     clip-path: none;
   }
 
+  // il pannello è mezzo schermo: il titolo è una parola sola e non può andare a capo
+  @media (orientation: landscape) and (width >= 600px) {
+    &__Ui.is-live &__Panel--Contact &__PanelTitle {
+      font-size: min(var(--fs-800), 6vw);
+    }
+  }
+
   &__Quote {
     margin: 0;
   }
@@ -114,7 +112,7 @@
   &__QuoteText {
     margin: 0;
     font-family: var(--ff-display);
-    font-size: var(--fs-800);
+    font-size: var(--fs-500);
     font-weight: var(--fw-bold);
     line-height: 0.95;
     letter-spacing: -0.035em;
@@ -147,9 +145,25 @@
     margin: 0;
     padding: 0;
     list-style: none;
+    font-size: var(--fs-500);
   }
 
-  // il QR code per portarsi il sito sul telefono: solo da desktop
+  // col TAB il link non resta a filo del bordo, con il focus tagliato
+  &__Panel a {
+    scroll-margin-block: 0.75rem;
+  }
+
+  &__Legal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.5rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    font-size: var(--fs-300);
+    line-height: 1.4;
+    list-style: none;
+  }
+
   &__Panel &__Qr {
     display: none;
   }
@@ -161,7 +175,6 @@
       display: grid;
       width: max-content;
 
-      // schermi bassi: scritta di fianco, o non ci sta
       @media (height <= 800px) {
         grid-auto-flow: column;
         align-items: center;
@@ -170,12 +183,10 @@
     }
   }
 
-  // finché è chiuso (o ha finito di chiudersi), i link non si raggiungono col TAB
   &__Ui.is-live:not(.is-arrived, .is-closing) &__Contacts {
     visibility: hidden;
   }
 
-  // schermi verticali: il pannello sale dal basso, sopra resta il pupo
   @media (orientation: portrait) {
     &__Ui.is-live &__Panel--Contact {
       inset: auto 0 0;
@@ -208,13 +219,19 @@
     }
   }
 
-  // telefono
   @media (orientation: portrait) and (width < 768px) {
     &__Ui.is-live &__Panel--Contact {
       column-gap: 0.75rem;
 
+      @media (height <= 740px), (width < 360px) {
+        // il bordo tiene libera la riga del bottone tondo anche mentre il testo scorre
+        border-bottom: calc(var(--dock) + 4.75rem) solid transparent;
+        padding-bottom: 0.25rem;
+      }
+
       @media (height <= 600px) {
         row-gap: 0.75rem;
+        max-height: 75%;
         padding-top: 1.5rem;
       }
     }
@@ -232,7 +249,6 @@
     }
   }
 
-  // telefono in orizzontale: tutto più raccolto, i contatti si vedono senza scorrere
   @media (orientation: landscape) and (height <= 560px) {
     &__Ui.is-live &__Panel--Contact {
       gap: 0.75rem;
@@ -253,20 +269,16 @@
     }
   }
 
-  // orizzontale ma stretto (finestre piccole, zoom al 400%): in metà schermo i testi non ci
-  // stanno, il pannello lo prende tutto. I bordi trasparenti sono lo spazio di navbar e riga in
-  // basso: lo sfondo ci passa sotto, i testi che scorrono no
   @media (orientation: landscape) and (width < 600px) {
     &__Ui.is-live &__Panel--Contact {
       width: 100%;
       border: solid transparent;
-      border-width: 3.75rem 0 calc(var(--dock) + 4.75rem); // alto quanto il bottone con la freccia
+      border-width: 3.75rem 0 calc(var(--dock) + 4.75rem);
       padding: 0.5rem var(--space-page) 2.5rem;
       background: color-mix(in srgb, var(--clr-bg) 92%, transparent);
     }
   }
 
-  // nascosti alla vista, non agli screen reader
   &__Title,
   &__Status,
   &__PanelTitle--Hidden,
@@ -317,8 +329,6 @@
     }
   }
 
-  // sull'apertura 3D: il bottone è trasparente e il mouse passa alla tela, che riconosce
-  // la porta; restano il nome per gli screen reader e il focus da tastiera
   &__Ui.is-live &__Door {
     position: absolute;
     top: 0;
@@ -345,8 +355,6 @@
     opacity: 0;
   }
 
-  // si può entrare, o aprire: un anello sottile viola che pulsa. Sulle porte compare con la scelta
-  // (mouse sopra o focus), sugli oggetti delle stanze che portano da qualche parte c'è sempre
   &__Enter {
     display: none;
   }
@@ -360,7 +368,7 @@
     height: 0.875rem;
     border: 1.5px solid var(--clr-violet);
     border-radius: 50%;
-    background: var(--clr-surface); // sugli oggetti scuri il viola da solo non si vedrebbe
+    background: var(--clr-surface);
     translate: -50% -50%;
 
     &::before {
@@ -405,7 +413,6 @@
     }
   }
 
-  // come si fa: solo per gli screen reader, gli altri vedono le frecce
   &__Hint {
     position: absolute;
     width: 1px;
@@ -441,13 +448,12 @@
     }
   }
 
-  // i bottoni delle frecce, trasparenti: i tasti sono dipinti sulla tela (world/KeyPad.ts)
   &__Keys {
     --key: 2.25rem;
 
     position: absolute;
     left: 50%;
-    bottom: calc(var(--dock) + 3rem); // sopra al footer
+    bottom: var(--dock);
     display: none;
     grid-template-rows: var(--key);
     grid-template-columns: repeat(3, var(--key));
@@ -458,13 +464,8 @@
       --key: 2.75rem;
     }
 
-    // telefono: il footer è su due righe
-    @media (width < 768px) {
-      bottom: calc(var(--dock) + 4.25rem);
-    }
-
-    // telefono in orizzontale: al centro coprirebbero il pupo
     @media (orientation: landscape) and (height <= 560px) {
+      bottom: calc(var(--dock) + 3rem);
       left: var(--space-page);
       translate: none;
     }
@@ -479,7 +480,7 @@
     border: 0;
     background: none;
     cursor: pointer;
-    touch-action: none; // tenuto premuto guida il pupo
+    touch-action: none;
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
     user-select: none;
@@ -489,12 +490,10 @@
     pointer-events: auto;
   }
 
-  // titolo raggiunto col focus dallo script, non interattivo: niente anello
   &__PanelTitle:focus {
     outline: none;
   }
 
-  // sugli oggetti delle stanze: trasparenti, il mouse passa alla tela. Resta il focus da tastiera
   &__Things[hidden] {
     display: none;
   }
@@ -510,7 +509,6 @@
 
     &:focus-visible {
       border-radius: 1rem;
-      // alone chiaro: l'anello si stacca anche dai colori scuri
       box-shadow: 0 0 0 9px var(--clr-surface);
     }
 
@@ -536,7 +534,6 @@
     overflow: clip;
   }
 
-  // sotto a due stanze: i testi su Meg (ciao!) e i progetti (lo studio)
   &__Under,
   &__Works {
     position: absolute;
@@ -575,7 +572,6 @@
     overscroll-behavior: contain;
     pointer-events: auto;
 
-    // i testi passano sotto alla navbar senza mischiarsi con le sue voci
     &::before {
       content: "";
       position: sticky;
@@ -587,7 +583,6 @@
       pointer-events: none;
     }
 
-    // e sotto alla riga in basso
     &::after {
       content: "";
       position: sticky;
@@ -605,33 +600,34 @@
     padding: 1.5rem var(--space-page) 3rem;
   }
 
-  // sul prato, largo quanto la navbar: a sinistra gli sta sopra la pausa delle animazioni (Header)
-  &__Footer {
-    position: absolute;
-    inset: auto var(--space-page) var(--dock);
-    min-height: 2rem;
-    padding: 0.25rem 1.125rem 0.25rem 2.5rem;
-    border-radius: 1rem;
-    background: var(--clr-surface); // su erba e fiori i testi non si leggerebbero
-    pointer-events: auto;
-    transition: opacity 0.3s ease;
-  }
-
-  // in viaggio e nelle stanze non c'è
-  &__Nav[hidden] ~ &__Footer {
-    visibility: hidden;
-    opacity: 0;
-    transition: none;
-  }
-
-  // senza 3D: a tutto schermo come quando si scende. Sotto casa ha in cima il testo della stanza
   &__Under.is-flat,
   &__Works.is-flat {
     translate: 0 0;
     visibility: visible;
   }
 
-  // "vai avanti": nelle stanze e sotto casa. Si vede solo quando ci si arriva col TAB
+  // lo script non è arrivato: le voci del menu sono àncore, e il testo scelto si apre da qui
+  &:not(.is-alive) {
+    .World__Nav {
+      display: none;
+    }
+
+    .World__Panel--Contact:target {
+      display: flex;
+      scroll-margin-top: 7rem;
+
+      @media (height <= 560px) {
+        scroll-margin-top: 4.5rem;
+      }
+    }
+
+    :target > .World__Under,
+    :target > .World__Works {
+      translate: 0 0;
+      visibility: visible;
+    }
+  }
+
   &__Next {
     position: absolute;
     left: 50%;

@@ -1,18 +1,10 @@
 ---
-/*
- * Il mondo del pupo: dopo la caduta cresce un prato con tre portali (ciao!, lavori,
- * contatti). Il 3D è in ./world (si carica dopo la prima schermata); qui c'è la parte
- * accessibile: i bottoni veri appoggiati sulle porte, i testi delle stanze, il ritorno.
- * Senza WebGL i bottoni sono normali pillole e aprono il testo della stanza.
- */
 import { to } from "../../scripts/paths";
 import "./World.scss";
-import { books, photos, stars, things } from "../../data/ciao.ts";
-import { email, socials } from "../../data/contacts.ts";
+import { books, stars, things } from "../../data/ciao.ts";
+import { email, policies, socials } from "../../data/contacts.ts";
 import About from "../About/About.astro";
 import Button from "../Button/Button.astro";
-import Footer from "../Footer/Footer.astro";
-import PillButton from "../PillButton/PillButton.astro";
 import QrCode from "../QrCode/QrCode.astro";
 import RollLink from "../RollLink/RollLink.astro";
 import RoomCard from "../RoomCard/RoomCard.astro";
@@ -22,7 +14,6 @@ import type { WorldProps } from "./World.ts";
 export interface Props extends WorldProps {}
 
 const { class: className } = Astro.props;
-// indirizzo pubblico (astro.config): il QR code funziona anche in sviluppo
 const site = new URL(to("/"), Astro.site ?? Astro.url.origin).href;
 
 const doors = [
@@ -34,14 +25,12 @@ const doors = [
   {
     go: "lavori",
     label: "portfolio",
-    // sotto, l'elenco dei progetti ha già il titolo "Portfolio"
     title: "lo studio",
     text: "Lo studio di Meg, dipinto ad acquerello: una libreria viola ad angolo con pochi oggetti, una scrivania chiara con un portatile e uno schermo, una finestra da cui si vedono il prato, le montagne e il mare, un mobile di legno con un pinguino di peluche e sopra una mensola ad arco con un potus e una pianta grassa, e una lampada a righe che scende dal soffitto. Il pupo sta sulla sedia. Più sotto ci sono i progetti.",
   },
-  { go: "contatti", label: "contatti" },
+  { go: "contatti", label: "Conosciamoci" },
 ];
 
-// tasti freccia, disposti come sulla tastiera
 const keys = ["Left", "Up", "Right"];
 ---
 
@@ -71,21 +60,18 @@ const keys = ["Left", "Up", "Right"];
         {keys.map((key) => <button type="button" class={`World__Key World__Key--${key}`} tabindex="-1" data-key={`Arrow${key}`} />)}
       </div>
     </div>
-    <Footer class="World__Footer" />
 
     {
       doors.map(({ go, label, title, text }) =>
         go === "contatti" ? (
-          <div class="World__Panel World__Panel--Contact" data-world-panel={go} data-lenis-prevent hidden>
-            <h3 class="World__PanelTitle World__PanelTitle--Hidden" tabindex="-1">
+          <div class="World__Panel World__Panel--Contact" id="contatti" data-world-panel={go} data-lenis-prevent hidden>
+            <h3 class="World__PanelTitle t-h2" tabindex="-1">
               {label}
             </h3>
-            <figure class="World__Quote">
-              <blockquote class="World__QuoteText" data-title>La bellezza salverà il mondo</blockquote>
-              <figcaption class="World__QuoteBy" data-rise>F. Dostoevskij</figcaption>
-            </figure>
+            <p class="t-h4" data-rise>
+              Costruiamo qualcosa di meraviglioso insieme
+            </p>
             <div class="World__Contacts">
-              <div data-rise>Costruiamo qualcosa di meraviglioso insieme</div>
               <div data-rise="next">
                 <RollLink class="World__Mail" label={email} href={`mailto:${email}`} />
               </div>
@@ -102,7 +88,12 @@ const keys = ["Left", "Up", "Right"];
                   </li>
                 ))}
               </ul>
-            </div>
+              <ul class="World__Legal" role="list" data-rise="next">
+                {policies.map((p) => (
+                  <li>{p.href ? <RollLink label={p.label} href={p.href} /> : p.label}</li>
+                ))}
+              </ul>
+            </div> 
             <QrCode class="World__Qr" url={site} caption="Portami con te" data-rise />
           </div>
         ) : (
@@ -116,14 +107,19 @@ const keys = ["Left", "Up", "Right"];
       )
     }
 
-    <!-- ciao! e studio: gli oggetti che rispondono al clic (world/ciao/things.ts) e le loro modaline -->
     <div class="World__Things" role="group" aria-label="Oggetti della stanza" data-world-things hidden>
       {
-        things.map(({ thing, label, ring }) => (
-          <button type="button" class="World__Thing" aria-label={label} data-thing={thing}>
-            {ring && <span class="World__Enter" />}
-          </button>
-        ))
+        things.map(({ thing, label, ring, href }) => {
+          const Tag = href ? "a" : "button";
+          const link = href
+            ? { href, target: "_blank", rel: "noopener" }
+            : { type: "button" as const };
+          return (
+            <Tag class="World__Thing" aria-label={label} data-thing={thing} {...link}>
+              {ring && <span class="World__Enter" />}
+            </Tag>
+          );
+        })
       }
     </div>
     <RoomCard thing="libri" title={books.title} subtitle={books.subtitle}>
@@ -136,25 +132,11 @@ const keys = ["Left", "Up", "Right"];
         ))}
       </ul>
     </RoomCard>
-    <RoomCard thing="macchina" title={photos.title}>
-      <p data-rise>{photos.text}</p>
-      <div data-rise>
-        <PillButton
-          label={photos.link}
-          href={photos.href}
-          size="Sm"
-          target="_blank"
-          rel="noopener"
-          aria-label={`${photos.link} (si apre in una nuova scheda)`}
-        />
-      </div>
-    </RoomCard>
     <RoomCard thing="quadro" title={stars.title}>
-      <p lang="la" data-rise>{stars.text}</p>
+      <p data-rise>{stars.text}</p>
     </RoomCard>
 
-    <!-- sotto casa: da ciao!, continuando a scorrere -->
-    <div class="World__UnderClip">
+    <div class="World__UnderClip" id="ciao">
       <section class="World__Under" aria-labelledby="sotto-casa" data-world-under>
         <div class="World__UnderScroll" data-world-scroll data-lenis-prevent>
           <About class="World__About" titleId="sotto-casa" />
@@ -162,12 +144,11 @@ const keys = ["Left", "Up", "Right"];
       </section>
     </div>
 
-    <!-- i progetti: dallo studio, continuando a scorrere -->
-    <div class="World__UnderClip">
+    <div class="World__UnderClip" id="portfolio">
       <Works class="World__Works" data-works />
     </div>
 
-    <!-- si va avanti scorrendo: questo è per chi non può (screen reader, tastiera), si vede solo col focus -->
+    {/* si va avanti scorrendo: questo è per chi non può (screen reader, tastiera), si vede solo col focus */}
     <div class="World__Next" data-world-next hidden>
       <RollLink label="vai avanti" data-world-continue />
     </div>

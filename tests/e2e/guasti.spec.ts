@@ -18,7 +18,7 @@ test("senza WebGL ci sono i testi delle stanze @mobile", async ({ page }) => {
   await enter(page);
   for (const [label, name] of [
     ["portfolio", "Portfolio"],
-    ["contatti", "contatti"],
+    ["contatti", "Conosciamoci"],
     ["ciao!", "ciao!"],
   ]) {
     await menu(page, label).click();
@@ -449,4 +449,194 @@ test("il contesto WebGL perso per sempre: restano il disegno e i testi", async (
     await expect(door).toBeVisible();
     expect(await door.getAttribute("style")).toBeFalsy();
   }
+});
+
+/** Senza muovere il mouse: chi guarda non deve toccare nulla perché la scena torni */
+const loseAndRestore = (page: Page) =>
+  page.evaluate(async () => {
+    const { renderer } = (
+      window as unknown as {
+        pupo: { stage: { renderer: import("three").WebGLRenderer } };
+      }
+    ).pupo.stage;
+    renderer.forceContextLoss();
+    await new Promise((r) => setTimeout(r, 500));
+    renderer.forceContextRestore();
+  });
+/** Quanto sono diverse due schermate nel quadretto che è cambiato di più, da 0 a 1 */
+const difference = (page: Page, a: Buffer, b: Buffer) =>
+  page.evaluate(
+    async (shots) => {
+      const [one, two] = await Promise.all(
+        shots.map(async (base64) => {
+          const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+          const image = await createImageBitmap(new Blob([bytes]));
+          const g = new OffscreenCanvas(image.width, image.height).getContext(
+            "2d",
+          );
+          g?.drawImage(image, 0, 0);
+          return g?.getImageData(0, 0, image.width, image.height).data ?? [];
+        }),
+      );
+      const SIDE = 40;
+      const width = window.innerWidth;
+      const sums = new Map<number, number>();
+      for (let i = 0; i < one.length; i++) {
+        const x = Math.floor(((i >> 2) % width) / SIDE);
+        const y = Math.floor((i >> 2) / width / SIDE);
+        const box = y * 1000 + x;
+        sums.set(box, (sums.get(box) ?? 0) + Math.abs(one[i] - two[i]));
+      }
+      return Math.max(...sums.values()) / (SIDE * SIDE * 4) / 255;
+    },
+    [a, b].map((shot) => shot.toString("base64")),
+  );
+
+// col movimento ridotto le schermate si possono confrontare: non si muove nulla da solo
+test.describe("il contesto WebGL perso e ritrovato, a scena ferma", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+  for (const [place, path, room] of [
+    ["nella hero", "/", null],
+    ["in ciao!", "/?vai=ciao", "ciao"],
+    ["nello studio", "/?vai=studio", "lavori"],
+  ] as const) {
+    test(`${place}: il pelo e le luci tornano com'erano`, async ({ page }) => {
+      await enter(page, path);
+      await built(page);
+      if (room) await inside(page, room);
+      const redraw = async () => {
+        await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+        await page.waitForTimeout(3000); // il disegno si è fermato
+        return page.screenshot();
+      };
+      // il pupo sta ancora girando lo sguardo dal bottone appena premuto, e a scena ferma
+      // avanza solo quando si ridisegna: si parte da due schermate uguali
+      let before = await redraw();
+      await expect
+        .poll(
+          async () => {
+            const last = before;
+            before = await redraw();
+            return difference(page, last, before);
+          },
+          { timeout: 30_000 },
+        )
+        .toBeLessThan(0.002);
+      await loseAndRestore(page);
+      const after = await redraw();
+      expect(await difference(page, before, after)).toBeLessThan(0.01);
+    });
+    test(`${place}: la scena torna senza toccare nulla`, async ({ page }) => {
+      await enter(page, path);
+      await built(page);
+      if (room) await inside(page, room);
+      await page.waitForTimeout(3500);
+      const drawn = () =>
+        page.evaluate(
+          () =>
+            (
+              window as unknown as {
+                pupo: { stage: { renderer: import("three").WebGLRenderer } };
+              }
+            ).pupo.stage.renderer.info.memory.geometries,
+        );
+      await loseAndRestore(page);
+      // le geometrie si ricaricano sulla scheda solo disegnando
+      await expect.poll(drawn).toBeGreaterThan(0);
+    });
+  }
+});
+
+test("una scelta appena fatta non viene superata da quella prima", async ({
+  page,
+}) => {
+  await enter(page);
+  await built(page);
+  await page.evaluate(() => {
+    const choose = (d: string) =>
+      document
+        .querySelector<HTMLElement>(`.Header [data-world-link="${d}"]`)
+        ?.click();
+    // il velo ha appena lasciato il posto alla prima stanza, la seconda scelta è ancora in coda
+    window.addEventListener("world:place", function once(e) {
+      if ((e as CustomEvent).detail !== "contatti") return;
+      window.removeEventListener("world:place", once);
+      queueMicrotask(() => choose("lavori"));
+    });
+    choose("contatti");
+    choose("ciao");
+  });
+  await inside(page, "lavori");
+  await page.waitForTimeout(1500);
+  await inside(page, "lavori");
+});
+
+/** Il menu porta a testi che si leggono, e la pagina scorre */
+async function readable(page: Page) {
+  await page.mouse.move(400, 400);
+  await expect
+    .poll(async () => {
+      await page.mouse.wheel(0, 200);
+      return page.evaluate(() => window.scrollY);
+    })
+    .toBeGreaterThan(0);
+  await page.waitForTimeout(1300); // finita l'inerzia di Lenis, che altrimenti ha l'ultima parola
+  const choose = (label: string) =>
+    page.getByRole("navigation").getByText(label).click();
+  await choose("contatti");
+  await expect(page.locator(".World__Mail")).toBeInViewport();
+  await choose("portfolio");
+  await expect(
+    page.getByRole("heading", { name: "Portfolio", exact: true }),
+  ).toBeInViewport();
+  await choose("ciao!");
+  await expect(page.locator("#sotto-casa")).toBeInViewport();
+  await choose("contatti");
+  await expect(page.locator(".World__Mail")).toBeInViewport();
+}
+
+for (const file of [
+  "Preloader.astro",
+  "World.astro",
+  "Pupo.astro",
+  "loading",
+  "lenis",
+  "sound",
+])
+  test(`lo script di partenza ${file} non si scarica: si scorre e il menu porta ai testi`, async ({
+    page,
+  }) => {
+    await page.route(
+      (url) => url.pathname.includes(`/_astro/${file}`),
+      (r) => r.abort(),
+    );
+    await page.goto("/");
+    const go = page.getByRole("button", { name: "Entra senza audio" });
+    const free = page.locator("html:not(.is-preloading)");
+    await expect(go.or(free).first()).toBeVisible();
+    if (await go.isVisible()) await go.click();
+    await expect(free).toBeAttached();
+    await page.waitForTimeout(1500); // il preloader si è aperto
+    if (file === "Preloader.astro") {
+      // il resto c'è tutto: il menu porta alle stanze vere
+      await menu(page, "contatti").click();
+      await inside(page, "contatti");
+      await menu(page, "portfolio").click();
+      await inside(page, "lavori");
+    } else await readable(page);
+  });
+
+test.describe("senza JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test("il menu porta ai testi", async ({ page }) => {
+    await page.goto("/");
+    for (const [label, what] of [
+      ["contatti", ".World__Mail"],
+      ["portfolio", ".Works__Title"],
+      ["ciao!", "#sotto-casa"],
+    ]) {
+      await page.getByRole("navigation").getByText(label).click();
+      await expect(page.locator(what)).toBeInViewport();
+    }
+  });
 });

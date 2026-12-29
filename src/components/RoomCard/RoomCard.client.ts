@@ -2,14 +2,9 @@ import gsap from "gsap";
 import { cardIn, cardOut, rowsOut } from "../../scripts/card";
 import { revealLine, waveTitle } from "../../scripts/reveal";
 
-const GAP = 16; // px tra l'oggetto e la modalina, e dai bordi dello schermo
-const NAVBAR = 80; // px: sotto alla navbar
+const GAP = 16;
+const NAVBAR = 80;
 
-/**
- * Apre e chiude una modalina. Entrata: il riquadro cresce dalla parte dell'oggetto (da telefono
- * sale dal basso), poi il titolo a onda e le righe una dopo l'altra. Uscita: prima i testi, poi
- * il riquadro. Con il movimento ridotto compare e sparisce e basta.
- */
 export function setupClientRoomCard(card: HTMLDialogElement) {
   const title = card.querySelector<HTMLElement>("[data-title]");
   const rows = [...card.querySelectorAll<HTMLElement>("[data-rise]")];
@@ -33,7 +28,6 @@ export function setupClientRoomCard(card: HTMLDialogElement) {
     });
   };
 
-  /** Accanto all'oggetto: a destra se ci sta, se no a sinistra, se no in mezzo */
   const place = () => {
     card.style.left = card.style.top = "";
     if (full.matches || !anchor) return "50% 100%";
@@ -58,7 +52,6 @@ export function setupClientRoomCard(card: HTMLDialogElement) {
     return `${from}px ${Math.max(0, Math.min(h, middle - y))}px`;
   };
 
-  /** Chiusa subito, senza movimento */
   const shut = () => {
     leaving = false;
     if (card.open) card.close();
@@ -69,7 +62,7 @@ export function setupClientRoomCard(card: HTMLDialogElement) {
     if (!card.open || leaving) return;
     if (still.matches) return shut();
     leaving = true;
-    line?.progress(1); // se stava ancora entrando
+    line?.progress(1);
     const origin = place();
     line = gsap.timeline({ onComplete: shut });
     rowsOut(line, [title, ...rows]);
@@ -90,25 +83,21 @@ export function setupClientRoomCard(card: HTMLDialogElement) {
   card.addEventListener(
     "cancel",
     (e) => {
-      e.preventDefault(); // Esc: esce animata anche lei
+      e.preventDefault();
       close();
     },
     { signal },
   );
-  // chiusa dal browser (Esc due volte)
   card.addEventListener("close", () => shut(), { signal });
   card.addEventListener(
     "click",
     (e) => {
       const target = e.target as Element;
-      // fuori dal riquadro il clic arriva al dialog stesso
       if (target === card || target.closest("[data-close]")) close();
     },
     { signal },
   );
-  // frecce e spazio qui scorrono il testo, non cambiano stanza
   card.addEventListener("keydown", (e) => e.stopPropagation(), { signal });
-  // gli oggetti si spostano col disegno della stanza, poco dopo la finestra
   let settle = 0;
   window.addEventListener(
     "resize",

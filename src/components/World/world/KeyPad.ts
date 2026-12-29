@@ -2,13 +2,6 @@ import * as THREE from "three";
 import { painted, paintHeap } from "./ciao/watercolor";
 import { disposeTree, roundedRect } from "./kit";
 
-/*
- * Le frecce sul prato: tre tasti (uno per porta) dipinti a pastello, con gli stessi pennelli delle stanze
- * (ciao/watercolor.ts), disegnati sopra al mondo nel riquadro dei bottoni veri
- * ([data-world-keys] in World.astro), che ricevono clic e tocchi. Camera dritta davanti,
- * 1 unità = 1 px: ogni tasto cade esattamente sul suo bottone.
- */
-
 export type ArrowKey = "ArrowLeft" | "ArrowUp" | "ArrowRight";
 export const ARROWS: ArrowKey[] = ["ArrowLeft", "ArrowUp", "ArrowRight"];
 const TURN: Record<ArrowKey, number> = {
@@ -17,10 +10,9 @@ const TURN: Record<ArrowKey, number> = {
   ArrowRight: -Math.PI / 2,
 };
 
-const BLUE = "#3d5fd6"; // il blu del divanetto, più carico: la freccia bianca deve staccare
-const MARGIN = 10; // px attorno al riquadro, per il rimbalzo
+const BLUE = "#3d5fd6";
+const MARGIN = 10;
 
-/** Un quadrotto fatto a mano, largo 1: lati un po' gonfi, mai uguale a un altro */
 function patch(seed: number) {
   const points: THREE.Vector2[] = [];
   for (let i = 0; i < 90; i++) {
@@ -49,7 +41,6 @@ export function createKeyPad(root: HTMLElement) {
     color: "#ffffff",
     toneMapped: false,
   });
-  // una seconda mano di colore: dove il pastello è diluito la freccia bianca non staccherebbe
   const coat = new THREE.MeshBasicMaterial({
     color: BLUE,
     transparent: true,
@@ -62,7 +53,6 @@ export function createKeyPad(root: HTMLElement) {
   const keys = ARROWS.map((key, i) => {
     const group = new THREE.Group();
     const heap = paintHeap();
-    // spostata nel foglio, così ogni tasto ha le sue macchie
     heap.put(patch(i + 1).translate(i * 5, 0, 0), BLUE);
     const paper = painted(heap.geometry(), { shadows: false });
     paper.position.x = -i * 5;
@@ -88,10 +78,8 @@ export function createKeyPad(root: HTMLElement) {
   let showV = 0;
 
   return {
-    /** Shader pronti prima che le frecce compaiano */
     compile: (renderer: THREE.WebGLRenderer) =>
       renderer.compileAsync(scene, camera),
-    /** Falso quando è tutto fermo */
     update(
       dt: number,
       state: {
@@ -112,11 +100,9 @@ export function createKeyPad(root: HTMLElement) {
       }
       moving ||= Math.abs(goal - show) > 0.002 || Math.abs(showV) > 0.01;
       for (const k of keys) {
-        // sotto al mouse cresce un po', premuto si schiaccia
         const down = state.pressed(k.key);
         const to = down ? 1 : state.hovered === k.key ? -0.5 : 0;
         if (state.still) k.down = down ? 0.6 : 0;
-        // giù in fretta, su con un rimbalzo
         const stiff = down ? 900 : 420;
         for (let i = 0; i < n && !state.still; i++) {
           k.v += (stiff * (to - k.down) - (down ? 52 : 17) * k.v) * h;
@@ -126,7 +112,6 @@ export function createKeyPad(root: HTMLElement) {
       }
       return moving;
     },
-    /** Sopra a tutto, nel suo riquadro. `view`: dove sta la tela nello schermo */
     render(
       renderer: THREE.WebGLRenderer,
       width: number,

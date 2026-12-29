@@ -1,9 +1,7 @@
 import * as THREE from "three";
 import { type Put, painted, paintHeap, type Sway } from "./watercolor";
 
-/* Le piante delle stanze: sfiorate, ondeggiano (ombra compresa) e si fermano da sole. */
-
-const TIME = 3; // secondi
+const TIME = 3;
 
 export function createPlanter(
   add: (...objects: THREE.Object3D[]) => void,
@@ -13,7 +11,6 @@ export function createPlanter(
   onUpdate(() => {
     for (const move of moving) move();
   });
-  /** Mette la pianta e restituisce chi la fa ondeggiare. `root`: da che altezza si piega */
   return (
     at: [number, number, number],
     scale: number,
@@ -36,7 +33,6 @@ export function createPlanter(
         sway.bend.value.set(0, 0);
         return;
       }
-      // parte subito, poi si smorza
       const k = Math.min(1, t / 0.12) * Math.exp(-1.7 * t) * (1 - t / TIME);
       sway.bend.value.set(
         side * 0.13 * k * Math.sin(t * 6.4),
@@ -44,7 +40,6 @@ export function createPlanter(
       );
     });
     return () => {
-      // ondeggia ancora: non riparte a scatto
       if (performance.now() - from < 1300) return;
       from = performance.now();
       side = -side;

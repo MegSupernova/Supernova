@@ -1,6 +1,4 @@
 ---
-/* La pagina di un progetto, per chi ci arriva da un link. Dal sito si apre dentro a Portfolio,
-   senza cambiare pagina (Works.client.ts). */
 import Button from "../../components/Button/Button.astro";
 import WorkPage from "../../components/WorkPage/WorkPage.astro";
 import { type Work, works } from "../../data/works";
@@ -21,12 +19,10 @@ const { work } = Astro.props as { work: Work };
 </Layout>
 
 <script>
-  // aperto dentro al sito e poi ricaricato: "indietro" cambierebbe solo l'indirizzo
   window.addEventListener("popstate", () => location.reload());
 </script>
 
 <style lang="scss">
-  // dove sta "torna sul prato" nelle stanze
   .PortfolioBack {
     position: fixed;
     right: var(--space-page);

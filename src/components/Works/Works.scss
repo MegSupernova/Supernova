@@ -1,12 +1,11 @@
 .Works {
   overflow: hidden;
-  pointer-events: auto; // il mondo intorno lascia passare i clic
+  pointer-events: auto;
 
-  // l'elenco, e sopra la pagina di un progetto: scorrono ognuno per conto suo
   &__Sheet {
     position: absolute;
     inset: 0;
-    isolation: isolate; // il titolo di un progetto passa sotto al velo della navbar, non sopra
+    isolation: isolate;
     overflow: hidden auto;
     overscroll-behavior: contain;
 
@@ -14,13 +13,11 @@
       display: none;
     }
 
-    // a passi: il dito non trascina l'elenco, il gesto lo legge ScrollDoor
     &.is-stepped {
       touch-action: pinch-zoom;
     }
   }
 
-  // sotto alla navbar i testi che scorrono non si leggono: ci passa un velo
   &::after {
     content: "";
     position: absolute;
@@ -34,10 +31,9 @@
     position: relative;
     display: grid;
     place-items: center;
-    height: 88svh; // sotto spunta l'immagine del primo progetto
+    height: 88svh;
     padding: 0 var(--space-page);
 
-    // sul telefono prima dell'immagine c'è il titolo
     @media (width < 768px) {
       height: calc(100svh - 11rem);
     }
@@ -58,8 +54,6 @@
 
   &__List {
     margin: 0;
-    // in fondo l'ultimo progetto si ferma in mezzo allo schermo
-    // (l'immagine è alta 1.25 volte --frame di WorkBand, più il suo margine)
     padding: 0 0
       calc(50svh - 0.625 * min(34.3vw, 61svh) - clamp(1rem, 2.9svh, 1.6rem));
     list-style: none;
@@ -69,7 +63,6 @@
     }
   }
 
-  // sopra al primo progetto c'è la scritta: niente bordino
   &__List > :first-child .WorkBand::before {
     display: none;
   }

@@ -4,10 +4,6 @@ import PillButton from "../components/PillButton/PillButton.astro";
 import RollLink from "../components/RollLink/RollLink.astro";
 import Sticker from "../components/Sticker/Sticker.astro";
 import { STICKER_ORDER } from "../components/Sticker/Sticker.ts";
-/*
- * Design system del nuovo sito (pagina di lavoro, non indicizzata):
- * palette, scala tipografica, componenti base e sticker del pupo.
- */
 import Layout from "../layouts/Layout.astro";
 
 const palette = [
@@ -283,7 +279,6 @@ const scale = [
       aspect-ratio: 1;
       border-radius: 50%;
       margin-bottom: 0.5rem;
-      // i colori chiarissimi restano visibili sul fondo
       box-shadow: inset 0 0 0 1px rgb(29 23 48 / 0.08);
     }
 
@@ -372,7 +367,6 @@ const scale = [
       display: flex;
       flex-wrap: wrap;
       gap: 4rem 6rem;
-      // spazio per la scritta che esce dal cerchio
       padding: 3rem 2.5rem;
       border-radius: var(--radius);
       background: var(--clr-mist);
@@ -399,12 +393,10 @@ const scale = [
       gap: 1rem 1.5rem;
     }
 
-    // la misura di un telefono, per il bottone a tutta larghezza
     &__Phone {
       width: min(100%, 22rem);
     }
 
-    // foglio di sticker: appoggiati un po' storti, come su un quaderno
     &__Stickers {
       list-style: none;
       margin: 0;

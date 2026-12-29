@@ -1,4 +1,3 @@
-// posizione e misura a specificità zero: le decide il componente che usa il pupo
 :where(.Pupo) {
   position: relative;
   aspect-ratio: 1;
@@ -14,10 +13,8 @@
   }
 
   &__Poster {
-    // stessa inquadratura del 3D: il soggetto occupa circa il 76% del riquadro
     padding: 12%;
     object-fit: contain;
-    // nascosto: è solo la riserva se il 3D non parte (vedi .is-fallback)
     opacity: 0;
     transition: opacity 0.6s ease;
   }
@@ -25,14 +22,12 @@
   &__Canvas {
     display: block;
     opacity: 0;
-    // compare salendo appena, come se spuntasse
     translate: 0 4%;
     transition:
       opacity 0.9s ease,
       translate 1.2s var(--ease-out);
   }
 
-  // si può trascinare per girargli intorno; in verticale su touch scorre la pagina
   &.is-ready &__Canvas {
     cursor: grab;
     touch-action: pan-y;
@@ -47,7 +42,6 @@
     translate: 0 0;
   }
 
-  // senza WebGL2 o se il 3D non si carica: il disegno piatto
   &.is-fallback &__Poster {
     opacity: 1;
   }

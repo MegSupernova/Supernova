@@ -6,7 +6,7 @@ Data: 20 dicembre 2026 · branch `new-site`
 
 Il pupo è **procedurale**: non è un file `.glb`, è costruito in codice in `src/components/Pupo/`. Le parti sono quattro: un corpo sferico, il pelo, due occhi e la bocca. Il pelo è fatto con lo shell texturing: 56 gusci (28 su mobile) disegnati in un solo `InstancedMesh`, e lo shader scarta i punti che non sono pelo.
 
-Per l'audit ho creato un banco di prova, **`/test-pupo`** (pagina non indicizzata). Usa le stesse luci del sito, ora condivise nel modulo `Pupo.lighting.ts`, e ha una camera libera con cinque modalità:
+Per l'audit ho creato un banco di prova, **`/test-pupo`** (tolto il 28 dicembre 2026, sta nella storia di Git, commit `fa4c849`). Usava le stesse luci del sito, ora condivise nel modulo `Pupo.lighting.ts`, e aveva una camera libera con cinque modalità:
 
 - `beauty`: il render normale;
 - `nofur`: senza pelo;

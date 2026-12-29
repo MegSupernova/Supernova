@@ -19,31 +19,22 @@ export interface RoomView {
   pos: [number, number, number];
   target: [number, number, number];
   fov: number;
-  /** schermo alto: proporzioni sotto cui il campo si allarga (0.5 se manca) */
   fit?: number;
 }
 
-/** Un posto a sedere (la sdraio, il divanetto), in coordinate del portale */
 export interface Seat {
   at: [number, number];
   height: number;
-  /** da che parte guarda da seduto (0 = verso la porta) */
   yaw: number;
-  /** quanto si appoggia all'indietro */
   lean: number;
-  /** altezza del salto per salirci */
   hop: number;
-  /** da seduto mette gli occhiali da sole */
   shades?: boolean;
 }
 
 export interface RoomSpec {
   dest: Destination;
-  /** dove si ferma il pupo */
   stop: StopPoint;
-  /** dove si siede, con un salto dalla fermata */
   seat?: Seat;
-  /** camera una volta dentro */
   view: RoomView;
 }
 
@@ -54,45 +45,34 @@ export interface RoomLights {
   fill: string;
   fillPower: number;
   env: number;
-  /** quanto è grande la stanza che si vede (angoli opposti): fin lì arrivano le ombre */
   reach?: [THREE.Vector3Tuple, THREE.Vector3Tuple];
 }
 
 export interface Room {
   dest: Destination;
   scene: THREE.Scene;
-  /** segue l'origine mobile del mondo (vedi WorldDirector) */
   offset: THREE.Group;
-  /** colore dietro alle pareti */
   back: string;
   update: (state: {
     time: number;
     dt: number;
-    /** 0 lontano, 1 dentro */
     near: number;
-    /** evidenziata: la luce interna sale appena */
     focus: number;
-    /** il pupo è nella stanza: le ombre si aggiornano a ogni frame */
     live: boolean;
     still: boolean;
   }) => void;
-  /** Prima di disegnare la stanza da dentro: il riflesso dello specchio */
   before:
     | ((renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera) => void)
     | null;
-  /** gli oggetti che rispondono al clic: sagome invisibili, per nome */
   things: Map<string, THREE.Mesh>;
-  /** cosa fa la stanza quando si tocca un oggetto (le piante si muovono) */
   poke: (id: string) => void;
+  leave: (id: string) => void;
+  relight: (environment: THREE.Texture | null) => void;
   dispose: () => void;
 }
 
 type Update = (time: number, near: number, still: boolean) => void;
 
-/**
- * Il riquadro della mappa d'ombra visto dalla luce. Ciò che resta fuori non fa ombra, e chi sta a
- * metà la fa tagliata: per questo si misura sugli angoli della stanza.
- */
 export function shadowFrame(
   from: THREE.Vector3Tuple,
   target: THREE.Vector3,
@@ -125,11 +105,8 @@ export async function createRoom(
   lowPower: boolean,
   build: (api: {
     add: (...objects: THREE.Object3D[]) => void;
-    /** elementi secondari: compaiono avvicinandosi, quando sono ancora piccoli a schermo */
     detail: (...objects: THREE.Object3D[]) => void;
-    /** animazioni dell'ambiente */
     onUpdate: (fn: Update) => void;
-    /** un disegno in più, prima di quello della stanza */
     onBefore: (
       fn: (
         renderer: THREE.WebGLRenderer,
@@ -137,12 +114,12 @@ export async function createRoom(
         camera: THREE.PerspectiveCamera,
       ) => void,
     ) => void;
-    /** un oggetto da cliccare: la scatola che lo contiene, un po' abbondante */
     thing: (
       id: string,
       size: [number, number, number],
       at: [number, number, number],
       onPoke?: () => void,
+      onLeave?: () => void,
     ) => void;
     onDispose: (fn: () => void) => void;
   }) => void | Promise<void>,
@@ -164,6 +141,7 @@ export async function createRoom(
   let before: Room["before"] = null;
   const things: Room["things"] = new Map();
   const pokes = new Map<string, () => void>();
+  const leaves = new Map<string, () => void>();
   await build({
     add: (...o) => content.add(...o),
     detail: (...o) => details.add(...o),
@@ -171,18 +149,18 @@ export async function createRoom(
     onBefore: (fn) => {
       before = (renderer, camera) => fn(renderer, scene, camera);
     },
-    thing(id, size, at, onPoke) {
+    thing(id, size, at, onPoke, onLeave) {
       const hit = new THREE.Mesh(new THREE.BoxGeometry(...size));
       hit.position.set(...at);
-      hit.visible = false; // il raggio la trova lo stesso
+      hit.visible = false;
       content.add(hit);
       things.set(id, hit);
       if (onPoke) pokes.set(id, onPoke);
+      if (onLeave) leaves.set(id, onLeave);
     },
     onDispose: (fn) => ends.push(fn),
   });
 
-  /* ---------- luci ---------- */
   const target = new THREE.Object3D();
   target.position.set(0, 0.6, -5.4);
   content.add(target);
@@ -211,14 +189,12 @@ export async function createRoom(
   key.shadow.radius = 5;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.03;
-  // le ombre della stanza sono ferme: si ridisegnano solo quando serve
   key.shadow.autoUpdate = false;
   key.shadow.needsUpdate = true;
   const fill = light(lights.fill, lights.fillPower, [6, 3, 4]);
   light("#ffffff", 0.5, [0, 8, 2]);
   light(lights.fill, 0.35, [-6, 2, 3]);
 
-  /* ---------- disegno solo dentro l'apertura ---------- */
   content.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     for (const m of [o.material].flat() as THREE.Material[]) {
@@ -230,6 +206,10 @@ export async function createRoom(
 
   let detailOn = -1;
   return {
+    relight(environment) {
+      scene.environment = environment;
+      key.shadow.needsUpdate = true;
+    },
     dest: spec.dest,
     scene,
     offset,
@@ -242,8 +222,6 @@ export async function createRoom(
         key.shadow.needsUpdate = true;
       }
       key.shadow.autoUpdate = live;
-      // l'origine del mondo si muove col pupo: la matrice dell'ombra va tenuta al passo
-      // anche quando la mappa non si ridisegna
       if (!live) {
         offset.updateMatrixWorld();
         key.shadow.updateMatrices(key);
@@ -255,6 +233,7 @@ export async function createRoom(
     before,
     things,
     poke: (id) => pokes.get(id)?.(),
+    leave: (id) => leaves.get(id)?.(),
     dispose() {
       for (const fn of ends) fn();
       disposeTree(content);

@@ -1,5 +1,3 @@
-// Bottone a pillola: fondo pieno, testo in grassetto, angoli tondi.
-// Altezze: Sm 2rem ("Take over"), Md 2.75rem, Lg 3.5rem ("Continue").
 .PillButton {
   --bg: var(--clr-ink);
   --bg-hover: #352d4d;
@@ -31,19 +29,16 @@
     background-color 0.3s ease,
     box-shadow 0.3s ease;
 
-  // ---- colori ----
   &--Light {
     --bg: var(--clr-surface);
     --bg-hover: var(--clr-surface);
     --fg: var(--clr-ink);
-    // come le pillole bianche di Tuft: appoggiate, con un'ombra larga e leggera
     --shadow: 0 1px 2px rgb(29 23 48 / 0.06), 0 6px 18px rgb(29 23 48 / 0.08);
     --shadow-hover: 0 1px 2px rgb(29 23 48 / 0.08), 0 10px 26px rgb(
       29 23 48 / 0.12
     );
   }
 
-  // azzurro della testa del pupo: chiaro, quindi testo scuro (contrasto ~9:1)
   &--Sky {
     --bg: var(--clr-sky);
     --bg-hover: #6db6fb;
@@ -55,7 +50,6 @@
     --bg-hover: #5e42c9;
   }
 
-  // ---- misure ----
   &--Sm {
     --height: 2rem;
     --pad: 0.875rem;
@@ -73,7 +67,6 @@
     width: 100%;
   }
 
-  // ---- testo che scorre (come i link della navbar) ----
   &__Mask {
     display: inline-block;
     overflow: hidden;
@@ -92,7 +85,6 @@
     }
   }
 
-  // ---- stati ----
   @media (hover: hover) and (pointer: fine) {
     &:hover {
       background-color: var(--bg-hover);

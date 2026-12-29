@@ -9,17 +9,13 @@ import BaseHead from "./BaseHead.astro";
 interface Props {
   title?: string;
   description?: string;
-  /** Pagine di prova: non indicizzate */
   noindex?: boolean;
-  /** Mostra l'header con la navbar (le pagine di prova lo tolgono) */
-  header?: boolean;
 }
 
 const {
   title = "Meg Supernova - Creative Developer",
   description = "Meg Supernova, creative developer: siti creativi e inclusivi, animazioni e 3D per il web.",
   noindex = false,
-  header = true,
 } = Astro.props;
 ---
 
@@ -29,9 +25,8 @@ const {
 		<BaseHead title={title} description={description} noindex={noindex} />
 	</head>
 	<body>
-		<!-- senza JavaScript il pupo 3D non può partire: si mostra il disegno piatto -->
 		<noscript><style>.Pupo__Poster { opacity: 1 !important; }</style></noscript>
-		{header && <Header />}
+		<Header />
 		<main>
 			<slot />
 		</main>

@@ -4,16 +4,8 @@ import { createSunbed, LOUNGE } from "./contact/lounge";
 import { createPaintedSea } from "./contact/PaintedSea";
 import { createRoom, type RoomSpec } from "./Room";
 
-/*
- * Contatti — non una stanza ma un altro mondo: oltre la porta gialla il mare diventa un
- * dipinto (contact/PaintedSea.ts). Il pupo resta com'è, con una luce più morbida.
- * Il pannello coi contatti è HTML (World.astro), lo apre contact/panel.ts.
- */
-
 export const CONTACTS = (portrait: boolean): RoomSpec => ({
   dest: "contatti",
-  // da desktop il pupo sta a sinistra: da destra entra il pannello coi contatti. Su telefono il
-  // pannello sale dal basso, quindi il pupo resta nella metà alta.
   seat: {
     at: portrait ? [0, -4.3 + LOUNGE.away] : [0.2, -3.4 + LOUNGE.away],
     height: LOUNGE.seat,
@@ -22,7 +14,6 @@ export const CONTACTS = (portrait: boolean): RoomSpec => ({
     hop: 1,
     shades: true,
   },
-  // La camera inquadra la sdraio, un salto più in là della fermata
   stop: portrait ? [0, -4.3] : [0.2, -3.4],
   view: portrait
     ? {
@@ -64,7 +55,7 @@ export function createRoomContacts(
       const bed = createSunbed();
       bed.position.set(spot.x, 0, spot.z);
       bed.rotation.y = spot.yaw;
-      add(bed); // sempre: si vede già dalla porta, insieme alla sua ombra
+      add(bed);
       onUpdate(sea.update);
     },
   );

@@ -36,14 +36,6 @@ import { box, breathe, merge, roundedRect } from "./kit";
 import { STENCIL } from "./PortalSystem";
 import { createRoom, type RoomSpec } from "./Room";
 
-/*
- * Ciao! — il salotto di Meg, dipinto ad acquerello come Contatti (ciao/watercolor.ts): divanetto blu a palle, specchio
- * ondulato, cassapanca rosa con la macchina fotografica e la foto di famiglia, mensole di
- * libri, tavolino a scacchi. Il pupo rotola dentro e si siede sul divanetto.
- *
- * Due disposizioni degli stessi mobili: larga e, sui telefoni, più raccolta.
- */
-
 interface Plan {
   left: number;
   right: number;
@@ -52,12 +44,10 @@ interface Plan {
   mirror: number;
   cube: [number, number];
   chest: { x: number; w: number };
-  /** sulla parete di destra: centro, larghezza, altezze */
   shelves: { z: number; w: number; y: [number, number] };
   table: { at: [number, number]; size: number };
   rug: { x: number; z: number; w: number; d: number };
   ficus: [number, number];
-  /** il quadro della Via Lattea, sulla parete di fondo, centrato sulla cassapanca */
   painting: { x: number; y: number; w: number };
 }
 
@@ -75,7 +65,6 @@ const WIDE: Plan = {
   ficus: [6.4, -5.9],
   painting: { x: 4.75, y: 5.3, w: 3 },
 };
-// verticale: il tavolino viene avanti, tra il divanetto e chi guarda resta aria
 const TALL: Plan = {
   left: -4.7,
   right: 4.5,
@@ -92,7 +81,6 @@ const TALL: Plan = {
 };
 const planFor = (portrait: boolean) => (portrait ? TALL : WIDE);
 
-/** Dalla seduta a dove il pupo smette di rotolare: davanti al divanetto */
 const HOP = 3.1;
 
 export const CIAO = (portrait: boolean): RoomSpec => {
@@ -113,12 +101,11 @@ export const CIAO = (portrait: boolean): RoomSpec => {
   };
 };
 
-const WALL = -11.2; // parete di fondo
-const FRONT = 9; // muri e pavimento arrivano fin dietro alla camera
+const WALL = -11.2;
+const FRONT = 9;
 const CHEST_H = 1.85;
 const TABLE_H = 1.13;
 const CHEST_Z = WALL + 0.95;
-/** dietro al divanetto: spunta da sopra lo schienale */
 const MIRROR = { w: 2.5, h: 5.6, y: 3.75 };
 const WALLS = "#fffaf3";
 const FLOOR = "#fbd9b4";
@@ -154,7 +141,6 @@ export function createRoomCiao(
       const long = FRONT - WALL;
       const midZ = (FRONT + WALL) / 2;
 
-      /* ---------- muri e pavimento: ricevono le ombre, non ne fanno ---------- */
       const shell = paintHeap();
       const outline = wavy(MIRROR.w, MIRROR.h, 0.17, 6);
       const wall = new THREE.Shape([
@@ -163,7 +149,6 @@ export function createRoomCiao(
         new THREE.Vector2(plan.right, plan.high),
         new THREE.Vector2(plan.left, plan.high),
       ]);
-      // dietro allo specchio il muro è aperto: c'è solo il vetro
       wall.holes.push(
         new THREE.Path(
           outline.map(
@@ -180,7 +165,6 @@ export function createRoomCiao(
         new THREE.Vector2(-long / 2, plan.high),
       ]);
       const glass = win.z - midZ;
-      // girato di 90°, lo x della sagoma diventa -z
       side.holes.push(
         new THREE.Path([
           new THREE.Vector2(-glass - win.w / 2, win.y - win.h / 2),
@@ -204,7 +188,6 @@ export function createRoomCiao(
         [plan.right, plan.high / 2, midZ],
         [0, -Math.PI / 2, 0],
       );
-      // battiscopa: coi muri, così sul pavimento non fa ombra
       shell.put(box(wide, 0.42, 0.16, 0.06), CREAM, [midX, 0.2, WALL + 0.07]);
       shell.put(box(0.16, 0.42, long, 0.06), CREAM, [
         plan.left + 0.07,
@@ -215,8 +198,6 @@ export function createRoomCiao(
       walls.castShadow = false;
       add(walls);
 
-      // fuori, le montagne: lontane dal muro, così si muovono con la camera. Larghe abbastanza
-      // da riempire la finestra anche vista nello specchio
       const outside = painted(
         canvasOf(
           new THREE.PlaneGeometry(24, 9)
@@ -225,14 +206,11 @@ export function createRoomCiao(
         ),
         { map: windowView(), bleed: 0.004, shadows: false, paper: 0.4 },
       );
-      // luce piena, come fuori: rivolta com'è sarebbe in ombra
       const n = outside.geometry.getAttribute("normal");
       for (let i = 0; i < n.count; i++) n.setXYZ(i, 0.2, 0.9, 0.38);
       add(outside);
 
-      // telaio della finestra: niente ombre
       const plain = paintHeap();
-      // finestra: telaio e davanzale, senza ombre come il muro
       const winX = plan.left;
       for (const s of [-1, 1]) {
         plain.put(box(0.3, win.h + 0.3, 0.2, 0.07), CREAM, [
@@ -255,15 +233,12 @@ export function createRoomCiao(
       add(painted(plain.geometry(), { shadows: false }));
 
       await breathe();
-      /* ---------- piante: sfiorate, ondeggiano ---------- */
       const plant = createPlanter(add, onUpdate);
 
       await breathe();
-      /* ---------- mobili e oggetti ---------- */
       const heap = paintHeap();
       const { object } = heap;
 
-      // cubo giallo, vaso coi tulipani
       const [cx, cz] = plan.cube;
       cube(object([cx, 0, cz]), portrait ? 1.3 : 1.7, 2);
       vase(object([cx, 2, cz + 0.1]));
@@ -275,10 +250,8 @@ export function createRoomCiao(
       );
       thing("tulipani", [2.3, 2.7, 1.5], [cx, 3.3, cz + 0.1], bunch);
 
-      // specchio
       mirrorFrame(object([plan.mirror, MIRROR.y, WALL + 0.12]), outline);
 
-      // cassapanca e i suoi oggetti
       const { x: hx, w: hw } = plan.chest;
       chest(object([hx, 0, CHEST_Z]), hw, CHEST_H);
       const small = portrait ? 0.72 : 1;
@@ -292,7 +265,6 @@ export function createRoomCiao(
         [1.35 * small, 1.05 * small, 0.9 * small],
         [hx - 0.06 * hw, CHEST_H + 0.47 * small, CHEST_Z + 0.2],
       );
-      // palla da discoteca: ogni faccetta prende un colore
       const facets = ["#dfe6ff", "#bccdf6", "#fff6ea", "#cfc6f4", "#f6d3e4"];
       let corner = 0;
       on(0.76, 0.1)(
@@ -300,7 +272,6 @@ export function createRoomCiao(
         () => facets[(Math.floor(corner++ / 3) * 7) % 5],
         [0, 0.29, 0],
       );
-      // foto di famiglia, con la cornice gialla
       const frameAt = new THREE.Vector3(
         hx + 0.36 * (hw / 2),
         CHEST_H + 0.6 * small + 0.02,
@@ -326,7 +297,6 @@ export function createRoomCiao(
       add(picture);
 
       await breathe();
-      // mensole di libri, sulla parete di destra
       const { shelves } = plan;
       for (const [i, y] of shelves.y.entries())
         shelf(
@@ -344,7 +314,6 @@ export function createRoomCiao(
         ],
       );
 
-      // quadro della Via Lattea, cornice di legno chiaro
       const art = { ...plan.painting, h: plan.painting.w * 0.625 };
       const hung = object([art.x, art.y, WALL + 0.12]);
       for (const s of [-1, 1]) {
@@ -383,7 +352,6 @@ export function createRoomCiao(
       );
 
       await breathe();
-      // sul tavolino: il piattino
       const { size } = plan.table;
       const [tx, tz] = plan.table.at;
       const TOP = TABLE_H * size;
@@ -401,7 +369,6 @@ export function createRoomCiao(
       add(painted(couch.geometry()));
 
       await breathe();
-      /* ---------- tappeto ---------- */
       const { rug } = plan;
       const rugMap = rugTexture();
       rugMap.repeat.set(1 / rug.w, 1 / rug.d);
@@ -415,7 +382,6 @@ export function createRoomCiao(
       );
       add(painted(rugGeo, { map: rugMap, bleed: 0.013 }));
 
-      /* ---------- tavolino a scacchi ---------- */
       const check = checker();
       const top = blob(1.95, 1.4, (t) => 1.02 - 0.15 * Math.cos(4 * t), 120);
       const tableGeo = canvasOf(
@@ -440,11 +406,9 @@ export function createRoomCiao(
       );
       add(painted(tableGeo, { map: check, bleed: 0.035 }));
 
-      /* ---------- nello specchio (ciao/mirror.ts) ---------- */
       const mirror = createMirror(new THREE.Shape(outline), MIRROR, lowPower);
       mirror.glass.position.set(plan.mirror, MIRROR.y, WALL + 0.02);
       add(mirror.glass);
-      // la parete che sta dietro alla camera si vede solo riflessa
       const front = paintHeap();
       front.put(
         new THREE.PlaneGeometry(wide, plan.high + 0.2),

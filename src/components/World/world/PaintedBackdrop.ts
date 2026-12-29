@@ -3,22 +3,11 @@ import { layoutFor, smooth } from "./config";
 import { BRUSH_GLSL, createPaintedSea } from "./contact/PaintedSea";
 import type { Environment } from "./EnvironmentManager";
 
-/*
- * Il panorama dipinto dietro al prato, al posto di quello di Landscape. Cielo, mare e sole sono
- * lo stesso dipinto della stanza Contatti, visto da qui; le montagne sono le stesse cime di
- * Landscape, ma sfumate, dentro al dipinto. La spiaggia vera si scioglie in quella dipinta.
- *
- * Il sole è uno solo: sul prato sta dove si vede, e mentre si va verso Contatti si sposta fino
- * a combaciare con quello della stanza.
- */
-
 const BINS = 256;
-const FROM = -116; // gradi: l'arco delle montagne, come in Landscape
+const FROM = -116;
 const TO = 15;
-/** Distanza del crinale di ogni quinta, dalla più vicina, e limiti per riconoscerne i vertici */
 const RIDGES = [45, 68, 99, 138];
 const EDGES = [0, 53, 78, 110, 999];
-/** Direzione, altezza e raggio del sole nella stanza (vedi PaintedSea) */
 const ROOM_SUN = [0.1, 0.12, 0.085];
 
 const swap = (code: string, from: string, to: string) => {
@@ -27,7 +16,6 @@ const swap = (code: string, from: string, to: string) => {
   return code.replace(from, to);
 };
 
-/** Altezza dei crinali per direzione, una riga per quinta, letta dalle montagne vere */
 function skyline(mountains: THREE.BufferGeometry) {
   const data = new Float32Array(BINS * RIDGES.length);
   const pos = mountains.getAttribute("position");
@@ -39,7 +27,6 @@ function skyline(mountains: THREE.BufferGeometry) {
     const deg = THREE.MathUtils.radToDeg(Math.atan2(x, -z));
     const at = Math.round(((deg - FROM) / (TO - FROM)) * (BINS - 1));
     if (at < 0 || at >= BINS) continue;
-    // la maglia è più rada delle colonne: ogni vertice vale anche per le vicine
     for (let k = Math.max(0, at - 1); k <= Math.min(BINS - 1, at + 1); k++)
       data[row * BINS + k] = Math.max(data[row * BINS + k], pos.getY(i));
   }
@@ -73,7 +60,6 @@ const MOUNTAINS = /* glsl */ `
     float b = texelFetch(uRidge, ivec2(min(i + 1, ${BINS - 1}), row), 0).r;
     return mix(a, b, u - float(i));
   }
-  // una quinta: piena sul crinale, sciolta in basso; il bordo è più netto in certi punti
   vec3 ridge(vec3 under, vec3 ray, int row, float r, vec3 top, vec3 mid) {
     float a = dot(ray.xz, ray.xz);
     float b = dot(uEye.xz, ray.xz);
@@ -83,7 +69,7 @@ const MOUNTAINS = /* glsl */ `
     float h = crest(row, az);
     float melt = r * mix(0.006, 0.024, smoothstep(0.35, 0.65, noise(vec2(az * 9.0 + float(row) * 5.0, p.y / r * 9.0))));
     float on = smoothstep(melt, -melt, p.y - h) * smoothstep(0.035, 0.075, h / r)
-      * smoothstep(-0.045, 0.01, p.y / r); // la base si perde nei campi
+      * smoothstep(-0.045, 0.01, p.y / r);
     float up = clamp(p.y / (r * 0.2), 0.0, 1.0);
     vec3 c = mix(CREAM, mid, smoothstep(0.02, 0.4, up));
     c = mix(c, top, 0.85 * smoothstep(0.3, 0.85, up));
@@ -103,7 +89,7 @@ export function paintBackdrop(env: Environment, aspect: number) {
     { ...portals.contatti, x: 0, z: 0, rot: 0 },
     portrait,
     {
-      x: 1e4, // niente sdraio né la sua ombra
+      x: 1e4,
       z: 0,
       yaw: 0,
     },
@@ -123,7 +109,6 @@ export function paintBackdrop(env: Environment, aspect: number) {
     }
   });
 
-  // più piccolo che nella stanza: qui si deve vedere intero, sotto al menu
   const base = portrait ? [0.125, 0.085, 0.05] : [0.235, 0.088, 0.05];
   const sun = new THREE.Vector3(...base);
   const { mesh } = sea;
@@ -134,10 +119,8 @@ export function paintBackdrop(env: Environment, aspect: number) {
   });
   let code = material.fragmentShader;
   code = swap(code, "const vec2 SUN = vec2(0.1, 0.12);", MOUNTAINS);
-  // i promontori di Contatti qui lasciano il posto alle montagne
   code = swap(code, "m * mix(0.38, 0.8,", "0.0 * m * mix(0.38, 0.8,");
   code = swap(code, "const float SUN_R = 0.085;", "");
-  // dove non si vede non si dipinge: in alto, dove è già sfumato, e in basso sotto al prato
   code = swap(
     code,
     "vec3 c = paintSky(",
@@ -151,7 +134,6 @@ export function paintBackdrop(env: Environment, aspect: number) {
     }
     vec3 c = paintSky(`,
   );
-  // in alto il dipinto sfuma nel cielo della pagina: sopra c'è la hero
   code = swap(
     code,
     "gl_FragColor = vec4(grain(c, uGrain), 1.0);",
@@ -189,29 +171,23 @@ export function paintBackdrop(env: Environment, aspect: number) {
   };
 }
 
-/** Il verde del prato, uguale per terra, erba e campi: vuole `noise` e `wash` di BRUSH_GLSL */
 export const MEADOW_GLSL = /* glsl */ `
   vec3 meadow(vec2 p) {
     float broad = wash(p * vec2(0.13, 0.2) + 3.0);
     float dab = wash(p * vec2(0.34, 0.62) + 20.0);
     vec3 c = mix(vec3(0.63, 0.86, 0.66), vec3(0.9, 0.93, 0.68), smoothstep(0.36, 0.62, broad));
     c = mix(c, vec3(0.42, 0.72, 0.65), 0.6 * smoothstep(0.52, 0.72, dab));
-    // l'orlo dove l'acqua si è fermata
     c = mix(c, c * vec3(0.78, 0.9, 0.86), 0.7 * smoothstep(0.022, 0.0, abs(broad - 0.52)));
     return mix(c, LILAC, 0.5 * smoothstep(0.5, 0.75, wash(p * 0.11 + 41.0)));
   }`;
 
-/** I campi tra il giardino e le montagne: velature larghe che schiariscono andando lontano */
 const FIELDS = /* glsl */ `
   ${BRUSH_GLSL}
   ${MEADOW_GLSL}
-  // nel terreno \`grain\` è già il nome di una variabile
   vec3 dusty(vec3 c) { return grain(c, 1.5); }
   vec3 fields(vec3 near, vec2 p, float far, vec3 n) {
-    // da vicino le macchie dell'erba, poi una velatura sola, appena mossa
     vec3 calm = mix(vec3(0.7, 0.89, 0.69), vec3(0.79, 0.92, 0.7), wash(p * 0.07 + 8.0));
     vec3 c = mix(near, calm, 0.88 * smoothstep(11.0, 17.0, far));
-    // i dossi: luce crema da una parte, azzurro dall'altra
     float side = dot(n, normalize(vec3(-0.6, 0.35, 0.6)));
     c = mix(c, CREAM, 0.22 * smoothstep(0.4, 0.75, side));
     c = mix(c, mix(LEAF, BLUE, 0.35), 0.2 * smoothstep(0.32, 0.0, side));
@@ -219,11 +195,10 @@ const FIELDS = /* glsl */ `
     return grain(c, 1.5);
   }`;
 
-/** Campi dipinti, e il terreno sfuma prima dell'acqua: sotto c'è la spiaggia del dipinto */
 function meltShore(ground: THREE.Mesh, material: THREE.Material) {
   const before = material.onBeforeCompile;
   material.transparent = true;
-  ground.renderOrder = -5; // dopo il dipinto, prima di ombre e porte
+  ground.renderOrder = -5;
   material.customProgramCacheKey = () => "terreno-dipinto";
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
@@ -235,7 +210,6 @@ function meltShore(ground: THREE.Mesh, material: THREE.Material) {
       );
     shader.fragmentShader = shader.fragmentShader
       .replace("void main() {", `varying vec3 vUp;\n${FIELDS}\nvoid main() {`)
-      // da vicino resta la luce vera, con le sue ombre: cambiano solo i colori
       .replace(
         "vec3 field = uFar",
         "vec3 dabs = meadow(vPlace);\n        lawn = mix(lawn, pow(dabs, vec3(2.2)), 0.75);\n        vec3 field = uFar",

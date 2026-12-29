@@ -1,14 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-/*
- * Botanica del mondo: forme delle piante, modellate a codice come fogli e petali curvi.
- *
- * Ogni specie è una geometria sola, con i colori nei vertici, e si ripete per istanze.
- * `aTint` dice quali vertici prendono il colore dell'istanza (i petali) e quali tengono
- * il proprio (steli e foglie). Il vento è nel vertex shader, uguale a quello dell'erba.
- */
-
 export interface Breeze {
   uTime: { value: number };
   uWind: { value: number };
@@ -17,20 +9,17 @@ export interface Breeze {
 type V3 = [number, number, number];
 const TAU = Math.PI * 2;
 const c1 = new THREE.Color();
-/** Si sfuma vertice per vertice, sempre tra gli stessi pochi colori: si leggono una volta sola */
 const known = new Map<string, THREE.Color>();
 const read = (name: string) => {
   const c = known.get(name) ?? new THREE.Color(name);
   known.set(name, c);
   return c;
 };
-/** Sfumatura tra due colori */
 export const blend = (a: string, b: string, t: number): V3 => {
   c1.copy(read(a)).lerp(read(b), Math.min(1, Math.max(0, t)));
   return [c1.r, c1.g, c1.b];
 };
 
-/** Superficie curva da due parametri: u lungo la foglia, v da un bordo all'altro (-1..1) */
 export function sheet(
   nu: number,
   nv: number,
@@ -59,7 +48,6 @@ export function sheet(
   return finish(g, tint);
 }
 
-/** Solido già fatto (sfera, tubo) nello stesso formato */
 export function solid(
   g: THREE.BufferGeometry,
   color: (x: number, y: number, z: number) => V3,
@@ -104,7 +92,6 @@ const move = (
   return g.applyMatrix4(o.matrix);
 };
 
-/** Materiale delle piante. `rigid`: si sposta tutta insieme (le foglie delle chiome) */
 export function plantMaterial(
   breeze: Breeze,
   sway: number,
@@ -152,12 +139,6 @@ export function plantMaterial(
   return m;
 }
 
-/* ---------- foglie ---------- */
-
-/**
- * Foglia arcuata, lunga circa 1: parte da terra, sale e ricade verso z+.
- * `width` mezza larghezza, `droop` quanto ricade, `wave` bordo ondulato.
- */
 export function archedLeaf(
   width: number,
   droop: number,
@@ -167,7 +148,6 @@ export function archedLeaf(
   nu = 12,
   tint = 0,
 ) {
-  // linea di mezzo, integrata passo passo
   const mid: [number, number, number][] = [[0, 0, 1.35]];
   for (let i = 1; i <= nu; i++) {
     const a = 1.35 - droop * (i / nu) ** 1.5;
@@ -181,7 +161,6 @@ export function archedLeaf(
       const [y, z, a] = mid[Math.round(u * nu)];
       const stalk = 0.012 + 0.05 * width;
       const w = stalk + width * Math.sin(Math.PI * u ** 0.85) ** 0.75;
-      // a doccia: i bordi più alti della nervatura
       const lift =
         Math.abs(v) ** 1.4 * w * 0.42 +
         wave * Math.sin(u * 21 + v) * Math.abs(v) * w;
@@ -210,8 +189,6 @@ const stem = (h: number, lean: number, r = 0.016) =>
     (_x, y) => blend("#4f9a68", "#8fc77f", y / h),
   );
 
-/* ---------- fiori (alti circa 1, base a y = 0) ---------- */
-
 export function tulip(open: number) {
   const parts = [stem(0.72, 0.03)];
   for (const k of [0, 1, 2])
@@ -235,7 +212,6 @@ export function tulip(open: number) {
             (inner ? 0.88 : 1);
           const half = 0.72 * Math.sin(Math.PI * (0.16 + 0.8 * u)) ** 0.75;
           const a = a0 + v * half;
-          // petalo a cucchiaio: il centro sporge, la punta si arriccia in fuori
           const rr = r * (1 - 0.1 * v * v) + open * 0.05 * u ** 5;
           return [
             0.03 + Math.cos(a) * rr,
@@ -254,7 +230,6 @@ export function tulip(open: number) {
   return join(parts);
 }
 
-/** Fogliolina delle chiome: a cucchiaio, punta verso y+, dorso verso z+ */
 export const canopyLeaf = () =>
   sheet(
     3,
@@ -270,9 +245,6 @@ export const canopyLeaf = () =>
     1,
   );
 
-/* ---------- rampicanti delle porte ---------- */
-
-/** Foglia d'edera: tre lobi, punta verso y+, dorso verso z+ */
 export const ivyLeaf = () =>
   sheet(
     5,
@@ -288,7 +260,6 @@ export const ivyLeaf = () =>
     1,
   );
 
-/** Buganvillea: tre brattee larghe attorno a un cuore chiaro, aperta verso y+ */
 export function bougainvillea() {
   const parts: THREE.BufferGeometry[] = [];
   for (let k = 0; k < 3; k++) {
@@ -322,9 +293,6 @@ export function bougainvillea() {
   return join(parts);
 }
 
-/* ---------- margherita e aromatiche (base a y = 0) ---------- */
-
-/** Dado deterministico delle forme: stessa pianta a ogni visita */
 const dice = (seed: number) => {
   let n = seed;
   return () => {
@@ -333,7 +301,6 @@ const dice = (seed: number) => {
   };
 };
 
-/** Margherita: petali stretti e bianchi in un giro solo, cuore giallo bombato */
 export function daisy() {
   const parts = [
     stem(0.9, 0.04, 0.02),
@@ -390,10 +357,6 @@ export function daisy() {
   return join(parts);
 }
 
-/**
- * Rosmarino: rami legnosi che partono bassi e risalgono, ognuno a modo suo, fitti di
- * aghi verde scuro (chiari sotto); qualche fiorellino azzurro verso le punte.
- */
 export function rosemary(rich: boolean) {
   const d = dice(1312);
   const parts: THREE.BufferGeometry[] = [];
@@ -453,7 +416,6 @@ export function rosemary(rich: boolean) {
         ),
       );
     }
-    // fiori: piccoli, a gruppetti, non su tutti i rami
     if (i % 3 === 0)
       for (let k = 0; k < 5; k++) {
         const c = curve.getPointAt(0.66 + k * 0.065);

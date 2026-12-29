@@ -44,6 +44,17 @@ describe("avanzamento del caricamento", () => {
     expectTask("pupo", 5);
     expect(loadProgress()).toBe(0.5);
   });
+  it("a pagina letta, un posto che nessuno ha preso non si aspetta più", () => {
+    const page = new EventTarget();
+    vi.stubGlobal("document", page);
+    expectTask("mondo", 5);
+    expectTask("pupo", 5);
+    const pupo = loadTask("pupo", 5);
+    page.dispatchEvent(new Event("DOMContentLoaded"));
+    expect(loadProgress()).toBe(0.5);
+    pupo.done();
+    expect(loadProgress()).toBe(1);
+  });
   it("si può smettere di ascoltare", () => {
     const heard = vi.fn();
     const stop = onLoadProgress(heard);

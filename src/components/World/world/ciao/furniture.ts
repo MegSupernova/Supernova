@@ -3,22 +3,13 @@ import { random } from "../config";
 import { box, cylinder, extrude, lathe, tube } from "../kit";
 import type { Put } from "./watercolor";
 
-/*
- * I mobili e gli oggetti del salotto di Meg, tutti dipinti ad acquerello. Ogni funzione mette i pezzi nel
- * mucchio (`put`) nelle coordinate dell'oggetto: base a y = 0, fronte verso z+.
- * Misure in raggi del pupo.
- */
-
 type V3 = [number, number, number];
 const PI = Math.PI;
-/** Giallo del gambo della lampada, della cornice e del cubo */
 export const YELLOW = "#ffcf3f";
 const ball = (r: number, w = 36, h = 24) => new THREE.SphereGeometry(r, w, h);
-/** Solido da una pianta (x, profondità) alzato di h */
 const slab = (plan: THREE.Shape, h: number, bevel: number, curve = 24) =>
   extrude(plan, h, bevel, curve).rotateX(-PI / 2);
 
-/** Contorno chiuso e morbido, dal raggio in funzione dell'angolo */
 export function blob(
   a: number,
   b: number,
@@ -32,9 +23,6 @@ export function blob(
   return new THREE.Shape(pts);
 }
 
-/* ---------- divanetto blu, a palle ---------- */
-
-/** Dove siede il pupo: altezza della conca tra le palle davanti e quelle dietro */
 export const SOFA_SEAT = 1.08;
 
 export function sofa(put: Put) {
@@ -42,7 +30,6 @@ export function sofa(put: Put) {
   let i = 0;
   const puff = (at: V3, r: number, s: V3) =>
     put(ball(r, 40, 28), blues[i++ % 3], at, [0, i, 0], s);
-  // quattro file di palle, schiacciate una sull'altra: davanti, seduta, schiena, testa
   for (const x of [-0.98, 0, 0.98]) {
     const mid = x === 0;
     puff([x, 0.6, 0.98], 0.7, [1.02, 0.94, 1.12]);
@@ -52,9 +39,6 @@ export function sofa(put: Put) {
   for (const x of [-0.6, 0.6]) puff([x, 2.38, -1.52], 0.72, [1.06, 0.92, 0.96]);
 }
 
-/* ---------- specchio ondulato ---------- */
-
-/** Contorno dello specchio, centrato: i lati ondeggiano, uno allo specchio dell'altro */
 export function wavy(w: number, h: number, amp: number, waves: number) {
   const right: THREE.Vector2[] = [];
   const r = 0.42;
@@ -80,14 +64,11 @@ export function mirrorFrame(put: Put, outline: THREE.Vector2[]) {
   put(new THREE.TubeGeometry(line, 260, 0.2, 14, true), "#fff8ee");
 }
 
-/* ---------- cassapanca rosa e quello che ci sta sopra ---------- */
-
 export function chest(put: Put, w: number, h: number) {
   const pink = "#f58bb0";
   put(box(w - 0.2, h - 0.1, 1.3, 0.12, 4), pink, [0, h / 2, -0.12]);
   put(box(w + 0.06, 0.2, 1.6, 0.1, 4), "#f897b9", [0, h - 0.1, -0.02]);
   put(box(w + 0.02, 0.14, 1.54, 0.07, 4), pink, [0, 0.07, -0.02]);
-  // fronte a canne
   const n = Math.round(w / 0.3);
   const step = (w - 0.12) / n;
   for (let i = 0; i < n; i++)
@@ -98,7 +79,6 @@ export function chest(put: Put, w: number, h: number) {
     );
 }
 
-/** Lampada a fungo: cappello blu, gambo giallo */
 export function mushroomLamp(put: Put) {
   put(
     lathe(
@@ -134,13 +114,11 @@ export function mushroomLamp(put: Put) {
   );
 }
 
-/** Lumino color panna in un bicchierino */
 export function votive(put: Put) {
   put(cylinder(0.15, 0.12, 0.28, 24), "#ffe7c4", [0, 0.14, 0]);
   put(ball(0.05, 12, 8), "#ffab3d", [0, 0.31, 0], [0, 0, 0], [0.8, 1.5, 0.8]);
 }
 
-/** Macchina fotografica nera, semplice: corpo, mirino, ghiere, obiettivo */
 export function camera(put: Put) {
   const black = "#4a4568";
   put(box(1.12, 0.62, 0.36, 0.09, 4), black, [0, 0.33, 0]);
@@ -152,7 +130,6 @@ export function camera(put: Put) {
   const front: V3 = [PI / 2, 0, 0];
   put(cylinder(0.28, 0.3, 0.2, 32), "#575174", [0, 0.35, 0.26], front);
   put(cylinder(0.25, 0.25, 0.2, 32), "#35304f", [0, 0.35, 0.42], front);
-  // vetro dell'obiettivo: blu, con un riflesso di cielo
   put(
     new THREE.SphereGeometry(0.21, 32, 16, 0, PI * 2, 0, 0.9),
     (p) => (p.x < -0.02 && p.z < -0.02 ? "#b9d2fb" : "#5266b8"),
@@ -161,7 +138,6 @@ export function camera(put: Put) {
   );
 }
 
-/** Mensola coi libri: dritti, uno inclinato, qualcuno sdraiato */
 export function shelf(put: Put, w: number, seed: number) {
   const rnd = random(seed);
   const covers = [
@@ -192,7 +168,6 @@ export function shelf(put: Put, w: number, seed: number) {
     const d = 0.5 + rnd() * 0.12;
     const color = pick();
     put(box(t, h, d, 0.035, 2), color, [x + t / 2, top + h / 2, 0]);
-    // fascetta sul dorso
     if (rnd() > 0.45)
       put(box(t + 0.012, 0.07, 0.04, 0.015, 1), "#fff6e9", [
         x + t / 2,
@@ -207,7 +182,6 @@ export function shelf(put: Put, w: number, seed: number) {
     [x + 0.2, top + 0.42, 0],
     [0, 0, 0.24],
   );
-  // sdraiati, in fondo
   let y = top;
   for (let i = 0; i < 3; i++) {
     const t = 0.13 + rnd() * 0.05;
@@ -220,8 +194,6 @@ export function shelf(put: Put, w: number, seed: number) {
     y += t;
   }
 }
-
-/* ---------- cubo giallo, vaso e gerbere ---------- */
 
 export function vase(put: Put) {
   const patches = [
@@ -251,7 +223,6 @@ export function vase(put: Put) {
         [0.15, 0.92],
         [0, 0.8],
       ].flatMap((p, i, all) => {
-        // profilo più fitto: le macchie di colore hanno il bordo netto
         const q = all[i + 1];
         if (!q) return [p as [number, number]];
         return [0, 0.2, 0.4, 0.6, 0.8].map(
@@ -279,9 +250,6 @@ export function vase(put: Put) {
   );
 }
 
-/* ---------- piante ---------- */
-
-/** Piattino verde dal bordo a onde: il profilo parte da sotto, così il fondo è chiuso */
 export function dish(put: Put) {
   const g = lathe(
     [
@@ -308,7 +276,6 @@ export function dish(put: Put) {
   put(g, "#8fd07c");
 }
 
-/** Petalo di tulipano: pancia in basso, punta in alto. Base a y = 0, alto 1 */
 function petal() {
   const g = ball(1, 14, 12);
   const p = g.getAttribute("position");
@@ -321,14 +288,12 @@ function petal() {
   return g;
 }
 
-/** Mazzo di tulipani, dalla bocca del vaso (y = 0). Tre toni dello stesso colore */
 export function tulips(
   put: Put,
   tones: [string, string, string] = ["#ff8a3d", "#f9702a", "#ffa04d"],
 ) {
   const up = new THREE.Vector3(0, 1, 0);
   const shape = petal();
-  // x, y, z della corolla e misura: quelli esterni si piegano di più
   const heads: V3[] = [
     [-0.86, 0.52, 0.12],
     [-0.52, 0.98, 0.02],
@@ -374,7 +339,6 @@ export function tulips(
       put(shape.clone().applyMatrix4(m), tones[(i + inner) % 3]);
     }
   }
-  // foglie lunghe, che escono dal vaso e ricadono
   for (const [i, a] of [0.2, 1.3, 2.4, 3.3, 5.2].entries()) {
     const leaf = petal();
     const p = leaf.getAttribute("position");
@@ -393,10 +357,6 @@ export function tulips(
   }
 }
 
-/**
- * Cubo giallo: il piano è più chiaro e gli spigoli sono ripassati a pennello, così si legge
- * dove finisce la facciata e dove comincia il sopra.
- */
 export function cube(put: Put, w: number, h: number) {
   put(box(w, h - 0.08, w, 0.03, 2), "#ffc42e", [0, h / 2 - 0.04, 0]);
   put(box(w + 0.1, 0.12, w + 0.1, 0.04, 3), "#fff0b4", [0, h - 0.06, 0]);
@@ -412,7 +372,6 @@ export function cube(put: Put, w: number, h: number) {
   const e = w / 2 + 0.01;
   const y = h - 0.14;
   for (const s of [-1, 1]) {
-    // sotto al bordo del piano: finisce la facciata
     line([-e, y, s * e], [e, y, s * e], 0.036);
     line([s * e, y, -e], [s * e, y, e], 0.036);
     for (const z of [-1, 1])
@@ -420,7 +379,6 @@ export function cube(put: Put, w: number, h: number) {
   }
 }
 
-/** Pianta dalle foglie larghe: il vaso qui, foglie e fusto (che si muovono) in `ficus` */
 export function ficusPot(put: Put) {
   put(
     lathe(
@@ -443,7 +401,6 @@ export function ficusPot(put: Put) {
 }
 
 export function ficus(put: Put) {
-  // direzione, altezza, distanza, lunghezza, quanto pende
   const leaves: [number, number, number, number, number][] = [
     [-0.3, 1.9, 0.5, 0.56, 0.3],
     [0.5, 1.55, 0.6, 0.58, 0.12],
@@ -453,7 +410,6 @@ export function ficus(put: Put) {
     [3.4, 1.45, 0.55, 0.5, 0.1],
     [0.9, 2.2, 0.32, 0.5, 0.65],
     [4.3, 2.0, 0.42, 0.5, 0.4],
-    // in cima, dove finisce il fusto
     [0.5, 2.6, 0.16, 0.42, 1.2],
     [3.5, 2.46, 0.24, 0.34, 0.75],
   ];

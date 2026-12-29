@@ -1,5 +1,3 @@
-// Interruttore tondo: icona nel cerchio e scritta "Nome off/on" (vedi Toggle.astro).
-// La scritta si vede solo da 768px in su, al passaggio del mouse o col focus.
 .Toggle {
   --duration: 0.4s;
   --duration-slow: 0.8s;
@@ -28,7 +26,7 @@
 
   &__Svg {
     width: 1em;
-    max-width: none; // il reset globale lo stringerebbe in una colonna stretta
+    max-width: none;
     height: 1em;
     overflow: visible;
   }
@@ -39,7 +37,6 @@
     stroke-width: 1px;
     opacity: 0.4;
 
-    // secondo cerchio: si disegna al passaggio del mouse
     &--Hover {
       opacity: 0;
       stroke-dasharray: 75.4;
@@ -53,7 +50,6 @@
     }
   }
 
-  // ---- scritta "Nome off/on" ----
   &__Label {
     display: none;
     overflow: hidden;

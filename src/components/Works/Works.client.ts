@@ -1,44 +1,25 @@
 import gsap from "gsap";
-import { SplitText } from "gsap/SplitText";
 import { cardIn, cardOut, rowsOut } from "../../scripts/card";
 import { to } from "../../scripts/paths";
 import { revealLine, waveTitle } from "../../scripts/reveal";
 
-/*
- * I progetti, sotto allo studio (Works.astro). Tre cose:
- *  - lo scroll va a passi: la scritta, poi un progetto per volta, fermo in mezzo allo schermo.
- *    Un gesto, un passo (li conta ScrollDoor); dove una fascia non ci sta intera si scorre
- *    liberi. L'immagine che si affaccia da un bordo è più stretta e si allarga entrando; i
- *    testi, fermi solo con CSS (WorkBand.scss), entrano quando il bordino li ha passati e
- *    sfumano prima che arrivi quello dopo;
- *  - aprire un progetto: la sua immagine cresce fino al posto che ha nella pagina e le parole del
- *    titolo ci salgono sopra; chiuderlo è il contrario. Vale anche per il progetto dopo;
- *  - l'indirizzo: ogni progetto ha il suo, e "indietro" del browser torna all'elenco.
- */
+const GROW = 1.1;
+const WORDS = 0.6;
+const EDGE = 0.28;
+const TIME = 1100;
+const GLIDE = 0.95;
+const SMALL = 0.74;
 
-const GROW = 1.1; // secondi: l'immagine diventa grande
-const WORDS = 0.6; // il titolo: meno, così arriva in alto prima che l'immagine gli passi sotto
-const EDGE = 0.28; // parte di schermo in cui l'immagine finisce di allargarsi
-const TIME = 1100; // ms: la discesa dallo studio, come --under-time in World.scss
-const GLIDE = 0.95; // secondi: da un progetto all'altro
-const SMALL = 0.74; // quanto è stretta quando si affaccia
-
-/** Quello che nella pagina viene dopo l'immagine */
 const REST = ".WorkPage__Text, .WorkPage__Next";
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
-gsap.registerPlugin(SplitText);
-
 export function createWorks(
-  /** il mondo: `.is-works` fa salire la stanza e scoprire i progetti */
   root: HTMLElement,
   panel: HTMLElement,
   events: {
     still: () => boolean;
-    /** si è aperto un progetto, o si è tornati all'elenco */
     onPage: (open: boolean) => void;
-    /** la stanza torna a vedersi: va ridisegnata */
     onDraw: () => void;
   },
 ) {
@@ -52,26 +33,22 @@ export function createWorks(
   const home = { url: to("/"), title: document.title };
 
   let open = false;
-  let sliding = false; // sale o scende
+  let sliding = false;
   let covers = false;
   panel.inert = true;
   let timer = 0;
-  let returning = false; // "indietro" chiesto, popstate non ancora arrivato
+  let returning = false;
   let page: string | null = null;
   let moving = false;
   let line: gsap.core.Timeline | null = null;
-  /** il viaggio in corso tra elenco e progetto: se si cambia idea torna indietro da dov'è */
   let trip: { slug: string; opening: boolean } | null = null;
-  let fresh = false; // appena arrivati: i testi si rimettono a posto tutti, anche quelli già in vista
-  /** rimette a posto ciò che un movimento ha spostato */
+  let queued: { slug: string; band: HTMLElement } | null = null;
+  let fresh = false;
   let restore: (() => void) | null = null;
 
   const sheet = () => (page && pages.get(page)) || list;
 
-  /* ---------- scroll ---------- */
-  /** I testi di una fascia che stanno entrando, e come finirli subito */
   const entering = new Map<HTMLElement, () => void>();
-  /** `null`: di nuovo in vista senza movimento */
   const showTexts = (band: HTMLElement, delay: number | null) => {
     entering.get(band)?.();
     delete band.dataset.texts;
@@ -82,7 +59,7 @@ export function createWorks(
     const line = gsap.timeline({ delay }).add(wave.tween, 0);
     if (short) line.add(revealLine(short), 0.2);
     const finish = () => {
-      line.progress(1).kill(); // la fine dell'onda rimette il titolo intero
+      line.progress(1).kill();
       wave.restore();
       entering.delete(band);
     };
@@ -94,13 +71,11 @@ export function createWorks(
     band.dataset.texts = "off";
   };
 
-  /** `delay`: secondi prima che entrino i testi; null: ci sono già */
   const draw = (delay: number | null = 0) => {
     if (!open) return;
     const on = sheet();
     const vh = panel.clientHeight;
     const flat = events.still();
-    // il pannello può essere ancora in viaggio: si misura da dove sta
     const origin = panel.getBoundingClientRect().top;
     // prima si leggono tutte le misure, poi si scrive: mai a turno, o si ricalcola ogni volta
     const bands = [...on.querySelectorAll<HTMLElement>("[data-work]")].map(
@@ -122,7 +97,6 @@ export function createWorks(
       frame.style.setProperty("--scale", scale.toFixed(4));
       frame.style.setProperty("--from", bottom < below ? "100%" : "0%");
       if (!title) continue;
-      // il bordino di sopra ha passato il titolo, quello di sotto non ci è ancora arrivato
       const seen =
         flat ||
         (title.top >= rect.top - 1 &&
@@ -146,13 +120,11 @@ export function createWorks(
     el.addEventListener("scroll", ask, { signal, passive: true });
   window.addEventListener("resize", ask, { signal });
 
-  /* ---------- un passo alla volta ---------- */
   let glide: gsap.core.Tween | null = null;
   const halt = () => {
     glide?.kill();
     glide = null;
   };
-  /** Dove ci si ferma: la scritta, poi ogni progetto in mezzo allo schermo */
   const stops = () => {
     const vh = list.clientHeight;
     const top = list.getBoundingClientRect().top - list.scrollTop;
@@ -166,7 +138,6 @@ export function createWorks(
       [0],
     );
   };
-  /** Con lo schermo basso, o ingrandito con le dita, a passi non si leggerebbe tutto */
   let steps = false;
   const measure = () => {
     const vh = list.clientHeight;
@@ -190,7 +161,6 @@ export function createWorks(
   };
   window.addEventListener("resize", refit, { signal });
   window.visualViewport?.addEventListener("resize", measure, { signal });
-  // il gesto lo legge ScrollDoor: qui l'elenco non deve scorrere da solo
   list.addEventListener(
     "wheel",
     (e) => {
@@ -198,7 +168,6 @@ export function createWorks(
     },
     { signal, passive: false },
   );
-  /** Alla fermata dopo, o a quella prima. Falso se non ce ne sono più */
   const nudge = (down: boolean) => {
     if (!steps) return false;
     const now = list.scrollTop;
@@ -209,7 +178,6 @@ export function createWorks(
     if (to === undefined) return false;
     const flat = events.still();
     if (flat) list.scrollTop = to;
-    // anche senza movimento si aspetta un po': un gesto lungo non deve valere due passi
     glide = gsap.to(list, {
       scrollTop: to,
       duration: flat ? 0.25 : GLIDE,
@@ -219,17 +187,16 @@ export function createWorks(
     return true;
   };
 
-  /* ---------- movimenti ---------- */
   const stop = () => {
     line?.kill();
     line = null;
     trip = null;
+    queued = null;
     restore?.();
     restore = null;
     moving = false;
   };
 
-  /** Le parole di un titolo, ognuna in un elemento suo */
   const words = (el: HTMLElement) => {
     const text = el.textContent ?? "";
     const parts = text.split(" ").map((w) => {
@@ -242,12 +209,8 @@ export function createWorks(
     return { parts, undo: () => el.replaceChildren(text) };
   };
 
-  /**
-   * Tra la fascia e la pagina: si muovono sempre gli elementi della pagina, partendo da dove
-   * sono nella fascia (o andandoci). La fascia intanto è nascosta.
-   */
   const between = (band: HTMLElement, to: HTMLElement) => {
-    if (entering.has(band)) showTexts(band, null); // le parole partono dal titolo intero
+    if (entering.has(band)) showTexts(band, null);
     const small = band.querySelector<HTMLElement>("[data-band-frame]");
     const label = band.querySelector<HTMLElement>("[data-band-title]");
     const big = to.querySelector<HTMLElement>("[data-page-frame]");
@@ -257,12 +220,10 @@ export function createWorks(
     const card = to.querySelector<HTMLElement>("[data-page-card]");
     if (!small || !label || !big || !title || !card || !photo || !thumb)
       return null;
-    // finché quella grande si scarica, al suo posto c'è quella della fascia
     if (thumb.currentSrc)
       photo.style.background = `url("${thumb.currentSrc}") 50% / cover`;
     const a = small.getBoundingClientRect();
     const b = big.getBoundingClientRect();
-    // col mouse sopra, nella fascia l'immagine è un po' ingrandita: si parte da lì
     const zoom = thumb.getBoundingClientRect().width / a.width;
     const from = words(label);
     const into = words(title);
@@ -270,15 +231,11 @@ export function createWorks(
     const [wa, wb] = [rects(from.parts), rects(into.parts)];
     from.undo();
     small.style.visibility = "hidden";
-    label.style.visibility = "hidden"; // il numero resta, e sfuma con l'elenco
+    label.style.visibility = "hidden";
 
-    /* Il riquadro resta grande com'è nella pagina: se ne sposta il centro, si ritaglia
-     * (clip-path) e si scala l'immagine. Cambiarne larghezza e altezza farebbe ricalcolare
-     * l'impaginazione e ridisegnare l'immagine a ogni frame. */
     const ratio =
       Number(photo.getAttribute("width")) /
         Number(photo.getAttribute("height")) || 1.6;
-    /** larghezza dell'immagine che riempie un riquadro, come object-fit: cover */
     const cover = (w: number, h: number) => Math.max(w, h * ratio);
     const wide = cover(b.width, b.height);
     const radius = getComputedStyle(big).borderTopLeftRadius;
@@ -293,11 +250,8 @@ export function createWorks(
       height: `${wide / ratio}px`,
       willChange: "transform",
     });
-    // cresce di pari passo col riquadro: rifare il conto di `cover` a ogni frame la terrebbe
-    // ferma finché comanda l'altezza, e poi di scatto la farebbe crescere
     const small0 = (cover(a.width, a.height) / wide) * zoom;
     const way = { k: 0 };
-    /** 0 nella fascia, 1 nella pagina */
     const place = () => {
       const go = (from: number, to: number) => from + (to - from) * way.k;
       const w = go(a.width, b.width);
@@ -340,8 +294,8 @@ export function createWorks(
       el.hidden = name !== slug;
       el.inert = false;
       el.style.cssText = "";
-      // anche dopo un movimento interrotto: il prossimo parte da qui
-      gsap.set(el.querySelectorAll(REST), { clearProps: "opacity" });
+      const rest = el.querySelectorAll(REST);
+      if (rest.length) gsap.set(rest, { clearProps: "opacity" });
     }
     list.style.cssText = slug ? "visibility:hidden" : "";
     list.inert = !!slug;
@@ -353,7 +307,6 @@ export function createWorks(
   const titleOf = (slug: string) =>
     pages.get(slug)?.querySelector("[data-page-title]")?.textContent ?? "";
 
-  /** Si è cambiata idea a metà strada: lo stesso movimento all'indietro, da dove si trova */
   const turnBack = (slug: string | null) => {
     if (!line || !trip) return;
     const pageEl = pages.get(trip.slug);
@@ -371,18 +324,17 @@ export function createWorks(
       restore = null;
       line = null;
       settle(slug);
+      goQueued();
     };
     line.eventCallback("onComplete", done);
     line.eventCallback("onReverseComplete", done);
     line.reversed(!line.reversed());
   };
 
-  /** Dall'elenco, o dalla fascia in fondo a un altro progetto */
   const enter = (slug: string, band: HTMLElement) => {
     const to = pages.get(slug);
     if (!to || moving) return;
     const before = sheet();
-    // il progetto dopo può essere lo stesso da cui si parte, se è l'unico: non c'è viaggio
     if (to === before) {
       to.scrollTo({ top: 0, behavior: events.still() ? "auto" : "smooth" });
       return;
@@ -420,14 +372,15 @@ export function createWorks(
         move.way,
         { k: 1, duration: GROW, ease: "power3.inOut", onUpdate: move.place },
         0,
-      )
-      .fromTo(
-        to.querySelectorAll(REST),
+      );
+    const rest = to.querySelectorAll(REST);
+    if (rest.length)
+      line.fromTo(
+        rest,
         { opacity: 0 },
         { opacity: 1, duration: 0.4 },
         GROW - 0.3,
       );
-    // il titolo è più svelto: arriva in alto prima che l'immagine gli passi sotto
     move.words.forEach((w, i) => {
       line?.from(
         w,
@@ -441,7 +394,6 @@ export function createWorks(
     });
   };
 
-  /** Di nuovo l'elenco, con la fascia del progetto in mezzo allo schermo */
   const leave = () => {
     const slug = page;
     const from = slug && pages.get(slug);
@@ -458,7 +410,6 @@ export function createWorks(
     if (back) {
       const r = back.getBoundingClientRect();
       const half = panel.clientHeight / 2;
-      // l'elenco resta dov'era; si sposta solo se il progetto non è quello da cui si è partiti
       if (r.top > half || r.bottom < half)
         list.scrollTop += r.top - (panel.clientHeight - r.height) / 2;
     }
@@ -469,12 +420,12 @@ export function createWorks(
       restore = null;
       line = null;
       settle(null);
+      goQueued();
     };
     if (events.still() || !back) return done();
     moving = true;
     from.inert = true;
     line = gsap.timeline({ onComplete: done });
-    // in fondo ai testi l'immagine non si vede: basta una dissolvenza
     const move = seen ? between(back, from) : null;
     if (!move) {
       line.to(from, { opacity: 0, duration: 0.4, ease: "power2.out" });
@@ -487,8 +438,9 @@ export function createWorks(
     move.place();
     rowsOut(line, move.rows);
     cardOut(line, move.card, "0 0", 0.1);
+    const rest = from.querySelectorAll(REST);
+    if (rest.length) line.to(rest, { opacity: 0, duration: 0.2 }, 0);
     line
-      .to(from.querySelectorAll(REST), { opacity: 0, duration: 0.2 }, 0)
       .to(
         move.way,
         {
@@ -509,15 +461,22 @@ export function createWorks(
     });
   };
 
-  /* ---------- indirizzo ---------- */
+  const goQueued = () => {
+    const next = queued;
+    queued = null;
+    if (next && !page) go(next.slug, next.band);
+  };
   const go = (slug: string, band: HTMLElement) => {
     const again = trip && !trip.opening && trip.slug === slug;
-    // mentre si risale la fascia è ancora sotto al mouse
-    if ((moving && !again) || !pages.has(slug) || !open || sliding) return;
+    if (!pages.has(slug) || !open || sliding) return;
+    if (moving && !again) {
+      if (!page) queued = { slug, band };
+      return;
+    }
+    queued = null;
     halt();
     const state = { work: slug };
     const url = to(`/portfolio/${slug}/`);
-    // da un progetto all'altro si resta a un passo dall'elenco
     if (page) history.replaceState(state, "", url);
     else {
       home.url = location.pathname + location.search;
@@ -532,7 +491,7 @@ export function createWorks(
       returning = false;
       const slug = (e.state as { work?: string } | null)?.work;
       if (!open) {
-        if (slug) location.reload(); // "avanti" dopo aver lasciato la stanza: la sua pagina
+        if (slug) location.reload();
         return;
       }
       if (!slug) return leave();
@@ -549,65 +508,31 @@ export function createWorks(
     (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
       const band = (e.target as Element).closest<HTMLElement>("[data-work]");
-      if (!band || !open) return; // senza 3D restano link normali
+      if (!band || !open) return;
       e.preventDefault();
       go(band.dataset.work ?? "", band);
     },
     { signal },
   );
 
-  /** La scritta è già lì, intera: ci passa un'onda coi colori del pupo e le lettere, una dopo
-   *  l'altra, si molleggiano restando appoggiate */
   let wave: (() => void) | null = null;
   const playTitle = (delay: number) => {
     wave?.();
     const title = list.querySelector<HTMLElement>("h3");
     if (!title || events.still()) return;
-    const style = getComputedStyle(title);
-    const tone = (name: string) => style.getPropertyValue(name).trim();
-    const split = SplitText.create(title, { type: "chars", aria: "auto" });
-    const line = gsap.timeline({ delay, onComplete: () => wave?.() });
+    const { tween, restore } = waveTitle(title);
+    const line = gsap
+      .timeline({ onComplete: () => wave?.() })
+      .add(tween.timeScale(1.3), delay);
     wave = () => {
       wave = null;
       line.kill();
-      split.revert();
+      restore();
     };
-    const each = { each: 0.06 };
-    gsap.set(split.chars, { transformOrigin: "50% 82%" }); // la linea di base
-    line
-      .to(
-        split.chars,
-        {
-          keyframes: [
-            { scaleY: 0.8, scaleX: 1.05, duration: 0.16, ease: "sine.out" },
-            { scaleY: 1.12, scaleX: 0.97, duration: 0.2, ease: "sine.inOut" },
-            {
-              scaleY: 1,
-              scaleX: 1,
-              duration: 0.7,
-              ease: "elastic.out(1, 0.4)",
-            },
-          ],
-          stagger: each,
-        },
-        0,
-      )
-      .to(
-        split.chars,
-        {
-          keyframes: [
-            { color: tone("--clr-violet"), duration: 0.16 },
-            { color: tone("--clr-pink"), duration: 0.22 },
-            { color: style.color, duration: 0.5 },
-          ],
-          stagger: each,
-        },
-        0,
-      );
   };
 
-  /** Fuori dallo schermo: tutto come all'inizio */
   const tidy = () => {
+    queued = null;
     halt();
     wave?.();
     stop();
@@ -620,7 +545,6 @@ export function createWorks(
     page = null;
     settle(null);
   };
-  /** Chi naviga da tastiera passa al titolo, e risalendo torna a "vai avanti" */
   const passFocus = (on: boolean) =>
     (on
       ? list.querySelector<HTMLElement>("h3")
@@ -637,28 +561,22 @@ export function createWorks(
     get open() {
       return open;
     },
-    /** un progetto è aperto */
     get page() {
       return page;
     },
     get moving() {
       return moving || sliding || !!glide;
     },
-    /** l'elenco si scorre a passi, un progetto per volta */
     get stepped() {
       return open && !page && steps;
     },
-    /** l'elemento che scorre adesso */
     get scroll() {
       return sheet();
     },
-    /** copre tutto lo schermo: lo studio non si disegna */
     get covers() {
       return covers;
     },
-    /** Nello studio: le immagini dell'elenco si scaricano prima di scendere */
     prepare: () => load([list]),
-    /** Dallo studio si scende, o ci si risale. Il movimento è in World.scss (`.is-works`) */
     toggle(on: boolean) {
       if (on === open) return;
       window.clearTimeout(timer);
@@ -674,9 +592,7 @@ export function createWorks(
       if (on) {
         loadPages();
         list.scrollTop = 0;
-        // lo slancio del gesto non deve scorrere i progetti mentre arrivano
         list.style.overflowY = "hidden";
-        // si entra ed è già tutto al suo posto: la scritta si anima, non compare
         fresh = true;
         draw(null);
         playTitle(0.5);
@@ -691,7 +607,6 @@ export function createWorks(
         events.still() ? 250 : TIME,
       );
     },
-    /** Già aperto. In fondo all'elenco, se ci si torna risalendo da Contatti */
     show(end = true) {
       const had = root.contains(document.activeElement);
       this.reset();
@@ -702,17 +617,14 @@ export function createWorks(
       list.scrollTop = end ? list.scrollHeight : 0;
       fresh = true;
       draw(null);
-      if (!end) playTitle(0.5);
+      if (!end) playTitle(0.2);
       if (had) passFocus(true);
     },
-    /** la stanza dopo sta per arrivare: la tela torna a disegnare */
     release() {
       covers = false;
       if (open) panel.inert = true;
       events.onDraw();
     },
-    /** Nell'elenco, alla fermata dopo. In un progetto, oltre la fine si passa al prossimo e sopra l'inizio si torna all'elenco.
-     *  Falso se non c'è altro: si va alla stanza dopo, o si torna nello studio */
     step(down: boolean) {
       if (moving || glide) return true;
       if (!page) return nudge(down);
@@ -722,23 +634,26 @@ export function createWorks(
       else return false;
       return true;
     },
+    /** la scelta più recente annulla il progetto in attesa */
+    forget() {
+      queued = null;
+    },
     back() {
       if (!page || returning) return;
       returning = true;
-      history.back(); // poi ci pensa popstate
+      history.back();
     },
-    /** chiuso, senza movimento */
     reset() {
       window.clearTimeout(timer);
       open = sliding = covers = false;
       panel.inert = true;
       root.classList.remove("is-works");
       tidy();
-      void root.offsetWidth; // gli stili nuovi valgono prima che tornino le transizioni
+      void root.offsetWidth;
     },
     dispose() {
       this.reset();
-      panel.inert = false; // senza 3D si devono poter usare
+      panel.inert = false;
       abort.abort();
       cancelAnimationFrame(asked);
     },

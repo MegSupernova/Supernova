@@ -1,28 +1,18 @@
 import * as THREE from "three";
 import { CLR, random } from "./config";
 
-/*
- * Erba: fili istanziati, un solo draw call. Il vento, il pupo che li piega e l'onda d'aria
- * del suo atterraggio stanno nel vertex shader.
- */
-
 export interface GrassField {
   mesh: THREE.Mesh;
   uniforms: {
     uTime: { value: number };
-    /** ombra del pupo, 0..1 */
     uShade: { value: number };
-    /** quanto il pupo tocca l'erba, 0..1 */
     uTouch: { value: number };
-    /** onda dell'atterraggio: raggio raggiunto e forza */
     uGust: { value: THREE.Vector2 };
-    /** posizione del pupo nel mondo (x, z) */
     uPupo: { value: THREE.Vector2 };
     uWind: { value: number };
   };
 }
 
-/** Un filo: striscia a punta, 3 segmenti */
 function bladeGeometry() {
   const g = new THREE.InstancedBufferGeometry();
   const rows = 3;
@@ -48,7 +38,6 @@ export function createGrass(
   count: number,
   area: { x: number; z0: number; z1: number },
   height: (x: number, z: number) => number,
-  /** quanto è libero il terreno: 0 strada, 1 prato */
   free: (x: number, z: number) => number,
 ): GrassField {
   const rnd = random(7);
@@ -60,7 +49,6 @@ export function createGrass(
     const f = free(x, z);
     if (rnd() > f) continue;
     place.push(x, height(x, z), z);
-    // giro, altezza (più bassa vicino alle strade), tono, piega
     seed.push(
       rnd() * 6.283,
       (0.55 + rnd() * 0.6) * (0.45 + 0.55 * f),
@@ -103,9 +91,7 @@ export function createGrass(
       varying vec3 vTone;
       void main() {
         float t = position.y;
-        // distanza dal centro del prato (verso chi guarda conta meno)
         float far = length(vec2(aPlace.x, min(aPlace.z + 4.0, (aPlace.z + 4.0) * 0.7)));
-        // verso il bordo del mondo l'erba si abbassa e sfuma
         float edge = 1.0 - smoothstep(14.0, 20.0, far);
         float h = 0.31 * aSeed.y * edge;
         float w = 0.042 * (0.7 + aSeed.w * 0.6) * step(0.01, h);
@@ -114,7 +100,6 @@ export function createGrass(
         float gust = sin(uTime * 1.1 + aPlace.x * 0.45 + aPlace.z * 0.3)
           + 0.5 * sin(uTime * 2.3 + aPlace.x * 1.3 - aPlace.z * 0.9);
         vec2 bend = vec2(-dir.y, dir.x) * (aSeed.w - 0.5) * 0.9 + vec2(0.16, 0.06) * gust * uWind;
-        // il pupo passa: i fili si aprono e si schiacciano
         vec2 away = aPlace.xz - uPupo;
         float r = length(away);
         float press = 1.0 - smoothstep(0.55, 1.45, r);

@@ -14,8 +14,9 @@ import {
   chair,
   clayPot,
   desk,
-  globeLamp,
+  globe,
   keyboard,
+  lampCable,
   laptop,
   monitor,
   penguin,
@@ -23,29 +24,16 @@ import {
   rings,
   sideboard,
 } from "./studio/furniture";
-
-/*
- * Lavori: lo studio di Meg, dipinto come il salotto. Libreria viola ad angolo accanto alla
- * scrivania con portatile e schermo, la finestra sul paesaggio
- * vero (`studio/outlook.ts`), sul muro di destra il mobile di pino con sopra una mensola ad arco
- * (un pothos e una pianta grassa), il globo a righe. Il pupo si siede sulla sedia corallo. Scorrendo, sotto, ci sono i progetti
- * (componente Works).
- *
- * Sui telefoni la finestra sta sopra alla scrivania.
- */
+import { createLight, createPet } from "./studio/touch";
 
 interface Plan {
   left: number;
   right: number;
   high: number;
-  /** il modulo sulla parete di fondo e, nell'angolo, quello su quella di sinistra (`side` largo) */
   bookcase: { x: number; w: number; h: number; side: number };
   desk: { x: number; w: number; size: number };
-  /** il mobile di pino, sulla parete di destra: centro lungo il muro */
   sideboard: { z: number; w: number };
-  /** la mensola ad arco, sopra al mobile */
   arch: { y: number; w: number };
-  /** la finestra, sulla parete di fondo */
   window: { x: number; y: number; w: number; h: number };
   lamp: [number, number, number];
   chair: { x: number; z: number; yaw: number };
@@ -72,12 +60,11 @@ const TALL: Plan = {
   arch: { y: 5.1, w: 3.2 },
   sideboard: { z: -6.9, w: 4.2 },
   window: { x: 0.75, y: 6.3, w: 3.6, h: 3.4 },
-  lamp: [0.7, 9.7, -8.2],
+  lamp: [0.7, 8.95, -8.2],
   chair: { x: 0.2, z: -4.2, yaw: 0.05 },
 };
 const planFor = (portrait: boolean) => (portrait ? TALL : WIDE);
 
-/** Dalla seduta a dove il pupo smette di rotolare: davanti alla sedia */
 const HOP = 2.3;
 
 export const STUDIO = (portrait: boolean): RoomSpec => {
@@ -92,8 +79,8 @@ export const STUDIO = (portrait: boolean): RoomSpec => {
   };
 };
 
-const WALL = -11.2; // parete di fondo
-const FRONT = 9; // muri e pavimento arrivano fin dietro alla camera
+const WALL = -11.2;
+const FRONT = 9;
 const DESK_H = 2.05;
 const SIDE_H = 1.7;
 const WALLS = "#fdf8ff";
@@ -131,11 +118,9 @@ export function createRoomStudio(
       const long = FRONT - WALL;
       const midZ = (FRONT + WALL) / 2;
 
-      /* ---------- muri e pavimento: ricevono le ombre, non ne fanno ---------- */
       const shell = paintHeap();
       const y = plan.high / 2;
       const { window: win } = plan;
-      /** Muro largo `w`; col vano della finestra a `gap` dal centro */
       const wall = (w: number, gap?: number) => {
         const rect = (x: number, y: number, w: number, h: number) => [
           new THREE.Vector2(x - w / 2, y - h / 2),
@@ -156,12 +141,10 @@ export function createRoomStudio(
         FLOOR,
         [midX, 0, midZ],
       );
-      // battiscopa: coi muri, così sul pavimento non fa ombra
       shell.put(box(wide, 0.42, 0.16, 0.06), CREAM, [midX, 0.2, WALL + 0.07]);
       for (const x of [plan.left + 0.07, plan.right - 0.07])
         shell.put(box(0.16, 0.42, long, 0.06), CREAM, [x, 0.2, midZ]);
 
-      /* ---------- finestra: telaio e davanzale coi muri, il paesaggio un po' più in là ---------- */
       const frame = shell.object([win.x, win.y, WALL]);
       for (const s of [-1, 1]) {
         frame(box(0.2, win.h + 0.3, 0.3, 0.07), CREAM, [(s * win.w) / 2, 0, 0]);
@@ -182,10 +165,9 @@ export function createRoomStudio(
         ),
         { map: outside, bleed: 0.0016, shadows: false, paper: 0.2 },
       );
-      // luce piena, come fuori
       const n = view.geometry.getAttribute("normal");
       for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0.9, 0.43);
-      add(view); // si vede già dal prato, attraverso la porta
+      add(view);
 
       const heap = paintHeap();
       const { object } = heap;
@@ -202,7 +184,6 @@ export function createRoomStudio(
       );
 
       await breathe();
-      /* ---------- scrivania ---------- */
       const { x: dx, w: dw, size } = plan.desk;
       const dz = WALL + 1.15;
       desk(object([dx, 0, dz]), dw, DESK_H);
@@ -219,11 +200,9 @@ export function createRoomStudio(
         [dx - 0.3 * size, DESK_H + 0.75 * size, dz - 0.1],
       );
       await breathe();
-      /* ---------- mobile di pino, sul muro di destra ---------- */
       const { z: mz, w: mw } = plan.sideboard;
       const facing = -Math.PI / 2;
       sideboard(object([plan.right - 0.82, 0, mz], facing), mw, SIDE_H);
-      /** sul mobile: `u` lungo il muro (-1 in fondo, 1 verso chi guarda), `out` dal muro. Girate a metà verso chi guarda, o si vedrebbero di profilo */
       const on = (u: number, out: number, size = 1.35) =>
         object(
           [plan.right - out, SIDE_H + 0.01, mz + (u * mw) / 2],
@@ -233,9 +212,18 @@ export function createRoomStudio(
       rings(on(-0.76, 0.85));
       candle(on(-0.42, 0.42));
       boxes(on(-0.12, 0.72));
-      penguin(on(0.62, 0.95, 0.88)); // in primo piano
+      const pet = paintHeap();
+      penguin(pet.object([0, 0, 0], facing * 0.4, 0.88));
+      const pat = createPet(painted(pet.geometry()), onUpdate);
+      pat.body.position.set(
+        plan.right - 0.95,
+        SIDE_H + 0.01,
+        mz + (0.62 * mw) / 2,
+      );
+      add(pat.body);
+      const { x: px, y: py, z: pz } = pat.body.position;
+      thing("pinguino", [0.9, 1.25, 0.9], [px, py + 0.6, pz], pat.on, pat.off);
 
-      /* ---------- sopra, la mensola ad arco con le piante ---------- */
       const { arch } = plan;
       const ax = plan.right - 0.52;
       archShelf(object([ax, arch.y, mz], facing), arch.w, 1.75);
@@ -251,7 +239,6 @@ export function createRoomStudio(
         "pianta",
         [1.3, 2.6, 1.4],
         [vine[0] - 0.1, vine[1] - 0.1, vine[2]],
-        // i rami scendono a metà tra il davanti della mensola e chi guarda
         plant(
           vine,
           1.1,
@@ -264,16 +251,21 @@ export function createRoomStudio(
       clayPot(small);
       cactus(small);
 
-      // la lampada è una luce: niente ombra, che cadrebbe sul muro dietro
-      const lamp = paintHeap();
-      globeLamp(
-        lamp.object(plan.lamp),
-        portrait ? 0.72 : 0.68,
-        plan.high - plan.lamp[1],
-      );
-      const globe = painted(lamp.geometry());
-      globe.castShadow = false;
-      detail(globe);
+      const r = portrait ? 0.72 : 0.68;
+      const cable = paintHeap();
+      lampCable(cable.object(plan.lamp), r, plan.high - plan.lamp[1]);
+      const ball = paintHeap();
+      globe(ball.object(plan.lamp), r);
+      const light = createLight(r, onUpdate);
+      const lamp = [
+        painted(cable.geometry()),
+        painted(ball.geometry(), { glow: light.glow }),
+      ];
+      for (const part of lamp) part.castShadow = false;
+      light.halo.position.set(...plan.lamp);
+      detail(...lamp, light.halo);
+      const wideR = r * 2 + 0.2;
+      thing("lampada", [wideR, wideR, wideR], plan.lamp, light.on, light.off);
       const { chair: sit } = plan;
       chair(object([sit.x, 0, sit.z], sit.yaw));
       add(painted(heap.geometry()));

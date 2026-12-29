@@ -24,7 +24,6 @@ export function setupComingSoonPosters() {
       if (!entry.isIntersecting) continue;
       observer.unobserve(entry.target);
       if (entry.target instanceof HTMLElement) {
-        // Senza WebGL resta visibile il disegno di riserva.
         void renderPoster(entry.target).catch(() => {});
       }
     }

@@ -1,10 +1,4 @@
 ---
-/*
- * Fascia di un progetto, tutta cliccabile: titolo a sinistra, immagine al centro, due righe a
- * destra, un bordino sopra. I testi stanno fermi a metà schermo mentre le immagini scorrono: la
- * fascia è la finestra da cui si vedono, quindi il bordino passando scopre quelli dopo.
- * Il movimento con lo scroll (immagine che si stringe ai bordi, testi che entrano) è in Works.client.ts.
- */
 import { to } from "../../scripts/paths";
 import "./WorkBand.scss";
 import { Image } from "astro:assets";
@@ -25,6 +19,6 @@ const { work, number, next = false } = Astro.props;
     </span>
   </span>
   <span class="WorkBand__Frame" data-band-frame>
-    {work.soon ? <ComingSoonPoster /> : <Image class="WorkBand__Image" src={work.image} alt="" widths={[800, 1600, 2400]} sizes="(width < 768px) 100vw, 60vw" loading="lazy" />}
+    {!work.image ? <ComingSoonPoster /> : <Image class="WorkBand__Image" src={work.image} alt="" widths={[800, 1600, 2400]} sizes="(width < 768px) 100vw, 60vw" loading="lazy" />}
   </span>
 </a>

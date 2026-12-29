@@ -1,5 +1,4 @@
 import gsap from "gsap";
-import { getLenis } from "../../scripts/lenis";
 import {
   expectTask,
   loadProgress,
@@ -10,25 +9,14 @@ import { playEnter, setSound } from "../../scripts/sound";
 
 declare global {
   interface Window {
-    /** Il preloader è partito (lo script in linea non deve più toglierlo) */
     __preloader?: boolean;
   }
 }
 
-/** Velocità della linea (frazione al secondo): anche da cache si vede correre */
 const SPEED = 0.9;
-/** Durata minima di un tratto (s): i piccoli passi non scattano */
 const MIN_SEGMENT = 0.35;
-/** Rallenta arrivando al valore raggiunto, senza ripartire da fermo */
 const SEGMENT_EASE = "cubic-bezier(0.3, 0.55, 0.4, 1)";
 
-/**
- * Preloader: legge l'avanzamento reale (loading.ts), lo mostra con la linea e
- * il pupo, aspetta la scelta dell'audio e apre il sito.
- * Linea, pupo e rotolamento sono animazioni Web Animations su transform: le
- * esegue il compositore, quindi non si fermano se il thread principale è
- * occupato (three.js, shader, decodifica delle immagini).
- */
 export function setupClientPreloader() {
   const root = document.querySelector<HTMLElement>("[data-preloader]");
   const html = document.documentElement;
@@ -48,8 +36,6 @@ export function setupClientPreloader() {
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // ---- il sito sotto è fermo e non raggiungibile da tastiera ----
-  getLenis()?.stop();
   const covered = [
     ...document.querySelectorAll<HTMLElement>("body > header"),
     ...[...(root.parentElement?.children ?? [])].filter(
@@ -65,9 +51,6 @@ export function setupClientPreloader() {
   trackFirstScreen(root);
   if (import.meta.env.DEV) simulateSlowNetwork();
 
-  // ---- avanzamento mostrato: insegue quello reale, senza mai tornare indietro ----
-  // il pupo rotola: l'angolo segue la strada fatta, non il tempo; giri interi
-  // su tutto il percorso, così al 100% arriva dritto
   let distance = 0;
   let turns = 0;
   const measure = () => {
@@ -80,7 +63,6 @@ export function setupClientPreloader() {
   };
   measure();
 
-  // un tratto alla volta, da dove si è arrivati al nuovo valore reale
   let from = 0;
   let to = 0;
   let segment: Animation[] = [];
@@ -135,7 +117,7 @@ export function setupClientPreloader() {
       .then(() => {
         if (current === segment && to >= 1 && !finished) finish();
       })
-      .catch(() => {}); // tratto sostituito da uno nuovo
+      .catch(() => {});
   };
 
   const onResize = () => {
@@ -144,8 +126,6 @@ export function setupClientPreloader() {
   };
   window.addEventListener("resize", onResize);
 
-  // un tratto nuovo al massimo per frame, all'inizio del frame: chi avvisa sta spesso per
-  // bloccare il thread, e il tratto resterebbe in attesa
   let queued = 0;
   const follow = () => {
     queued = 0;
@@ -165,7 +145,6 @@ export function setupClientPreloader() {
     count.textContent = String(next);
   };
 
-  // la percentuale segue la linea; lo sticker è arruffato appena parte
   const tick = () => {
     const shown = shownNow();
     setCount(shown);
@@ -177,7 +156,6 @@ export function setupClientPreloader() {
     if (pupo && pupo.dataset.state !== state) pupo.dataset.state = state;
   }
 
-  // ---- 100%: il pupo è felice, compaiono le due scelte ----
   function finish() {
     finished = true;
     stopListening();
@@ -208,8 +186,6 @@ export function setupClientPreloader() {
           ease: "bounce.out",
         });
     }
-    // le scelte entrano nella pagina solo ora (prima sono `hidden`: né visibili
-    // né raggiungibili, anche senza stili); un frame dopo parte la transizione
     if (actions) {
       actions.hidden = false;
       actions.getBoundingClientRect();
@@ -219,9 +195,7 @@ export function setupClientPreloader() {
       status.textContent = "Sito pronto: scegli se entrare con l'audio o senza";
   }
 
-  // ---- la scelta: con o senza audio, poi si entra ----
   let entering = false;
-  // il focus era su una delle scelte (tastiera, screen reader): all'uscita va passato
   let handFocus = false;
   for (const button of root.querySelectorAll<HTMLElement>(
     "[data-preloader-enter]",
@@ -229,7 +203,6 @@ export function setupClientPreloader() {
     button.addEventListener("click", () => {
       if (!finished || entering) return;
       entering = true;
-      // dentro il gesto dell'utente: il browser lascia partire l'audio
       const withSound = button.dataset.preloaderEnter === "sound";
       setSound(withSound);
       if (withSound) playEnter();
@@ -257,10 +230,8 @@ export function setupClientPreloader() {
     const [top, bottom] = halves;
     gsap
       .timeline({ onComplete: cleanup })
-      // le scelte si fanno da parte
       .to(actions, { opacity: 0, y: 8, duration: 0.25, ease: "power2.in" }, 0)
       .to(count, { opacity: 0, duration: 0.25, ease: "power2.in" }, 0)
-      // il pupo salta via
       .to(
         hop,
         {
@@ -272,22 +243,17 @@ export function setupClientPreloader() {
         },
         0,
       )
-      // la linea attraversa tutto lo schermo
       .to(halves, { "--seam": 1, duration: 0.45, ease: "power3.inOut" }, 0.15)
       .set(line, { opacity: 0 }, 0.6)
-      // e lo apre: le due metà si separano lungo la linea
       .add(reveal, 0.6)
       .to(top, { yPercent: -100, duration: 1.05, ease: "power4.inOut" }, 0.6)
       .to(bottom, { yPercent: 100, duration: 1.05, ease: "power4.inOut" }, 0.6);
   }
 
-  // il sito parte: la hero entra (vedi Hero.scss e Stage.scss) e lo scroll si sblocca
   function reveal() {
     root?.classList.add("is-leaving");
     html.classList.remove("is-preloading");
     for (const el of covered) el.inert = false;
-    // il bottone premuto sta per sparire: chi usa tastiera o screen reader
-    // riparte dal titolo della pagina, non dal fondo del documento
     if (handFocus) {
       const start = document.querySelector<HTMLElement>("main h1");
       if (start) {
@@ -295,13 +261,6 @@ export function setupClientPreloader() {
         start.focus({ preventScroll: true });
       }
     }
-    // il prato si sta ancora preparando (dispositivi lenti): si scorre appena c'è,
-    // il pupo non deve cadere nel vuoto
-    if (html.classList.contains("is-growing"))
-      window.addEventListener("world:grown", () => getLenis()?.start(), {
-        once: true,
-      });
-    else getLenis()?.start();
     window.dispatchEvent(new CustomEvent("site:enter"));
   }
 
@@ -311,18 +270,12 @@ export function setupClientPreloader() {
   }
 }
 
-/**
- * Compiti della prima schermata: pagina, font, immagini visibili.
- * Il pupo 3D apre il suo (Pupo.client.ts).
- */
 function trackFirstScreen(root: HTMLElement) {
-  // pagina letta
   const dom = loadTask("dom", 0.5);
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", dom.done, { once: true });
   else dom.done();
 
-  // font: i tagli usati dalla prima schermata, poi tutto quello che è in corso
   const fonts = loadTask("font", 1);
   const faces = [
     '800 1em "Bricolage Grotesque Variable"',
@@ -341,7 +294,6 @@ function trackFirstScreen(root: HTMLElement) {
     .then(() => document.fonts.ready)
     .then(fonts.done, fonts.done);
 
-  // immagini e SVG della prima schermata, decodificate
   const images = [...document.images].filter(
     (img) =>
       !root.contains(img) &&
@@ -360,16 +312,11 @@ function trackFirstScreen(root: HTMLElement) {
       .finally(() => decode.progress(++decoded / images.length));
   }
 
-  // tutte le risorse della pagina (CSS, script, immagini)
   const page = loadTask("pagina", 1);
   if (document.readyState === "complete") page.done();
   else window.addEventListener("load", page.done, { once: true });
 }
 
-/**
- * Solo in sviluppo: `?lento=8` aggiunge un compito che finisce in 8 secondi,
- * per provare il preloader come su una connessione lenta (sparisce nella build).
- */
 function simulateSlowNetwork() {
   const seconds = Number(new URLSearchParams(location.search).get("lento"));
   if (!seconds) return;

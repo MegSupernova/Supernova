@@ -1,22 +1,15 @@
 import gsap from "gsap";
 
-/*
- * "Torna sul prato", nell'angolo di ogni stanza: entra ed esce muovendosi con la stanza.
- * `side` dice da che parte: 1 da sotto, -1 da sopra. Rosa in ciao!, lavanda altrove.
- */
-
 export type Side = 1 | -1;
-const FAR = 48; // px
+const FAR = 48;
 
 export function createBackButton(ui: HTMLElement, still: () => boolean) {
   const box = ui.querySelector<HTMLElement>("[data-world-out]");
   const button = box?.querySelector<HTMLElement>(".Button");
-  // da un progetto si torna all'elenco, non sul prato
   const toList = box?.querySelector<HTMLElement>("[data-back-list]");
   let shown = false;
 
   return {
-    /** dentro a un progetto il bottone porta ai lavori */
     swap(on: boolean) {
       if (!button || !toList) return;
       button.hidden = on;
@@ -51,7 +44,6 @@ export function createBackButton(ui: HTMLElement, still: () => boolean) {
     hide(side: Side) {
       if (!box || !shown) return;
       shown = false;
-      // sta per sparire: chi usa la tastiera passa al titolo della stanza
       if (box.contains(document.activeElement))
         ui.querySelector<HTMLElement>(
           "[data-world-panel]:not([hidden]) h3",
@@ -67,7 +59,7 @@ export function createBackButton(ui: HTMLElement, still: () => boolean) {
     dispose() {
       if (!box) return;
       gsap.killTweensOf(box);
-      gsap.set(box, { clearProps: "all" }); // senza 3D è un bottone normale
+      gsap.set(box, { clearProps: "all" });
     },
   };
 }

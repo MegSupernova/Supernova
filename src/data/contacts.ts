@@ -9,3 +9,9 @@ export const socials = [
   { label: "Instagram", href: "https://www.instagram.com/meg_supernova" },
   { label: "CodePen", href: "https://codepen.io/MegSupernova/" },
 ];
+
+/** In fondo ai contatti: senza `href` restano solo testo */
+export const policies: { label: string; href?: string }[] = [
+  { label: "Privacy Policy" },
+  { label: "Cookie Policy" },
+];

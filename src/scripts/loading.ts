@@ -12,7 +12,6 @@
 interface Task {
   weight: number;
   value: number;
-  /** Ferma il limite di sicurezza (il compito è stato riaperto da chi lo svolge) */
   release?: () => void;
 }
 
@@ -27,7 +26,6 @@ declare global {
   }
 }
 
-/** Limite di sicurezza per un singolo compito */
 const TASK_TIMEOUT = 15_000;
 
 const state = (): LoadingState =>
@@ -38,12 +36,10 @@ const emit = () => {
 };
 
 export interface LoadTask {
-  /** Avanzamento del compito, 0..1 (non torna mai indietro) */
   progress(value: number): void;
   done(): void;
 }
 
-/** Apre un compito di caricamento. */
 export function loadTask(
   name: string,
   weight = 1,
@@ -72,8 +68,6 @@ export function loadTask(
   return { progress: set, done: () => set(1) };
 }
 
-/** Un file che non dà né errore né risposta: passato il limite vale come non arrivato, e chi
- *  lo aspettava non lo riceve più nemmeno se arriva dopo */
 export function withLimit<T>(
   job: Promise<T>,
   what: string,
@@ -88,12 +82,13 @@ export function withLimit<T>(
   });
 }
 
-/** Tiene il posto a un compito che un altro script aprirà tra poco. */
 export function expectTask(name: string, weight = 1) {
-  if (!state().tasks.has(name)) loadTask(name, weight);
+  if (state().tasks.has(name)) return;
+  const place = loadTask(name, weight);
+  // a pagina letta ogni script di partenza ha girato: chi non ha preso il suo posto non arriverà
+  document.addEventListener("DOMContentLoaded", place.done, { once: true });
 }
 
-/** Media pesata di tutti i compiti aperti, 0..1 */
 export function loadProgress() {
   let sum = 0;
   let total = 0;
@@ -104,7 +99,6 @@ export function loadProgress() {
   return total ? sum / total : 0;
 }
 
-/** Avvisa a ogni passo avanti. Restituisce la funzione per smettere di ascoltare. */
 export function onLoadProgress(listener: () => void) {
   state().listeners.add(listener);
   return () => state().listeners.delete(listener);

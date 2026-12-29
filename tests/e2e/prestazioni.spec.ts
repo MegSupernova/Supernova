@@ -14,6 +14,9 @@ import {
  * I fotogrammi al secondo cambiano da una macchina all'altra: si misurano a mano, prima e
  * dopo una modifica (`npm run perf`).
  */
+
+// la traccia di Playwright fotografa la pagina mentre carica, e quel lavoro finisce nei tempi misurati
+test.use({ trace: "off" });
 const LIMITS = {
   prato: { calls: 140, triangles: 3_100_000 },
   ciao: { calls: 42, triangles: 2_000_000 },

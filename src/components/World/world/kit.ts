@@ -2,12 +2,6 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-/*
- * Cassetta degli attrezzi del mondo: materiali e forme morbide.
- * Tutto è procedurale (nessun modello da scaricare) e ha lo stesso trattamento:
- * spigoli smussati, superfici opache come argilla, pochi accenti lucidi.
- */
-
 /** Oltre questo tempo (ms) non si aspetta il disegno: a scheda nascosta non arriva mai */
 const NO_FRAME = 60;
 
@@ -28,7 +22,6 @@ export const clay = (
   extra: THREE.MeshStandardMaterialParameters = {},
 ) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
 
-/** Superficie smaltata: ceramica, plastica lucida, vetro dipinto */
 export const glaze = (
   color: string,
   roughness = 0.28,
@@ -54,7 +47,6 @@ export const box = (w: number, h: number, d: number, r = 0.06, seg = 3) =>
 export const cylinder = (rTop: number, rBottom: number, h: number, seg = 40) =>
   new THREE.CylinderGeometry(rTop, rBottom, h, seg);
 
-/** Solido di rotazione da un profilo [raggio, altezza] */
 export const lathe = (profile: [number, number][], seg = 48) =>
   new THREE.LatheGeometry(
     profile.map(([x, y]) => new THREE.Vector2(x, y)),
@@ -110,14 +102,12 @@ export function roundedRect(w: number, h: number, r: number, y0 = -h / 2) {
 }
 
 export function merge(list: THREE.BufferGeometry[]) {
-  // estrusioni (senza indice) e solidi (con indice) insieme: tutto senza indice
   const flat = list.map((g) => (g.index ? g.toNonIndexed() : g));
   const out = mergeGeometries(flat);
   for (const g of new Set([...list, ...flat])) g.dispose();
   return out;
 }
 
-/** Istanze da una lista di trasformazioni (e colori) */
 export function instances(
   geometry: THREE.BufferGeometry,
   material: THREE.Material,

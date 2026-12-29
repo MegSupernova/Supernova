@@ -1,18 +1,12 @@
-// Preloader della home: una linea viola a metà schermo che si costruisce col
-// caricamento, il pupo-sticker che la percorre; le due scelte al centro, sopra e sotto la linea.
-// In alto resta la navbar col solo nome (Header.scss).
-// Linea, pupo e rotolamento li muove Preloader.client.ts con animazioni sul
-// compositore (Web Animations su transform): restano fluidi anche quando il
-// thread principale è occupato dal caricamento. Lo stato arriva con le classi is-*.
 .Preloader {
-  --pupo: clamp(5.5rem, 11vw, 9rem); // lato dello sticker
+  --pupo: clamp(5.5rem, 11vw, 9rem);
   --gap: clamp(0.75rem, 2vw, 1.5rem);
   --line: 3px;
-  --count: 2rem; // posto per "100"
+  --count: 2rem;
 
   position: fixed;
   inset: 0;
-  z-index: 200; // sopra il sito; l'header col nome resta davanti (Header.scss)
+  z-index: 200;
   display: none;
   color: var(--clr-ink);
 
@@ -22,14 +16,12 @@
     display: block;
   }
 
-  // ---- le due metà del fondo: all'uscita si aprono lungo la linea ----
   &__Half {
     position: absolute;
     inset-inline: 0;
     background: var(--clr-bg);
     will-change: transform;
 
-    // la linea che taglia lo schermo all'uscita: metà resta su ciascun bordo
     &::after {
       content: "";
       position: absolute;
@@ -59,7 +51,6 @@
     }
   }
 
-  // ---- la scena: alta zero, appoggiata sulla linea a metà schermo ----
   &__Stage {
     position: absolute;
     inset-inline: var(--space-page);
@@ -68,8 +59,6 @@
     container-type: inline-size;
   }
 
-  // la percentuale, all'inizio della linea e centrata su di lei. Lo spazio è quello di
-  // "100": la linea non si sposta mentre le cifre crescono
   &__Count {
     position: absolute;
     left: 0;
@@ -84,7 +73,6 @@
     translate: 0 -50%;
   }
 
-  // il percorso del pupo: sopra la linea, da un capo all'altro
   &__Track {
     position: absolute;
     left: calc(var(--count) + 0.75rem);
@@ -107,7 +95,6 @@
     will-change: transform;
   }
 
-  // lo sticker corre con la punta della linea e arriva in fondo insieme a lei
   &__Pupo {
     position: absolute;
     left: 0;
@@ -124,16 +111,13 @@
     transform-origin: 50% 100%;
   }
 
-  // rotola mentre avanza (la rotazione la anima lo script)
   &__Roll {
     position: absolute;
     inset: 0;
-    // il disegno ha un po' d'aria sotto: lo appoggio sulla linea
     translate: 0 10%;
     will-change: transform;
   }
 
-  // (.Preloader davanti: vince sulla misura di base dello Sticker)
   & &__Sticker {
     --size: 100%;
 
@@ -147,7 +131,6 @@
     pointer-events: none;
   }
 
-  // lo stato del pupo sceglie quale sticker si vede
   &__Pupo[data-state="ciao"] &__Sticker--ciao,
   &__Pupo[data-state="elettrico"] &__Sticker--elettrico,
   &__Pupo[data-state="coccole"] &__Sticker--coccole {
@@ -172,18 +155,20 @@
     .is-done & {
       opacity: 1;
     }
+
+    @media (width >= 640px) {
+      // su finestre basse il 60% è troppo vicino: la scelta sopra finirebbe sulla linea
+      top: max(60%, 50% + 4.5rem);
+    }
   }
 
-  // (.Preloader davanti: vince sugli stili di base di RollLink)
   & &__Choice {
     position: absolute;
     inset-inline: 0;
     top: var(--from-line);
     width: fit-content;
     margin-inline: auto;
-    // area per il dito di circa 40px (il minimo è 24), il testo resta dov'è
     padding-block: 0.75rem;
-    // si allontanano dalla linea, ognuna dalla sua parte
     translate: 0 -0.75rem;
     transition: translate 0.7s var(--ease-out);
   }
@@ -194,7 +179,6 @@
     translate: 0 0.75rem;
   }
 
-  // telefono: tutte e due sotto la linea, prima con l'audio (alta 3.5rem) e poi senza
   @media (width < 640px) {
     & &__Choice {
       top: calc(var(--from-line) + 3.5rem);
@@ -233,7 +217,7 @@
   &__SoundIcon {
     flex-shrink: 0;
     width: var(--icon);
-    max-width: none; // il reset globale lo stringerebbe
+    max-width: none;
     height: var(--icon);
     overflow: visible;
   }
@@ -259,7 +243,6 @@
     animation: preloader-wave 1.6s linear infinite;
   }
 
-  // solo per lo screen reader
   &__Status {
     position: absolute;
     width: 1px;
@@ -284,7 +267,6 @@
   }
 }
 
-// l'onda dell'icona dell'audio (come in SoundToggle)
 @keyframes preloader-wave {
   to {
     translate: -12px 0;

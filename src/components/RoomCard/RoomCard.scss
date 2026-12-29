@@ -2,7 +2,7 @@
   --pad: 1.5rem;
 
   position: fixed;
-  inset: 0 auto auto 0; // il posto accanto all'oggetto lo dà lo script
+  inset: 0 auto auto 0;
   width: 21rem;
   max-width: none;
   max-height: calc(100svh - 6rem);
@@ -15,7 +15,7 @@
   background: var(--clr-surface);
   color: var(--clr-ink);
   box-shadow: 0 1.25rem 3rem color-mix(in srgb, var(--clr-ink) 22%, transparent);
-  pointer-events: auto; // il mondo intorno lascia passare i clic
+  pointer-events: auto;
 
   &::backdrop {
     background: none;
@@ -25,7 +25,6 @@
     padding: 0 var(--pad) var(--pad);
   }
 
-  // la X resta a portata anche scorrendo il testo
   &__Bar {
     position: sticky;
     top: 0;
@@ -55,7 +54,6 @@
     }
   }
 
-  // stesso tratto degli interruttori (Toggle)
   &__Icon {
     width: 100%;
     height: 100%;
@@ -116,7 +114,6 @@
     }
   }
 
-  // riga piccola sotto a una voce (l'autore di un libro)
   &__Note {
     display: block;
     color: var(--clr-ink-soft);
@@ -124,7 +121,6 @@
     line-height: 1.4;
   }
 
-  // telefono (anche in orizzontale): tutta la pagina
   @media (width < 768px), (height <= 560px) {
     --pad: var(--space-page);
 

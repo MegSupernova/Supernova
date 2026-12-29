@@ -6,6 +6,7 @@ import {
   expect,
   goDown,
   inside,
+  listOpen,
   menu,
   noWebGL,
   scrollWorks,
@@ -102,12 +103,13 @@ test("dalla porta si entra nello studio; scorrendo arriva il Portfolio, scritto 
   await inside(page, "lavori");
 });
 
-test("entrando in Portfolio è già tutto al suo posto: nulla compare o sale @mobile", async ({
+test("entrando in Portfolio entra solo la scritta, a onda come gli altri titoli @mobile", async ({
   page,
 }) => {
+  const title = page.getByRole("heading", { name: "Portfolio" });
   await enter(page, "/?vai=studio");
   await inside(page, "lavori");
-  // a ogni frame: dove sta la scritta nel pannello, e se qualcosa è trasparente o in movimento
+  // a ogni frame: dove sta la scritta, se le lettere entrano, se si muove anche altro
   await page.evaluate(() => {
     const panel = document.querySelector("[data-works]") as HTMLElement;
     const title = panel.querySelector("h3") as HTMLElement;
@@ -117,7 +119,8 @@ test("entrando in Portfolio è già tutto al suo posto: nulla compare o sale @mo
       const top =
         title.getBoundingClientRect().top - panel.getBoundingClientRect().top;
       seen.tops.add(Math.round(top));
-      for (const el of [title, ...title.querySelectorAll("*")])
+      if (getComputedStyle(title).opacity !== "1") seen.moving++;
+      for (const el of title.querySelectorAll("*"))
         if (getComputedStyle(el).opacity !== "1") seen.faded++;
       // onda e righe dividono i testi in pezzi, mentre entrano
       if (panel.querySelector("[data-band-line] div")) seen.moving++;
@@ -126,14 +129,16 @@ test("entrando in Portfolio è già tutto al suo posto: nulla compare o sale @mo
     look();
   });
   await goDown(page);
-  await page.waitForTimeout(800);
+  // finita l'onda il titolo torna un testo solo
+  await expect(title.locator("*")).toHaveCount(0);
+  await expect(title).toHaveText("Portfolio");
   const seen = await page.evaluate(() => {
     const { seen } = window as unknown as {
       seen: { tops: Set<number>; faded: number; moving: number };
     };
     return { ...seen, tops: seen.tops.size };
   });
-  expect(seen.faded).toBe(0);
+  expect(seen.faded).toBeGreaterThan(0);
   expect(seen.moving).toBe(0);
   expect(seen.tops).toBeLessThanOrEqual(2); // arrotondamenti
 });
@@ -206,6 +211,52 @@ test("doppio clic su Torna al portfolio: ci si ferma all'elenco", async ({
   await expect(page).toHaveURL(/\?vai=portfolio$/);
 });
 
+test("tornati all'elenco, un clic su un altro progetto non va perso", async ({
+  page,
+}) => {
+  await start(page);
+  await band(page, FIRST).click();
+  await opened(page, FIRST);
+  await page.waitForTimeout(1300); // finita l'apertura
+  await page.getByRole("button", { name: "Torna al portfolio" }).click();
+  await expect(page).not.toHaveURL(/portfolio\/supernova/);
+  await page.waitForTimeout(200); // l'immagine sta ancora tornando al suo posto
+  await band(page, LAST).evaluate((b: HTMLElement) => b.click());
+  await opened(page, LAST);
+  await expect(sheet(page, FIRST)).toBeHidden();
+  await page.goBack();
+  await listed(page);
+});
+
+test("un progetto in attesa si annulla con Esc", async ({ page }) => {
+  await start(page);
+  await band(page, FIRST).click();
+  await opened(page, FIRST);
+  await page.waitForTimeout(1300); // finita l'apertura
+  await page.getByRole("button", { name: "Torna al portfolio" }).click();
+  await expect(page).not.toHaveURL(/portfolio\/supernova/);
+  await page.waitForTimeout(200);
+  await band(page, LAST).evaluate((b: HTMLElement) => b.click());
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(2000);
+  await expect(sheet(page, LAST)).toBeHidden();
+  await listed(page);
+});
+
+test("un'àncora scritta con un progetto aperto porta alla stanza e all'indirizzo del sito", async ({
+  page,
+}) => {
+  await start(page);
+  await band(page, FIRST).click();
+  await opened(page, FIRST);
+  await page.waitForTimeout(1300);
+  await page.evaluate(() => {
+    location.hash = "contatti";
+  });
+  await inside(page, "contatti");
+  await expect(page).not.toHaveURL(/portfolio/);
+});
+
 test("riaprendo un progetto si vede tutto, anche dopo un'apertura interrotta @mobile", async ({
   page,
 }) => {
@@ -239,6 +290,8 @@ test("dalla scritta un gesto, piano o forte, porta al primo progetto e lì si fe
   const hard = Array.from({ length: 70 }, (_, i) => 220 * 0.94 ** i);
   for (const push of [soft, hard]) {
     await start(page);
+    // finché l'elenco sta arrivando, una spintarella non conta
+    await listOpen(page);
     await page.mouse.move(640, 400);
     for (const delta of push) {
       await page.mouse.wheel(0, delta);

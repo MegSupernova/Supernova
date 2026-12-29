@@ -1,13 +1,7 @@
 import gsap from "gsap";
 import { revealLine, waveTitle } from "../../../../scripts/reveal";
 
-/*
- * Sotto casa: da ciao!, scorrendo, la stanza sale e sotto al pavimento ci sono i testi su Meg
- * (HTML vero, componente About, dati in src/data/about.ts). Il movimento è una transizione CSS (World.scss,
- * `.is-under`), qui c'è lo stato: aperto, in movimento, chiuso.
- */
-
-const TIME = 1100; // ms, come --under-time in World.scss
+const TIME = 1100;
 
 export function createUnderHouse(
   layer: HTMLElement,
@@ -49,13 +43,12 @@ export function createUnderHouse(
     });
   };
 
-  /** chiuso, senza movimento */
   const reset = () => {
     clean();
     open = moving = covers = false;
     panel.inert = true;
     root.classList.remove("is-under");
-    void root.offsetWidth; // gli stili nuovi valgono prima che tornino le transizioni
+    void root.offsetWidth;
   };
 
   return {
@@ -67,7 +60,6 @@ export function createUnderHouse(
     get moving() {
       return moving;
     },
-    /** copre tutto lo schermo: la stanza non si disegna */
     get covers() {
       return covers;
     },
@@ -78,11 +70,9 @@ export function createUnderHouse(
       moving = true;
       covers = false;
       redraw();
-      // chi naviga da tastiera passa al titolo di sotto, e torna al bottone risalendo
       const { activeElement: active } = document;
       const had = on ? ui.contains(active) : panel.contains(active);
       if (on) scroll.scrollTop = 0;
-      // lo slancio del gesto non deve scorrere i testi mentre arrivano
       scroll.style.overflowY = on ? "hidden" : "";
       panel.inert = !on;
       root.classList.toggle("is-under", on);
@@ -101,12 +91,10 @@ export function createUnderHouse(
         still() ? 250 : TIME,
       );
     },
-    /** la stanza sotto sta per arrivare: la tela torna a disegnare */
     release() {
       covers = false;
       if (open) panel.inert = true;
     },
-    /** Già aperto. In fondo ai testi, se ci si torna risalendo dalla stanza che viene dopo */
     show(end = true) {
       clean();
       open = covers = true;
@@ -118,7 +106,6 @@ export function createUnderHouse(
       if (had) title?.focus({ preventScroll: true });
     },
     reset,
-    /** senza 3D i testi stanno nella pagina, e si devono poter usare */
     dispose() {
       reset();
       panel.inert = false;

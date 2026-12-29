@@ -2,11 +2,6 @@ import * as THREE from "three";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { random } from "../config";
 
-/*
- * Le superfici disegnate del salotto: tappeto, foto di famiglia, quadro, vista dalla finestra, scacchi del tavolino.
- * Disegnate al volo su canvas, nessuna immagine da scaricare.
- */
-
 function draw(
   w: number,
   h: number,
@@ -18,12 +13,10 @@ function draw(
   const g = c.getContext("2d");
   if (g) paint(g);
   const t = new THREE.CanvasTexture(c);
-  // niente spazio colore: nel dipinto i colori sono già quelli dello schermo
   t.anisotropy = 8;
   return t;
 }
 
-/** Tappeto panna con le macchie colorate; il lato alto è verso il muro */
 export const rug = () =>
   draw(1280, 820, (g) => {
     g.fillStyle = "#fff4e0";
@@ -67,7 +60,6 @@ export const rug = () =>
     spot("#fbc765", 70, 90, 130, 80, 0.2, 2.9);
   });
 
-/** Foto di famiglia a mezzo busto: due adulti castani, in mezzo un bimbo color cappuccino */
 export const photo = () =>
   draw(440, 328, (g) => {
     const bg = g.createLinearGradient(0, 0, 0, 328);
@@ -88,7 +80,6 @@ export const photo = () =>
       g.fill();
     };
     const skin = "#f6cdb0";
-    // lui: capelli corti
     body("#3f74cf", 118, 196, 168);
     g.fillStyle = skin;
     g.fillRect(100, 160, 36, 52);
@@ -99,7 +90,6 @@ export const photo = () =>
     g.ellipse(118, 84, 58, 34, 0, Math.PI, Math.PI * 2);
     g.ellipse(118, 84, 58, 14, 0, 0, Math.PI);
     g.fill();
-    // lei: capelli lunghi
     oval("#7a4a2a", 322, 128, 72, 78);
     g.fillStyle = "#7a4a2a";
     g.beginPath();
@@ -114,7 +104,6 @@ export const photo = () =>
     g.ellipse(322, 102, 54, 32, 0, Math.PI, Math.PI * 2);
     g.ellipse(334, 100, 42, 16, 0.2, 0, Math.PI);
     g.fill();
-    // il bimbo, davanti
     body("#ffd466", 220, 258, 132);
     oval("#5f3d2a", 220, 184, 60, 57);
     for (let i = 0; i < 9; i++) {
@@ -124,7 +113,6 @@ export const photo = () =>
     oval("#dfa373", 220, 206, 51, 54);
   });
 
-/** Macchia di colore coi bordi sciolti nell'acqua */
 function stain(
   g: CanvasRenderingContext2D,
   color: string,
@@ -149,7 +137,6 @@ function stain(
   g.restore();
 }
 
-/** Crinale morbido, da un bordo all'altro, che sfuma verso il basso */
 function ridge(
   g: CanvasRenderingContext2D,
   [top, foot]: [string, string],
@@ -173,10 +160,6 @@ function ridge(
   g.fill();
 }
 
-/**
- * La Via Lattea, con la stessa mano del resto della stanza: poche macchie larghe, un nastro
- * chiaro in diagonale, una manciata di stelle grosse e due colline.
- */
 export const milkyWay = () =>
   draw(640, 400, (g) => {
     const sky = g.createLinearGradient(0, 0, 200, 400);
@@ -225,8 +208,6 @@ export const milkyWay = () =>
     );
   });
 
-/** Fuori dalla finestra: le montagne del prato, sfumate, e i campi sotto. Se ne vede uno
- *  spicchio per volta, perciò le cime sono piccole e vicine */
 export const windowView = () =>
   draw(1536, 576, (g) => {
     const sky = g.createLinearGradient(0, 0, 0, 400);
@@ -243,10 +224,8 @@ export const windowView = () =>
     ridge(g, ["#bfe5b8", "#e4f2c4"], (x) => 372 - 10 * Math.sin(x * 0.02), 200);
   });
 
-/** Due quadretti, in raggi del pupo */
 const PAIR = 0.84;
 
-/** Scacchi lavanda e panna: un quadretto ogni 0,42 */
 export function checker() {
   const t = draw(256, 256, (g) => {
     g.fillStyle = "#fff6e2";
@@ -260,12 +239,7 @@ export function checker() {
   return t;
 }
 
-/**
- * Stende gli scacchi su un solido con la pianta tonda, centrato: dritti sopra, avvolti intorno
- * ai lati. `pairs` è quante coppie di quadretti ci stanno nel giro, intere: niente giunta.
- */
 export function wrap(source: THREE.BufferGeometry, pairs: number) {
-  // lati lisci: con una normale per faccia il contorno mosso li staccherebbe
   const g = toCreasedNormals(source, 0.7);
   const p = g.getAttribute("position");
   const uv = g.getAttribute("uv");

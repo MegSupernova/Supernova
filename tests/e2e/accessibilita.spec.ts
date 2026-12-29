@@ -1,5 +1,6 @@
 import {
   audit,
+  built,
   enter,
   expect,
   goDown,
@@ -50,7 +51,7 @@ test("i progetti sotto allo studio: nessuna violazione @mobile", async ({
 test("sotto casa e modaline senza violazioni", async ({ page }) => {
   await enter(page, "/?vai=ciao");
   await inside(page, "ciao");
-  for (const name of [/^Libri/, /^Macchina/, /^Quadro/]) {
+  for (const name of [/^Libri/, /^Quadro/]) {
     // i bottoni sono per tastiera e screen reader: col mouse si clicca il disegno sotto
     await page.getByRole("button", { name }).press("Enter");
     await expect(page.locator("dialog[open]")).toBeVisible();
@@ -99,7 +100,44 @@ test.describe("movimento ridotto", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-world-nav]")).toBeVisible();
   });
+  test("una rotella che non smette si ferma sul prato", async ({ page }) => {
+    await enter(page);
+    await built(page);
+    await page.mouse.move(600, 400);
+    for (let i = 0; i < 8; i++) {
+      await page.mouse.wheel(0, 120);
+      await page.waitForTimeout(80);
+    }
+    await page.waitForTimeout(1500);
+    const { mode, intro } = (await world(page)) ?? {};
+    expect({ mode, intro }).toEqual({ mode: "meadow", intro: 1 });
+    await page.mouse.wheel(0, 120); // una spinta nuova invece passa
+    await inside(page, "lavori");
+  });
 });
+
+for (const [width, height] of [
+  [640, 400],
+  [768, 500],
+  [1024, 560],
+] as const)
+  test(`preloader a ${width}×${height}: la linea non taglia le scelte`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const go = page.getByRole("button", { name: "Entra con l'audio" });
+    await expect(go).toBeVisible();
+    await page.waitForTimeout(1200); // le scelte sono arrivate al loro posto
+    const line = await page.locator("[data-preloader-line]").boundingBox();
+    const icon = await page.locator(".Preloader__SoundIcon").boundingBox();
+    const silent = await page
+      .getByRole("button", { name: "Entra senza audio" })
+      .boundingBox();
+    if (!line || !icon || !silent) throw new Error("manca il preloader");
+    expect(icon.y).toBeGreaterThan(line.y + line.height);
+    expect(silent.y + silent.height).toBeLessThanOrEqual(height);
+  });
 
 for (const [width, height] of [
   [320, 568],
@@ -125,6 +163,10 @@ for (const [width, height] of [
   [360, 225],
   [480, 320],
   [568, 320],
+  [320, 568],
+  [320, 480],
+  [320, 640],
+  [360, 640],
 ] as const)
   test(`contatti a ${width}×${height}: si legge tutto e niente copre i link`, async ({
     page,

@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import {
   built,
   enter,
@@ -178,9 +179,7 @@ test("porte e stanze si costruiscono una volta sola", async ({ page }) => {
   ).toBe(1);
 });
 
-test("in basso tutto poggia sulla stessa linea; mail e policy solo sul prato @mobile", async ({
-  page,
-}) => {
+test("in basso tutto poggia sulla stessa linea @mobile", async ({ page }) => {
   await enter(page);
   await toMeadow(page);
   const bottom = (sel: string) =>
@@ -192,35 +191,21 @@ test("in basso tutto poggia sulla stessa linea; mail e policy solo sul prato @mo
     .locator(".Header__Motion")
     .evaluate((e) => e.getBoundingClientRect().left);
   expect(left).toBeLessThan(100);
-  await expect(page.locator(".World__Footer")).toBeInViewport({ ratio: 1 });
-  // largo quanto il contenuto della navbar, con le frecce sopra; la pausa è grande come l'audio
+  // la pausa è grande come l'audio e non tocca le frecce
   const box = (sel: string) =>
     page.locator(sel).evaluate((e) => {
-      const { left, right, top, bottom, width, height } =
-        e.getBoundingClientRect();
-      const { paddingLeft } = getComputedStyle(e);
-      return {
-        left,
-        right,
-        top,
-        bottom,
-        width,
-        height,
-        pad: parseFloat(paddingLeft),
-      };
+      const { left, right, width, height } = e.getBoundingClientRect();
+      return { left, right, width, height };
     });
-  const foot = await box(".World__Footer");
-  const inner = await box(".Header__Inner");
-  expect(foot.left).toBeCloseTo(inner.left + inner.pad, 0);
-  expect(foot.right).toBeCloseTo(inner.right - inner.pad, 0);
-  expect((await box(".World__Keys")).bottom).toBeLessThan(foot.top);
+  expect((await box(".Header__Motion")).right).toBeLessThan(
+    (await box(".World__Keys")).left,
+  );
   const icon = await box(".Header__Motion .Toggle__Icon");
   const sound = await box(".Header__Sound .Toggle__Icon");
   expect([icon.width, icon.height]).toEqual([sound.width, sound.height]);
-  expect(Math.abs((await bottom(".World__Footer")) - motion)).toBeLessThan(3);
+  expect(Math.abs((await bottom(".World__Keys")) - motion)).toBeLessThan(3);
   await menu(page, "ciao!").click();
   await inside(page, "ciao");
-  await expect(page.locator(".World__Footer")).toBeHidden();
   await page.waitForTimeout(1500);
   expect(Math.abs((await bottom(".World__Back")) - motion)).toBeLessThan(3);
   // "vai avanti" è per chi naviga da tastiera: si vede solo col focus
@@ -246,10 +231,104 @@ test("in ciao! il pallino è sempre in vista sugli oggetti con la modalina @mobi
 }) => {
   await enter(page, "/?vai=ciao");
   await inside(page, "ciao");
-  for (const name of [/^Libri/, /fotografica/, /Via Lattea/])
+  for (const thing of ["libri", "macchina", "quadro"])
     await expect(
-      page.getByRole("button", { name }).locator(".World__Enter"),
+      page.locator(`[data-thing="${thing}"] .World__Enter`),
     ).toHaveCSS("opacity", "1");
+});
+
+/** Dove si trova un oggetto della stanza, quando l'inquadratura si è fermata */
+async function settled(thing: Locator) {
+  // finché si apre, il preloader sta davanti e prende lui il mouse
+  await expect(thing.page().locator("[data-preloader]")).toBeHidden();
+  let box = { x: -1, y: -1, width: 0, height: 0 };
+  await expect
+    .poll(
+      async () => {
+        const now = await thing.boundingBox();
+        const same = now?.x === box.x && now?.y === box.y;
+        if (now) box = now;
+        return same;
+      },
+      { intervals: [300] },
+    )
+    .toBe(true);
+  return box;
+}
+
+test("la macchina fotografica apre Instagram, senza modalina @mobile", async ({
+  page,
+  context,
+}) => {
+  await context.route(/instagram\.com/, (r) => r.fulfill({ body: "" }));
+  await enter(page, "/?vai=ciao");
+  await inside(page, "ciao");
+  const link = page.getByRole("link", { name: /fotografica.*nuova scheda/ });
+  await expect(link).toBeVisible();
+  const box = await settled(link);
+  const opened = context.waitForEvent("page");
+  // si tocca il disegno, non il link che gli sta sopra per la tastiera
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  expect((await opened).url()).toContain("instagram.com/meg_supernova");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+});
+
+test("nello studio la lampada si accende passandoci sopra e dalla tastiera", async ({
+  page,
+}) => {
+  await enter(page, "/?vai=studio");
+  await inside(page, "lavori");
+  const lamp = page.getByRole("button", { name: /^Lampada/ });
+  await expect(lamp).toHaveAttribute("aria-pressed", "false");
+  const box = await settled(lamp);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(lamp).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.move(box.x - 60, box.y + box.height / 2);
+  await expect(lamp).toHaveAttribute("aria-pressed", "false");
+  await lamp.press("Enter");
+  await expect(lamp).toHaveAttribute("aria-pressed", "true");
+  await lamp.press("Enter");
+  await expect(lamp).toHaveAttribute("aria-pressed", "false");
+});
+
+test("il pinguino si abbassa sotto alla mano e poi torna su", async ({
+  page,
+}) => {
+  await enter(page, "/?vai=studio");
+  await inside(page, "lavori");
+  const pet = page.getByRole("button", { name: /^Pinguino/ });
+  const box = await settled(pet);
+  // sopra alla testa: abbassato, lì si vede il muro
+  const clip = {
+    x: box.x + box.width * 0.3,
+    y: box.y,
+    width: box.width * 0.4,
+    height: box.height * 0.3,
+  };
+  const dark = async () => {
+    const png = (await page.screenshot({ clip })).toString("base64");
+    return page.evaluate(async (data) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const c = new OffscreenCanvas(img.width, img.height);
+      const g = c.getContext("2d");
+      if (!g) return 0;
+      g.drawImage(img, 0, 0);
+      const { data: px } = g.getImageData(0, 0, img.width, img.height);
+      let n = 0;
+      for (let i = 0; i < px.length; i += 4) if (px[i] < 110) n++;
+      return n / (px.length / 4);
+    }, png);
+  };
+  await page.mouse.move(box.x - 200, box.y - 100);
+  await expect.poll(dark).toBeGreaterThan(0.08);
+  await page.waitForTimeout(400);
+  const up = await dark();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.6);
+  await expect.poll(dark).toBeLessThan(up * 0.75);
+  await page.mouse.move(box.x - 200, box.y - 100);
+  await expect.poll(dark).toBeGreaterThan(up * 0.9);
 });
 
 test("nello studio il computer porta ai progetti; in ciao! non c'è più @mobile", async ({
@@ -269,4 +348,95 @@ test("nello studio il computer porta ai progetti; in ciao! non c'è più @mobile
   // risalendo, il focus torna in un punto che c'è ancora
   await page.keyboard.press("ArrowUp");
   await expect(page.locator("[data-world-continue]")).toBeFocused();
+});
+
+test("un'àncora scritta nell'indirizzo porta alla stanza, senza spostare la pagina", async ({
+  page,
+}) => {
+  await enter(page, "/?vai=contatti");
+  await inside(page, "contatti");
+  const top = await page.evaluate(() => scrollY);
+  await page.evaluate(() => {
+    location.hash = "ciao";
+  });
+  await inside(page, "ciao");
+  expect(await page.evaluate(() => scrollY)).toBe(top);
+  await expect(page).toHaveURL(/\/$/);
+  // una che non è una stanza non sposta niente
+  await page.evaluate(() => {
+    location.hash = "mondo";
+  });
+  await expect(page).toHaveURL(/\/$/);
+  expect(await page.evaluate(() => scrollY)).toBe(top);
+});
+
+test("in verticale la lampada dello studio non finisce dietro al menu", async ({
+  page,
+}) => {
+  for (const [width, height] of [
+    [768, 1024],
+    [390, 664],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await enter(page, "/?vai=studio");
+    await inside(page, "lavori");
+    const lamp = await settled(page.getByRole("button", { name: /^Lampada/ }));
+    const bar = await page.locator(".Header__Brand").first().boundingBox();
+    expect(lamp.y + lamp.height / 2).toBeGreaterThan(
+      (bar?.y ?? 999) + (bar?.height ?? 0),
+    );
+  }
+});
+
+test("la musica è la stessa ovunque: entrando in ciao! non si ferma", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.addEventListener("sound:playing", (e) => {
+      document.documentElement.dataset.musica = String(
+        (e as CustomEvent<{ playing: boolean }>).detail.playing,
+      );
+    });
+  });
+  await page.goto("/?vai=contatti");
+  await page.getByRole("button", { name: "Entra con l'audio" }).click();
+  await inside(page, "contatti");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-musica", "true");
+  await menu(page, "ciao!").click();
+  await inside(page, "ciao");
+  await page.waitForTimeout(500);
+  await expect(html).toHaveAttribute("data-musica", "true");
+});
+
+test("privacy e cookie policy stanno in fondo ai contatti @mobile", async ({
+  page,
+}) => {
+  await enter(page, "/?vai=contatti");
+  await inside(page, "contatti");
+  await page.waitForTimeout(1500);
+  const legal = page.locator(".World__Contacts > :last-child");
+  await legal.scrollIntoViewIfNeeded();
+  await expect(legal).toHaveText(/Privacy Policy\s*Cookie Policy/);
+  await expect(legal).toBeInViewport({ ratio: 1 });
+});
+
+test("contatti: il titolo sta tutto nello schermo", async ({ page }) => {
+  await enter(page, "/?vai=contatti");
+  await inside(page, "contatti");
+  for (const [width, height] of [
+    [1280, 760],
+    [1100, 700],
+    [844, 390],
+    [390, 844],
+    [320, 568],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const right = await page.locator("#contatti h3").evaluate((e) => {
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      return range.getBoundingClientRect().right;
+    });
+    expect(right, `${width}×${height}`).toBeLessThanOrEqual(width);
+  }
 });

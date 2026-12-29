@@ -14,7 +14,6 @@
     font-weight: var(--fw-regular);
     line-height: 1.2;
 
-    // riceve il focus all'uscita dal preloader (non è interattivo: niente anello)
     &:focus {
       outline: none;
     }
@@ -39,7 +38,6 @@
   &__Line {
     display: block;
 
-    // poi entra a onda (Hero.client.ts)
     :root.is-preloading & {
       opacity: 0;
     }
