@@ -3,7 +3,7 @@ name: Verifica
 on:
   pull_request:
   push:
-    branches: [main, new-site]
+    branches: [main]
 
 permissions:
   contents: read

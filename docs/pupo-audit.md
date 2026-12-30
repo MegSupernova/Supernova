@@ -1,6 +1,6 @@
 # Audit del pupo 3D
 
-Data: 20 dicembre 2026 · branch `new-site`
+Data: 20 dicembre 2026
 
 ## Cosa è stato esaminato e come
 
