@@ -129,10 +129,8 @@
     }
   }
 
-  &[data-texts="off"] &__Title,
-  &[data-texts="off"] &__Short {
+  &[data-texts="off"]:not(.is-parting) :is(.WorkBand__Title, .WorkBand__Short) {
     opacity: 0;
-    transition: opacity 0.2s ease;
   }
 
   @media (prefers-reduced-motion: reduce) {

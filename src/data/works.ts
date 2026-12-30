@@ -10,13 +10,13 @@ export interface Work {
   title: string;
   /** a destra, nell'elenco */
   short?: string;
-  /** nel riquadro sopra all'immagine */
+  /** sotto all'immagine, prima del bottone */
   intro?: string;
   /** il sito, se è online */
   href?: string;
   /** i colori sono piatti: niente conversione in formati fotografici */
   image: ImageMetadata;
-  /** sotto all'immagine, un paragrafo per voce */
+  /** dopo il bottone, un paragrafo per voce */
   text: string[];
   /** lingua del titolo, se non è un nome proprio */
   lang?: string;

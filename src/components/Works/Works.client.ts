@@ -1,16 +1,15 @@
 import gsap from "gsap";
-import { cardIn, cardOut, rowsOut } from "../../scripts/card";
 import { to } from "../../scripts/paths";
 import { revealLine, waveTitle } from "../../scripts/reveal";
 
 const GROW = 1.1;
-const WORDS = 0.6;
 const EDGE = 0.28;
 const TIME = 1100;
 const GLIDE = 0.95;
 const SMALL = 0.74;
 
-const REST = ".WorkPage__Text, .WorkPage__Next";
+/** Le scritte escono al contrario di come entrano, più svelte */
+const AWAY = -2;
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
@@ -48,28 +47,66 @@ export function createWorks(
 
   const sheet = () => (page && pages.get(page)) || list;
 
-  const entering = new Map<HTMLElement, () => void>();
-  const showTexts = (band: HTMLElement, delay: number | null) => {
-    entering.get(band)?.();
-    delete band.dataset.texts;
-    const title = band.querySelector<HTMLElement>("[data-band-line]");
-    const short = band.querySelector<HTMLElement>("[data-band-short]");
-    if (delay === null || !title) return;
-    const wave = waveTitle(title, { aria: "none" });
-    const line = gsap.timeline({ delay }).add(wave.tween, 0);
-    if (short) line.add(revealLine(short), 0.2);
+  interface Texts {
+    line: gsap.core.Timeline;
+    /** subito alla fine del movimento in corso */
+    finish: () => void;
+  }
+  /** Scritte in movimento, per fascia o pagina: la stessa timeline le fa entrare e, indietro, uscire */
+  const playing = new Map<HTMLElement, Texts>();
+  const textsOf = (host: HTMLElement) => {
+    const title = host.querySelector<HTMLElement>(
+      "[data-band-line], [data-page-title]",
+    );
+    if (!title) return null;
+    const wave = waveTitle(title, {
+      aria: host.dataset.work ? "none" : "auto",
+    });
+    // le lettere si ricompongono alla fine di tutto, o a metà non si potrebbe tornare indietro
+    wave.tween.eventCallback("onComplete", null);
+    const line = gsap.timeline().add(wave.tween, 0);
+    host
+      .querySelectorAll<HTMLElement>("[data-band-short], [data-rise]")
+      .forEach((row, i) => {
+        line.add(revealLine(row), 0.2 + i * 0.1);
+      });
+    const rows = [...host.querySelectorAll("[data-band-short], [data-rise]")];
     const finish = () => {
-      line.progress(1).kill();
+      line.kill();
       wave.restore();
-      entering.delete(band);
+      if (rows.length) gsap.set(rows, { clearProps: "transform,opacity" });
+      host.classList.remove("is-parting");
+      playing.delete(host);
     };
-    line.eventCallback("onComplete", () => entering.delete(band));
-    entering.set(band, finish);
+    line.eventCallback("onComplete", finish);
+    line.eventCallback("onReverseComplete", finish);
+    const texts = { line, finish };
+    playing.set(host, texts);
+    return texts;
   };
-  const hideTexts = (band: HTMLElement) => {
-    entering.get(band)?.();
-    band.dataset.texts = "off";
+  const showTexts = (host: HTMLElement, delay: number | null) => {
+    const was = playing.get(host);
+    const off = host.dataset.texts === "off";
+    delete host.dataset.texts;
+    host.classList.remove("is-parting");
+    if (delay === null) return was?.finish();
+    // stavano uscendo: tornano da dove sono
+    if (was && off) return void was.line.timeScale(1);
+    was?.finish();
+    textsOf(host)?.line.delay(delay);
   };
+  const hideTexts = (host: HTMLElement, now = false) => {
+    if (host.dataset.texts === "off" && !now) return;
+    host.dataset.texts = "off";
+    const was = playing.get(host);
+    // non ancora entrate: non c'è niente da far uscire
+    if (now || was?.line.progress() === 0) return was?.finish();
+    const line = was?.line ?? textsOf(host)?.line.progress(1, true);
+    host.classList.add("is-parting");
+    line?.timeScale(AWAY);
+  };
+  /** La fascia che si sta lasciando: le scritte escono alla partenza, non quando è già lontana */
+  let parting: HTMLElement | null = null;
 
   const draw = (delay: number | null = 0) => {
     if (!open) return;
@@ -77,6 +114,8 @@ export function createWorks(
     const vh = panel.clientHeight;
     const flat = events.still();
     const origin = panel.getBoundingClientRect().top;
+    // fermi sulla scritta Portfolio c'è solo lei, anche dove il primo progetto spunta già
+    const onTitle = steps && on === list && list.scrollTop < 4;
     // prima si leggono tutte le misure, poi si scrive: mai a turno, o si ricalcola ogni volta
     const bands = [...on.querySelectorAll<HTMLElement>("[data-work]")].map(
       (band) => ({
@@ -99,12 +138,14 @@ export function createWorks(
       if (!title) continue;
       const seen =
         flat ||
-        (title.top >= rect.top - 1 &&
+        (band !== parting &&
+          !onTitle &&
+          title.top >= rect.top - 1 &&
           title.top - origin < 0.92 * vh &&
           rect.bottom > title.bottom + 0.06 * vh);
       if (seen === (band.dataset.texts !== "off") && !fresh) continue;
       if (seen) showTexts(band, flat ? null : delay);
-      else hideTexts(band);
+      else hideTexts(band, delay === null);
     }
     fresh = false;
   };
@@ -123,7 +164,7 @@ export function createWorks(
   let glide: gsap.core.Tween | null = null;
   const halt = () => {
     glide?.kill();
-    glide = null;
+    glide = parting = null;
   };
   const stops = () => {
     const vh = list.clientHeight;
@@ -169,14 +210,23 @@ export function createWorks(
     { signal, passive: false },
   );
   const glideTo = (y: number) => {
+    const now = list.scrollTop;
     halt();
     const flat = events.still();
     if (flat) list.scrollTop = y;
+    else {
+      const from = stops().findIndex((stop) => Math.abs(stop - now) < 4);
+      parting = list.querySelectorAll<HTMLElement>("[data-work]")[from - 1];
+      if (parting) hideTexts(parting);
+    }
     glide = gsap.to(list, {
       scrollTop: y,
       duration: flat ? 0.25 : GLIDE,
       ease: "power2.inOut",
-      onComplete: halt,
+      onComplete() {
+        halt();
+        ask();
+      },
     });
   };
   /** Sotto al progetto in mezzo allo schermo spunta il successivo: un clic lì, o mentre le fasce
@@ -213,47 +263,27 @@ export function createWorks(
     moving = false;
   };
 
-  const words = (el: HTMLElement) => {
-    const text = el.textContent ?? "";
-    const parts = text.split(" ").map((w) => {
-      const s = document.createElement("span");
-      s.textContent = w;
-      s.style.display = "inline-block";
-      return s;
-    });
-    el.replaceChildren(...parts.flatMap((s, i) => (i ? [" ", s] : [s])));
-    return { parts, undo: () => el.replaceChildren(text) };
-  };
-
   const between = (band: HTMLElement, to: HTMLElement) => {
-    if (entering.has(band)) showTexts(band, null);
     const small = band.querySelector<HTMLElement>("[data-band-frame]");
-    const label = band.querySelector<HTMLElement>("[data-band-title]");
     const big = to.querySelector<HTMLElement>("[data-page-frame]");
     const photo = big?.querySelector("img");
     const thumb = small?.querySelector("img");
-    const title = to.querySelector<HTMLElement>("[data-page-title]");
-    const card = to.querySelector<HTMLElement>("[data-page-card]");
-    if (!small || !label || !big || !title || !photo || !thumb) return null;
+    if (!small || !big || !photo || !thumb) return null;
     if (thumb.currentSrc)
       photo.style.background = `url("${thumb.currentSrc}") 50% / cover`;
     const a = small.getBoundingClientRect();
     const b = big.getBoundingClientRect();
     const zoom = thumb.getBoundingClientRect().width / a.width;
-    const from = words(label);
-    const into = words(title);
-    const rects = (l: HTMLElement[]) => l.map((e) => e.getBoundingClientRect());
-    const [wa, wb] = [rects(from.parts), rects(into.parts)];
-    from.undo();
     small.style.visibility = "hidden";
-    label.style.visibility = "hidden";
 
     const ratio =
       Number(photo.getAttribute("width")) /
         Number(photo.getAttribute("height")) || 1.6;
     const cover = (w: number, h: number) => Math.max(w, h * ratio);
     const wide = cover(b.width, b.height);
-    const radius = getComputedStyle(big).borderTopLeftRadius;
+    const radius = Number.parseFloat(
+      getComputedStyle(big).borderBottomLeftRadius,
+    );
     big.style.overflow = "visible";
     big.style.willChange = "transform, clip-path";
     Object.assign(photo.style, {
@@ -274,44 +304,34 @@ export function createWorks(
       const x = go(a.left + a.width / 2 - b.left - b.width / 2, 0);
       const y = go(a.top + a.height / 2 - b.top - b.height / 2, 0);
       big.style.transform = `translate(${x}px, ${y}px)`;
-      big.style.clipPath = `inset(${(b.height - h) / 2}px ${(b.width - w) / 2}px round ${radius})`;
+      const top = go(radius, 0);
+      big.style.clipPath = `inset(${(b.height - h) / 2}px ${(b.width - w) / 2}px round ${top}px ${top}px ${radius}px ${radius}px)`;
       photo.style.transform = `scale(${go(small0, 1)})`;
     };
     return {
       way,
       place,
-      card,
-      rows: [...(card?.querySelectorAll<HTMLElement>("[data-rise]") ?? [])],
-      words: into.parts,
-      word: (i: number) => ({
-        x: wa[i].left - wb[i].left,
-        y: wa[i].top - wb[i].top,
-        scale: wa[i].width / wb[i].width,
-        transformOrigin: "0 0",
-      }),
       undo() {
-        into.undo();
         small.style.visibility = "";
-        label.style.visibility = "";
         big.style.cssText = "";
         const { background } = photo.style;
         photo.style.cssText = "";
         photo.style.background = background;
-        if (card)
-          gsap.set([card, ...card.querySelectorAll("[data-rise]")], {
-            clearProps: "transform,transformOrigin,opacity",
-          });
       },
     };
   };
+
+  const nextOf = (el: HTMLElement) => el.querySelector(".WorkPage__Next");
+  const article = (el: HTMLElement) =>
+    el.querySelector("[data-work-page]") as HTMLElement;
 
   const settle = (slug: string | null) => {
     for (const [name, el] of pages) {
       el.hidden = name !== slug;
       el.inert = false;
       el.style.cssText = "";
-      const rest = el.querySelectorAll(REST);
-      if (rest.length) gsap.set(rest, { clearProps: "opacity" });
+      const next = nextOf(el);
+      if (next) gsap.set(next, { clearProps: "opacity" });
     }
     list.style.cssText = slug ? "visibility:hidden" : "";
     list.inert = !!slug;
@@ -335,6 +355,15 @@ export function createWorks(
     const heading = pageEl?.querySelector<HTMLElement>("[data-page-title]");
     const band = list.querySelector<HTMLElement>(`[data-work="${trip.slug}"]`);
     (slug ? heading : band)?.focus({ preventScroll: true });
+    if (pageEl && band) {
+      if (slug) {
+        hideTexts(band);
+        showTexts(article(pageEl), 0.3);
+      } else {
+        hideTexts(article(pageEl));
+        showTexts(band, 0.3);
+      }
+    }
     const done = () => {
       restore?.();
       restore = null;
@@ -372,6 +401,7 @@ export function createWorks(
     };
     const move = events.still() ? null : between(band, to);
     if (!move) {
+      showTexts(article(to), null);
       done();
       heading?.focus({ preventScroll: true });
       return;
@@ -380,34 +410,20 @@ export function createWorks(
     heading?.focus({ preventScroll: true });
     before.style.willChange = "opacity";
     move.place();
+    hideTexts(band);
+    showTexts(article(to), GROW - 0.25);
     line = gsap.timeline({ onComplete: done });
     if (before === list) trip = { slug, opening: true };
     line
-      .to(before, { opacity: 0, duration: 0.45, ease: "power2.out" }, 0)
+      .to(before, { opacity: 0, duration: 0.4, ease: "power2.out" }, 0.45)
       .to(
         move.way,
         { k: 1, duration: GROW, ease: "power3.inOut", onUpdate: move.place },
-        0,
+        0.1,
       );
-    const rest = to.querySelectorAll(REST);
-    if (rest.length)
-      line.fromTo(
-        rest,
-        { opacity: 0 },
-        { opacity: 1, duration: 0.4 },
-        GROW - 0.3,
-      );
-    move.words.forEach((w, i) => {
-      line?.from(
-        w,
-        { ...move.word(i), duration: WORDS, ease: "power2.inOut" },
-        0,
-      );
-    });
-    if (move.card) cardIn(line, move.card, "0 0", GROW - 0.2);
-    move.rows.forEach((row, i) => {
-      line?.add(revealLine(row).timeScale(1.5), GROW + i * 0.08);
-    });
+    const next = nextOf(to);
+    if (next)
+      line.fromTo(next, { opacity: 0 }, { opacity: 1, duration: 0.4 }, GROW);
   };
 
   const leave = () => {
@@ -429,7 +445,10 @@ export function createWorks(
       if (r.top > half || r.bottom < half)
         list.scrollTop += r.top - (panel.clientHeight - r.height) / 2;
     }
-    draw(null);
+    const flat = events.still() || !back;
+    // le scritte della fascia rientrano quando l'immagine è quasi tornata al suo posto
+    if (back && !flat) hideTexts(back, true);
+    draw(flat ? null : GROW - 0.35);
     back?.focus({ preventScroll: true });
     const done = () => {
       restore?.();
@@ -438,13 +457,16 @@ export function createWorks(
       settle(null);
       goQueued();
     };
-    if (events.still() || !back) return done();
+    if (flat) return done();
     moving = true;
     from.inert = true;
     line = gsap.timeline({ onComplete: done });
+    hideTexts(article(from));
     const move = seen ? between(back, from) : null;
     if (!move) {
-      line.to(from, { opacity: 0, duration: 0.4, ease: "power2.out" });
+      line
+        .to(from, { opacity: 0, duration: 0.4, ease: "power2.out" }, 0.3)
+        .from(list, { opacity: 0, duration: 0.5, ease: "power2.in" }, 0.5);
       return;
     }
     restore = move.undo;
@@ -452,10 +474,8 @@ export function createWorks(
     list.style.willChange = "opacity";
     move.way.k = 1;
     move.place();
-    if (move.rows.length) rowsOut(line, move.rows);
-    if (move.card) cardOut(line, move.card, "0 0", 0.1);
-    const rest = from.querySelectorAll(REST);
-    if (rest.length) line.to(rest, { opacity: 0, duration: 0.2 }, 0);
+    const next = nextOf(from);
+    if (next) line.to(next, { opacity: 0, duration: 0.2 }, 0);
     line
       .to(
         move.way,
@@ -468,13 +488,6 @@ export function createWorks(
         0.2,
       )
       .from(list, { opacity: 0, duration: 0.5, ease: "power2.in" }, 0.6);
-    move.words.forEach((w, i) => {
-      line?.to(
-        w,
-        { ...move.word(i), duration: WORDS, ease: "power2.inOut" },
-        GROW - WORDS,
-      );
-    });
   };
 
   const goQueued = () => {
@@ -554,7 +567,7 @@ export function createWorks(
     halt();
     wave?.();
     stop();
-    for (const finish of [...entering.values()]) finish();
+    for (const { finish } of [...playing.values()]) finish();
     if (page) {
       history.replaceState(null, "", home.url);
       document.title = home.title;

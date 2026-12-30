@@ -99,14 +99,93 @@ test("finita l'animazione, immagine e titolo sono al loro posto @mobile", async 
   await start(page);
   await band(page, FIRST).click();
   await opened(page, FIRST);
-  const left = await sheet(page, FIRST).evaluate((el) =>
-    [
-      ...el.querySelectorAll<HTMLElement>(
-        "[data-page-frame], [data-page-card], [data-page-title], [data-page-title] *, [data-rise]",
-      ),
-    ].filter((e) => e.style.transform || e.style.width || e.style.opacity),
+  const left = () =>
+    sheet(page, FIRST).evaluate(
+      (el) =>
+        [
+          ...el.querySelectorAll<HTMLElement>(
+            "[data-page-frame], [data-page-title], [data-page-title] *, [data-rise]",
+          ),
+        ].filter((e) => e.style.transform || e.style.width || e.style.opacity)
+          .length,
+    );
+  await expect.poll(left).toBe(0);
+  await expect(sheet(page, FIRST).locator("[data-page-title]")).toHaveText(
+    "Supernova UI",
   );
-  expect(left).toEqual([]);
+});
+
+test("aperto un progetto l'immagine sta attaccata in cima, sotto restano titolo e testo @mobile", async ({
+  page,
+}) => {
+  await start(page);
+  await band(page, FIRST).click();
+  await opened(page, FIRST);
+  const { height = 0, width = 0 } = page.viewportSize() ?? {};
+  const el = sheet(page, FIRST);
+  const frame = await el.locator("[data-page-frame]").boundingBox();
+  const title = await el.locator("[data-page-title]").boundingBox();
+  const intro = await el.locator("[data-rise]").first().boundingBox();
+  if (!frame || !title || !intro) throw new Error("manca un pezzo");
+  expect(frame.y).toBe(0);
+  expect(frame.height / height).toBeLessThan(0.8);
+  expect(title.y).toBeGreaterThan(frame.y + frame.height);
+  expect(title.y + title.height).toBeLessThan(height);
+  // affiancati dove c'è spazio, uno sotto all'altro sul telefono
+  if (width >= 768) expect(intro.x).toBeGreaterThan(title.x + title.width);
+  else expect(intro.y).toBeGreaterThan(title.y + title.height);
+});
+
+/** Le lettere del titolo di una fascia, dalla prima all'ultima: quanto si vedono */
+const letters = (page: Page, slug: string) =>
+  band(page, slug)
+    .locator("[data-band-line]")
+    .evaluate((title) => {
+      const own = Number(getComputedStyle(title).opacity);
+      const all = [...title.querySelectorAll("div")].filter(
+        (e) => !e.children.length,
+      );
+      return all.length
+        ? all.map((e) => own * Number(getComputedStyle(e).opacity))
+        : [own];
+    });
+/** L'onda al contrario: l'ultima lettera se n'è andata prima della prima */
+const wavesOut = (page: Page, slug: string) =>
+  expect
+    .poll(
+      async () => {
+        const all = await letters(page, slug);
+        return all[0] - all[all.length - 1];
+      },
+      { intervals: [15] },
+    )
+    .toBeGreaterThan(0.4);
+
+test("le scritte di un progetto escono come sono entrate: tornando a Portfolio e aprendolo @mobile", async ({
+  page,
+}) => {
+  await start(page);
+  await listOpen(page);
+  const whole = () =>
+    expect.poll(() => letters(page, FIRST), { timeout: 8000 }).toEqual([1]);
+  const gone = () => expect.poll(() => letters(page, FIRST)).toEqual([0]);
+  await page.keyboard.press("ArrowDown");
+  await whole();
+  await page.keyboard.press("ArrowUp");
+  await wavesOut(page, FIRST);
+  await gone();
+  // sulla scritta Portfolio non rientrano
+  await page.waitForTimeout(900);
+  await gone();
+
+  await page.keyboard.press("ArrowDown");
+  await whole();
+  await band(page, FIRST).click();
+  await wavesOut(page, FIRST);
+  await opened(page, FIRST);
+  await page.goBack();
+  await listed(page);
+  await whole();
 });
 
 test("dalla porta si entra nello studio; scorrendo arriva il Portfolio, scritto per intero @mobile", async ({
@@ -414,7 +493,7 @@ test("finiti i progetti si va a contatti, e l'indirizzo torna quello del sito", 
   await expect(page).toHaveURL(/\?vai=portfolio$/);
 });
 
-test("Coming soon: nell'elenco senza descrizione, nel riquadro la spiegazione", async ({
+test("Coming soon: nell'elenco senza descrizione, nella pagina la spiegazione", async ({
   page,
 }) => {
   await start(page);
@@ -426,7 +505,7 @@ test("Coming soon: nell'elenco senza descrizione, nel riquadro la spiegazione", 
     sheet(page, "coming-soon").getByText("I progetti futuri arriveranno"),
   ).toBeVisible();
   await expect(
-    sheet(page, "coming-soon").locator("[data-page-card]"),
+    sheet(page, "coming-soon").getByRole("link", { name: /^Apri il sito/ }),
   ).toHaveCount(0);
 });
 
@@ -520,7 +599,7 @@ test("le voci della navbar si leggono anche sopra alle immagini scure @mobile", 
     return 0.2126 * x + 0.7152 * y + 0.0722 * z;
   };
   const ink = lum(0x1d, 0x17, 0x30);
-  for (const part of [0.15, 0.3, 0.45]) {
+  for (const part of [0, 0.15, 0.3, 0.45]) {
     await sheet(page, FIRST).evaluate((e, k) => {
       e.scrollTop = e.clientHeight * k;
     }, part);
@@ -601,7 +680,8 @@ test("i testi di un progetto entrano con la loro animazione, e a metà si può a
   await opened(page, FIRST);
   await page.goBack();
   await listed(page);
-  expect(await pieces()).toBe(0);
+  // rientra a onda, poi torna un testo solo
+  await expect.poll(pieces).toBe(0);
   await expect(first.locator("[data-band-title]")).toHaveText("Supernova UI");
   await expect(first.locator("[data-band-title]")).toBeVisible();
 });
