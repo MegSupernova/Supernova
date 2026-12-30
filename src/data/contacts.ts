@@ -1,5 +1,3 @@
-import { to } from "../scripts/paths";
-
 /** Contatti mostrati nel mondo dipinto (pannello di `World`). Si modificano qui. */
 export const email = "gregoriferrimargherita@gmail.com";
 
@@ -12,8 +10,14 @@ export const socials = [
   { label: "CodePen", href: "https://codepen.io/MegSupernova/" },
 ];
 
-/** In fondo ai contatti */
+/** In fondo ai contatti: i testi li tiene aggiornati iubenda */
 export const policies = [
-  { label: "Privacy Policy", href: to("/privacy-policy/") },
-  { label: "Cookie Policy", href: to("/cookie-policy/") },
+  {
+    label: "Privacy Policy",
+    href: "https://www.iubenda.com/privacy-policy/538903",
+  },
+  {
+    label: "Cookie Policy",
+    href: "https://www.iubenda.com/privacy-policy/538903/cookie-policy",
+  },
 ];

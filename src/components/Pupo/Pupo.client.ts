@@ -1,6 +1,5 @@
 import { loadTask, withLimit } from "../../scripts/loading";
 import { createPupoEntrance } from "./Pupo.entrance";
-import { createPupoFall } from "./Pupo.fall";
 import { canDraw3D } from "./Pupo.graphics";
 import Probe from "./Pupo.probe?worker&inline";
 
@@ -13,13 +12,12 @@ export async function setupClientPupo() {
   // arrivato oltre il limite: al suo posto ci sono già il disegno e i testi
   if (root.classList.contains("is-fallback")) return;
 
-  const stage = root.closest<HTMLElement>("[data-pupo-stage]");
-  const fall = stage
-    ? "pupoEntrance" in stage.dataset
-      ? createPupoEntrance(stage)
-      : createPupoFall(stage)
+  const entrance = root.closest("[data-pupo-stage]")
+    ? createPupoEntrance()
     : null;
-  (window as unknown as { pupoFall?: typeof fall }).pupoFall = fall;
+  // il preloader guarda se c'è: vuol dire che questo script è arrivato
+  (window as unknown as { pupoEntrance?: typeof entrance }).pupoEntrance =
+    entrance;
 
   const loading = loadTask("pupo", 5);
 
@@ -49,7 +47,7 @@ export async function setupClientPupo() {
           "pupo 3D",
         );
         loading.progress(0.6);
-        const scene = await createPupoScene(canvas, root, fall);
+        const scene = await createPupoScene(canvas, root, entrance);
         let gone = false;
         whenContextIsGone(canvas, () => {
           gone = true;

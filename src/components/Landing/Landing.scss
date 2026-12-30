@@ -1,39 +1,17 @@
 .Landing {
-  --contact: 84%;
-
   position: relative;
   min-height: 100svh;
 
-  &::before,
   &::after {
     content: "";
     position: absolute;
     inset: 0;
-    pointer-events: none;
-  }
-
-  &::after {
     z-index: -2;
     background: linear-gradient(
       var(--clr-bg) 8%,
       color-mix(in srgb, #fde3e0 26%, var(--clr-bg)) 52%
     );
-  }
-
-  &::before {
-    --above: 70svh;
-    --top: #fffaea;
-
-    z-index: -1;
-    top: calc(var(--above) * -1);
-    background: linear-gradient(
-      transparent,
-      color-mix(in srgb, var(--top) 12%, transparent) calc(var(--above) * 0.3),
-      color-mix(in srgb, var(--top) 50%, transparent) calc(var(--above) * 0.65),
-      color-mix(in srgb, var(--top) 88%, transparent) calc(var(--above) * 0.9),
-      var(--top) var(--above)
-    );
-    opacity: var(--sky, 0);
+    pointer-events: none;
   }
 
   &__Ground {
@@ -44,7 +22,7 @@
 
   &__Contact {
     position: absolute;
-    top: var(--contact);
+    top: 84svh;
     left: 50%;
     width: 0;
     height: 0;
@@ -52,7 +30,7 @@
 
   &__Shadow {
     position: absolute;
-    width: calc(var(--pupo-w, 20rem) * 0.95);
+    width: min(37svh, 66vw);
     aspect-ratio: 4 / 1;
     border-radius: 50%;
     background: radial-gradient(
@@ -63,6 +41,11 @@
     );
     opacity: 0;
     transform: translate(-50%, -50%);
+    transition: opacity 0.5s ease 0.4s;
     pointer-events: none;
+
+    :root.is-past-hero & {
+      opacity: 0.7;
+    }
   }
 }

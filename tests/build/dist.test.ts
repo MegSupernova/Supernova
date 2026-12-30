@@ -39,13 +39,13 @@ describe("pagine", () => {
     expect(read("sitemap-0.xml")).not.toContain("design-system");
     expect(read("index.html")).not.toContain("noindex");
   });
-  it.each(["privacy-policy", "cookie-policy", "prova-entrata"])(
-    "/%s/ c'è, ma per ora fuori dai motori di ricerca",
-    (page) => {
-      expect(read(`${page}/index.html`)).toContain("noindex");
-      expect(read("sitemap-0.xml")).not.toContain(page);
-    },
-  );
+  it("le policy stanno su iubenda: i link ci portano anche senza il suo script", () => {
+    const home = read("index.html");
+    for (const path of ["538903", "538903/cookie-policy"])
+      expect(home).toContain(
+        `href="https://www.iubenda.com/privacy-policy/${path}"`,
+      );
+  });
 });
 
 describe("progetti", () => {

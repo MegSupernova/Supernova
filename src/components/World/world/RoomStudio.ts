@@ -71,11 +71,23 @@ export const STUDIO = (portrait: boolean): RoomSpec => {
   const { x, z, yaw } = planFor(portrait).chair;
   return {
     dest: "lavori",
+    // lo sguardo è dritto sulla parete di fondo (stessa x), o la finestra sembra storta
     stop: [x + Math.sin(yaw) * HOP, z + Math.cos(yaw) * HOP],
     seat: { at: [x, z], height: CHAIR_SEAT, yaw, lean: 0.06, hop: 1.4 },
     view: portrait
-      ? { pos: [0.3, 4.6, 8.4], target: [0.5, 2.6, -8], fov: 51, fit: 0.58 }
-      : { pos: [0.6, 4.9, 7.2], target: [0.75, 2.75, -8], fov: 36 },
+      ? {
+          pos: [0.4, 4.6, 8.4],
+          target: [0.4, 2.6, -8],
+          fov: 51,
+          fit: 0.58,
+          upright: true,
+        }
+      : {
+          pos: [0.7, 4.9, 7.2],
+          target: [0.7, 2.75, -8],
+          fov: 36,
+          upright: true,
+        },
   };
 };
 
@@ -118,7 +130,7 @@ export function createRoomStudio(
       const long = FRONT - WALL;
       const midZ = (FRONT + WALL) / 2;
 
-      const shell = paintHeap();
+      const shell = paintHeap(true);
       const y = plan.high / 2;
       const { window: win } = plan;
       const wall = (w: number, gap?: number) => {
@@ -147,15 +159,10 @@ export function createRoomStudio(
 
       const frame = shell.object([win.x, win.y, WALL]);
       for (const s of [-1, 1]) {
-        frame(box(0.2, win.h + 0.3, 0.3, 0.07), CREAM, [(s * win.w) / 2, 0, 0]);
-        frame(box(win.w + 0.3, 0.2, 0.3, 0.07), CREAM, [0, (s * win.h) / 2, 0]);
+        frame(box(0.2, win.h + 0.2, 0.3, 0.07), CREAM, [(s * win.w) / 2, 0, 0]);
+        frame(box(win.w + 0.2, 0.2, 0.3, 0.07), CREAM, [0, (s * win.h) / 2, 0]);
       }
       frame(box(0.12, win.h, 0.16, 0.05), CREAM);
-      frame(box(win.w + 0.6, 0.16, 0.7, 0.07), CREAM, [
-        0,
-        -win.h / 2 - 0.06,
-        0.28,
-      ]);
       await pace();
       const walls = painted(shell.geometry());
       walls.castShadow = false;

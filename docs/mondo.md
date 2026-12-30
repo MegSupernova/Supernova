@@ -1,16 +1,16 @@
 # Il mondo del pupo
 
-Il prato è già nella sezione sotto la hero e il pupo ci cade sopra. I tre portali sono già lì mentre cade. Si sceglie una porta, il pupo ci rotola dentro, la camera lo segue. Codice in `src/components/World/`.
+Hero e prato stanno nello stesso schermo. Scendendo il prato nasce intorno al pupo come una macchia di acquerello, con le tre porte, e il pupo ci rotola dentro. Si sceglie una porta, il pupo ci entra, la camera lo segue. Codice in `src/components/World/`.
 
 ## 1. Scena di partenza
 
-- La caduta (`Pupo.fall.ts`) lavora in pixel della pagina: sposta e rimpicciolisce il riquadro del pupo con una trasformazione CSS. A terra il corpo è alto circa il 44% dello schermo, di fronte, col contatto all'84% dell'altezza.
+- L'entrata (`Pupo.entrance.ts`) non scorre la pagina: dà un numero da 0 (hero) a 1 (prato), che guida la macchia (`world/bloom.ts`), la strada del pupo (`approach` in `CharacterController.ts`, un giro intero) e la camera, dal riquadro del pupo a tutto lo schermo.
 - La camera del pupo ha 26° di campo e guarda un riquadro quadrato. Quattro luci direzionali, una con ombre.
 - Pelo, sguardo e schiacciamento a terra sono scritti per un corpo che sta a x = z = 0.
 
 ## 2. Spazio
 
-Unità: 1 = raggio del pupo. Origine nel punto di atterraggio, portali a z negativa.
+Unità: 1 = raggio del pupo. Origine nel punto in cui il pupo si ferma sul prato, portali a z negativa.
 
 |          | Schermi larghi                  | Verticali              |
 | -------- | ------------------------------- | ---------------------- |
@@ -59,7 +59,7 @@ Intorno al prato c'è un paesaggio illustrato: montagne tonde a sinistra, una ca
 - **`gardenPlan.ts`** Il progetto del giardino: solo posti e misure, con il motivo di ogni gruppo, in due versioni (larga e verticale). L'idea: pochi elementi. Margherite e tulipani sparsi insieme, in modo uniforme, su tutta l'erba (`meadow`: `gap` la distanza, `tulips` quanti sono tulipani, un po' meno della metà), un rosmarino per lato davanti al ponte, cespugli ai fianchi, due alberi a sinistra e un pino sulla spiaggia. Nessuna pianta sta in acqua (lo controlla `tests/unit/world.test.ts`). Per spostare una pianta si cambia qui.
 - **`Garden.ts`** Mette a dimora il progetto. Dentro ai gruppi il caso decide solo le piccole differenze. Sotto le piante a cuscino (`footprints`) non crescono né erba né fiori.
 - **`flora.ts`** Le forme. `aTint` dice quali vertici prendono il colore dell'istanza. Il vento è lo stesso dell'erba.
-- Il cielo dipinto in alto sfuma nella carta crema della pagina (`.Landing::before`), accesa da `--sky` quando il pupo è a terra.
+- Il cielo dipinto in alto sfuma in una carta crema.
 - Movimento ridotto: mare, ruscello, piante e nuvole fermi, niente uccelli. Dispositivi deboli: meno foglie, maglie più larghe, niente ombre dai fiori.
 - Costo misurato su M2 Pro a 1440×900, densità 2: circa 1,5 ms a frame in più.
 
@@ -93,25 +93,24 @@ Il pupo si ferma, salta sulla sdraio (un po' più in là, verso il mare), si gir
 - Lo scroll continua oltre il prato (`ScrollDoor.ts`): ancora in giù si entra in Lavori e poi si gira tra le stanze senza ripassare dal prato (ciao! → sotto casa → studio → progetti → contatti → ciao!); in su si ripercorre la stessa strada al contrario (`trail` in `WorldDirector`) e solo alla fine si torna sul prato. Chi è entrato da una porta o dal menu, in su va alla stanza prima (`BEFORE`: contatti → lavori → ciao!) e da ciao! al prato. L'ordine è in `AFTER` (`PortalNavigation.ts`). Lo stesso fanno frecce, Pag su/giù e spazio; "vai avanti" è lo stesso passo come bottone, per screen reader e tastiera: si vede solo col focus. Ogni spinta vale un passo: l'inerzia del trackpad non conta, una spinta nuova si riconosce perché riaccelera, cambia verso o riprende dopo una pausa. Un testo va prima scorso fino in fondo, poi si passa oltre con lo stesso gesto (`OVER`); in Lavori invece ci si ferma ai bordi e serve una spinta nuova (`holds`), perché l'elenco è corto e lo slancio lo attraverserebbe tutto.
 - Da una stanza all'altra (`slideTo`): la tela è una sola, quindi della stanza lasciata resta un fermo immagine che scorre via; quella nuova sale col pupo già al suo posto. Il fermo immagine è una copia sulla scheda grafica e si disegna nella stessa tela (`slideFrame.ts`): copiarlo in un'altra tela costringeva il telefono a rileggerlo. Dal menu è lo stesso passaggio, più svelto (`goStraight`), anche partendo dal prato.
 - Sotto casa (`ciao/under.ts`, stile `World__Under`): HTML vero sopra la tela, che intanto non disegna. Contenuto in `About` (testi dal CV in `src/data/about.ts`). Sotto allo studio funziona allo stesso modo `Works`: in cima si risale nello studio, in fondo si va a Contatti.
-- La mail e le policy stanno nei contatti; il footer c'è solo nelle pagine delle due policy. Sul prato le frecce poggiano in basso, sulla stessa linea del motion.
+- La mail e le policy stanno nei contatti. Le policy sono su iubenda: il suo script si scarica arrivando lì e apre il testo in una finestra sopra al sito; finché è aperta le stanze stanno ferme (`src/scripts/iubenda.ts`). Sul prato le frecce poggiano in basso, sulla stessa linea del motion.
 - Il menu segna la stanza con un pallino lavanda (evento `world:place`, `aria-current`).
 - In viaggio e nelle stanze la pagina è ferma. Si esce con "Torna sul prato" (`backButton.ts`: rosa in ciao!, lavanda nelle altre, entra ed esce con la stanza) o Esc.
 - Dal menu, stando nella hero, la pagina sfuma e si riapre già nella stanza, col pupo già al suo posto (`veil`, `jumpTo`).
 - Movimento ridotto: le frecce spostano solo il focus tra le porte; niente viaggio, si cambia stanza con una dissolvenza.
-- Senza WebGL: tre pillole che aprono il testo della stanza. Lo stesso se il 3D non arriva entro 15 s, si rompe, o perde il contesto WebGL per più di 5 s (`giveUp` in `World.client.ts`): il mondo si smonta e non torna fino alla ricarica.
+- Senza WebGL la pagina scorre dalla hero al prato disegnato: tre pillole che aprono il testo della stanza. Lo stesso se il 3D non arriva entro 15 s, si rompe, o perde il contesto WebGL per più di 5 s (`giveUp` in `World.client.ts`): il mondo si smonta e non torna fino alla ricarica.
 
 ## 6. Scelte tecniche
 
 - **Una tela, un pupo.** Appena si lascia la hero la tela passa dal riquadro del pupo a tutto lo schermo, e il pupo resta sullo stesso pixel.
-- **Due proiezioni in aria.** Durante la caduta il prato è disegnato come si vedrà all'atterraggio, il pupo con la proiezione del suo riquadro. Il punto di vista è lo stesso, quindi la profondità è comune; a terra le due proiezioni coincidono.
 - **Ridimensionare senza lampi.** Cambiare misura svuota la tela: `Pupo.scene.ts` lo fa solo dentro il frame, subito prima di ridisegnare. Se cambia la disposizione (da larga ad alta), il mondo nuovo si prepara da parte e prende il posto del vecchio quando è pronto (`relayout` in `WorldDirector.ts`).
 - **Origine mobile.** Il pupo resta a x = z = 0, il mondo gli scorre intorno: pelo, sguardo e contatto non cambiano.
 - **Aperture vere.** Due maschere sulla soglia scrivono lo stencil e azzerano la profondità, poi si disegna la stanza. L'interno può essere più grande della facciata.
 - **Una `THREE.Scene` per stanza**, solo per avere luci proprie. Stesso spazio, stessa camera. Il numero di luci è uguale ovunque, così il pupo non ricompila gli shader passando.
 - **Dettaglio progressivo.** Gli elementi secondari si accendono avvicinandosi. Le ombre delle stanze sono ferme finché il pupo non arriva. Dentro si disegna solo la stanza.
 - **Niente modelli da scaricare.** Tutto è procedurale. Per questo GLB, Draco e KTX2 non servono.
-- A ogni caricamento si parte dalla hero, e intanto si costruiscono prato, portali e stanze (compito `mondo` del preloader), poi `warmUp` li disegna una volta ciascuno, così la prima caduta non compila niente. Se non è tutto pronto quando si entra, `html.is-growing` tiene fermo lo scroll fino all'evento `world:grown`.
-- **L'ombra in aria.** Durante la caduta il pupo si disegna a parte: la sua ombra sul prato la fa una sfera invisibile (`ghost`), e le ombre di porte e mattoni ci sono da subito.
+- A ogni caricamento si parte dalla hero, e intanto si costruiscono prato, portali e stanze (compito `mondo` del preloader), poi `warmUp` li disegna una volta ciascuno, così la prima entrata non compila niente. Se non è tutto pronto quando si entra, `html.is-growing` tiene fermo tutto fino all'evento `world:grown`.
+- **L'ombra all'entrata.** Mentre il prato nasce il pupo si disegna a parte: la sua ombra sul prato la fa una sfera invisibile (`ghost`).
 
 ## 7. Prossimi passi
 

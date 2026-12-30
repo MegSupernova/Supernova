@@ -67,6 +67,31 @@ test("la scritta Portfolio, poi i progetti; un clic ovunque sulla fascia apre @m
   ).toHaveAttribute("target", "_blank");
 });
 
+test("un clic sul progetto che spunta sotto lo porta al centro, non lo apre al posto dell'altro @mobile", async ({
+  page,
+}) => {
+  await start(page);
+  const next = band(page, SLUGS[1]);
+  await page.keyboard.press("ArrowDown");
+  const middle = (slug: string) =>
+    band(page, slug).evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      return Math.abs((r.top + r.bottom) / 2 - innerHeight / 2);
+    });
+  await expect.poll(() => middle(FIRST)).toBeLessThan(3);
+  const box = await next.boundingBox();
+  const size = page.viewportSize();
+  if (!box || !size) throw new Error("manca la fascia");
+  expect(box.y).toBeLessThan(size.height - 20);
+  await page.waitForTimeout(300);
+  await page.mouse.click(size.width / 2, (box.y + size.height) / 2);
+  await expect.poll(() => middle(SLUGS[1])).toBeLessThan(3);
+  await expect(page).not.toHaveURL(/\/portfolio\//);
+  await page.waitForTimeout(300);
+  await page.mouse.click(size.width / 2, size.height / 2);
+  await opened(page, SLUGS[1]);
+});
+
 test("finita l'animazione, immagine e titolo sono al loro posto @mobile", async ({
   page,
 }) => {

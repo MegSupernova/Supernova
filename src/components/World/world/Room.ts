@@ -16,6 +16,8 @@ import type { StopPoint } from "./WorldPath";
  */
 
 export interface RoomView {
+  /** sguardo orizzontale e inquadratura spostata: porte, finestre e mobili restano a piombo */
+  upright?: boolean;
   pos: [number, number, number];
   target: [number, number, number];
   fov: number;

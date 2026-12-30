@@ -56,6 +56,12 @@ Registro del ciclo descritto in `AGENTS.md`. Una riga per problema, con il test 
 | 48 | Margherita | PageSpeed, prestazioni a 60 da telefono: costruendo il 3D la pagina restava bloccata (TBT 1,3 s) | alta | corretto: lavori spezzati (`src/scripts/pace.ts`), shader preparati uno alla volta, scatole più economiche (`box` in `kit.ts`), stili dentro alla pagina | `unit/box`, `e2e/prestazioni` |
 | 49 | qa-engineer | Senza scheda grafica il processore disegnava il 3D: pagina ferma per secondi | alta | corretto: lì si apre il sito senza 3D (`Pupo.graphics.ts`, la domanda si fa in un worker) | `e2e/guasti`: "senza scheda grafica…" |
 | 50 | qa-engineer | Senza 3D, da computer, il titolo dei contatti era tagliato | bassa | corretto (`World.scss`) | `e2e/guasti`: "senza scheda grafica…" |
+| 51 | Margherita | Prova entrata: durante il caricamento le porte senza 3D comparivano sopra alla hero | media | corretto (`Stage.scss`) | `e2e/entrata`: "nella hero le porte…" |
+| 52 | Margherita | Prova entrata: il pupo si allontanava girando al contrario, con la faccia verso il basso | media | corretto (`CharacterController.ts`) | `e2e/entrata`: "entrando nel prato…" |
+| 53 | Margherita | Portfolio: un clic veloce apriva il progetto dopo (la sua fascia spunta sotto a quella al centro) | media | corretto: chi spunta va al centro, si apre solo il progetto in mezzo (`peeks` in `Works.client.ts`) | `e2e/lavori`: "un clic sul progetto che spunta…" |
+| 54 | Margherita | Studio: finestra storta, con un davanzale interno | bassa | corretto: sguardo orizzontale (`upright` in `Room.ts`), niente davanzale, cornice senza tremolio | `e2e/entrata`: "nello studio lo sguardo…" |
+| 55 | qa-engineer | Con la finestra delle policy di iubenda aperta, frecce, rotella ed Esc cambiavano stanza lì sotto; bottone in inglese e finestra senza nome | alta | corretto (`src/scripts/iubenda.ts`) | `e2e/flussi`: "privacy e cookie policy…" |
+| 56 | qa-engineer | In sviluppo, col preloader di nuovo visibile, ricaricando non si restava più dove si era | bassa | corretto (`World.client.ts`) | a mano |
 
 ## Limiti noti
 

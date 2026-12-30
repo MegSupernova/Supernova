@@ -1,59 +1,58 @@
-import type { FallState, PupoFall } from "./Pupo.fall";
-
 const TIME = 3.4;
 const BACK = 1.7;
 const WHEEL = 20;
 const SWIPE = 30;
-const FLOOR = -1.05;
 const DOWN = new Set(["ArrowDown", "PageDown", " "]);
 
+export interface EntranceState {
+  /** nella hero, fermo */
+  home: boolean;
+  busy: boolean;
+  /** quanto è nato il prato, da 0 a 1 */
+  enter: number;
+}
+
+export interface PupoEntrance {
+  update: (now: number) => EntranceState;
+  dispose: () => void;
+}
+
 /**
- * In prova (`/prova-entrata/`): al posto della caduta. La pagina non scorre; al primo gesto in giù
- * i testi escono e il prato nasce intorno al pupo, che ci rotola dentro. In su si torna alla hero.
+ * Dalla hero al prato senza scorrere la pagina: al primo gesto in giù i testi escono e il prato
+ * nasce intorno al pupo, che ci rotola dentro. In su si torna alla hero. Vale solo col mondo 3D
+ * (`html.is-one-screen`): senza, hero e testi stanno uno sotto all'altro e si scorre.
  */
-export function createPupoEntrance(stage: HTMLElement): PupoFall | null {
-  const track = stage.querySelector<HTMLElement>("[data-pupo-track]");
-  if (!track) return null;
+export function createPupoEntrance(): PupoEntrance {
   const html = document.documentElement;
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const abort = new AbortController();
   const { signal } = abort;
 
   let enter = 0;
   let goal = 0;
   let last = -1;
-
-  const out: FallState = {
-    phase: "IDLE",
-    busy: false,
-    home: true,
-    grounded: false,
-    speed: 0,
-    floor: -100,
-    land: { size: 1, y: 0, floor: FLOOR },
-    stretch: 1,
-    surprise: 0,
-    smile: 0,
-    roll: 0,
-    pitch: 0,
-    yaw: 0,
-    enter: 0,
-  };
+  const out: EntranceState = { home: true, busy: false, enter: 0 };
 
   const wake = () =>
     (
       window as unknown as { pupo?: { stage: { invalidate(): void } } }
     ).pupo?.stage.invalidate();
   const aim = (to: number, now = false) => {
+    if (!html.classList.contains("is-one-screen")) return;
     goal = to;
-    if (now || still.matches) enter = to;
+    if (now || reduced.matches) enter = to;
     html.classList.toggle("is-past-hero", to === 1);
+    window.scrollTo(0, 0);
     wake();
   };
   const ready = () =>
     goal === 0 &&
+    html.classList.contains("is-one-screen") &&
     !html.classList.contains("is-preloading") &&
     !html.classList.contains("is-growing");
+  /** Con lo zoom alto la hero può essere più lunga dello schermo: prima si legge tutta */
+  const atEnd = () =>
+    window.scrollY + window.innerHeight >= html.scrollHeight - 2;
 
   window.addEventListener(
     "pupo:drop",
@@ -65,7 +64,7 @@ export function createPupoEntrance(stage: HTMLElement): PupoFall | null {
   window.addEventListener(
     "wheel",
     (e) => {
-      if (ready() && !e.ctrlKey && e.deltaY > WHEEL) aim(1);
+      if (ready() && atEnd() && !e.ctrlKey && e.deltaY > WHEEL) aim(1);
     },
     { signal, passive: true },
   );
@@ -73,7 +72,8 @@ export function createPupoEntrance(stage: HTMLElement): PupoFall | null {
   window.addEventListener(
     "touchstart",
     (e) => {
-      startY = e.touches.length === 1 && ready() ? e.touches[0].clientY : null;
+      const one = e.touches.length === 1 && ready() && atEnd();
+      startY = one ? e.touches[0].clientY : null;
     },
     { signal, passive: true },
   );
@@ -91,7 +91,7 @@ export function createPupoEntrance(stage: HTMLElement): PupoFall | null {
     (e) => {
       if (!ready() || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
       const onButton = (e.target as Element).closest?.("a, button");
-      if (!DOWN.has(e.key) || (e.key === " " && onButton)) return;
+      if (!DOWN.has(e.key) || (e.key === " " && onButton) || !atEnd()) return;
       e.preventDefault();
       aim(1);
     },
@@ -104,15 +104,9 @@ export function createPupoEntrance(stage: HTMLElement): PupoFall | null {
       last = now;
       if (enter < goal) enter = Math.min(goal, enter + dt / TIME);
       else if (enter > goal) enter = Math.max(goal, enter - dt / BACK);
-      const box = track.getBoundingClientRect();
       out.enter = enter;
       out.busy = enter !== goal;
       out.home = enter === 0 && goal === 0;
-      out.phase = out.home ? "IDLE" : "LANDED";
-      out.grounded = !out.home;
-      out.floor = out.home ? -100 : FLOOR;
-      out.land.size = box.width;
-      out.land.y = box.top + window.scrollY + box.height / 2;
       return out;
     },
     dispose: () => abort.abort(),

@@ -18,12 +18,44 @@ interface WorldState {
   triangles: number;
 }
 
+const IUBENDA = `document.addEventListener("click", (e) => {
+  const link = e.target.closest(".iubenda-embed");
+  if (!link) return;
+  e.preventDefault();
+  const box = document.createElement("div");
+  box.id = "iubenda-pp";
+  box.style.cssText = "position:fixed;inset:5vh 0;z-index:10000";
+  const close = document.createElement("button");
+  close.ariaLabel = "Close";
+  close.onclick = () => box.remove();
+  const frame = document.createElement("iframe");
+  frame.src = link.href;
+  box.append(close, frame);
+  document.body.append(box);
+  close.focus();
+});`;
+
 /** Ogni prova controlla anche la console: un errore non previsto la fa fallire */
 export const test = base.extend<{
   problems: string[];
   allowProblems: boolean;
   slow3D: boolean;
+  iubenda: boolean;
 }>({
+  // lo script vero sta in rete: qui uno che apre la finestra allo stesso modo
+  iubenda: [
+    async ({ context }, use) => {
+      await context.route(/iubenda\.com/, (r) =>
+        r.fulfill(
+          r.request().url().endsWith("iubenda.js")
+            ? { contentType: "text/javascript", body: IUBENDA }
+            : { contentType: "text/html", body: "<p>Testo della policy</p>" },
+        ),
+      );
+      await use(true);
+    },
+    { auto: true },
+  ],
   // dove non c'è scheda grafica (CI) il sito sceglie di non fare il 3D: qui lo si vuole provare
   slow3D: [
     async ({ page }, use) => {

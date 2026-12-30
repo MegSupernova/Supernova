@@ -9,12 +9,14 @@ export function setupClientHero() {
   if (!name || !title) return;
   const html = document.documentElement;
 
-  // nella prova la pagina non scorre: lo dice l'entrata
-  if (!name.closest("[data-pupo-entrance]"))
-    new IntersectionObserver(
-      ([entry]) => html.classList.toggle("is-past-hero", !entry.isIntersecting),
-      { rootMargin: "-48px 0px 0px" },
-    ).observe(name);
+  // col mondo 3D la pagina non scorre: lo dice l'entrata
+  new IntersectionObserver(
+    ([entry]) => {
+      if (!html.classList.contains("is-one-screen"))
+        html.classList.toggle("is-past-hero", !entry.isIntersecting);
+    },
+    { rootMargin: "-48px 0px 0px" },
+  ).observe(name);
 
   if (html.classList.contains("is-preloading"))
     window.addEventListener("site:enter", () => setAmbience(1), { once: true });

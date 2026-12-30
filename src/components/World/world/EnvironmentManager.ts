@@ -37,7 +37,6 @@ export interface Environment {
   breeze: Breeze;
   update: (state: {
     time: number;
-    gap: number;
     pupo: { x: number; z: number };
     selected: Destination | null;
     dt: number;
@@ -205,7 +204,6 @@ export async function createEnvironment(
   const groundUniforms = {
     uMask: { value: mask },
     uPupo: { value: new THREE.Vector2() },
-    uShade: { value: 0 },
     uPick: { value: new THREE.Vector3() },
     uGrassA: { value: new THREE.Color(CLR.grassDeep) },
     uGrassB: { value: new THREE.Color(CLR.grass) },
@@ -235,7 +233,6 @@ export async function createEnvironment(
         /* glsl */ `#include <common>
         varying vec2 vPlace;
         uniform sampler2D uMask;
-        uniform float uShade;
         uniform vec2 uPupo;
         uniform vec3 uPick, uGrassA, uGrassB, uFar, uHaze, uSand, uSoil[3];
         ${SHORE_GLSL}
@@ -271,7 +268,7 @@ export async function createEnvironment(
         float rim = smoothstep(0.2, 0.55, road.r) * (1.0 - smoothstep(0.55, 0.95, road.r));
         diffuseColor.rgb = mix(lawn, soil, onRoad) * (1.0 - 0.2 * rim);
         float under = length(vPlace - uPupo - vec2(0.1, -0.12));
-        diffuseColor.rgb *= mix(vec3(0.5, 0.42, 0.62), vec3(1.0), smoothstep(0.15, 2.1 - 0.85 * uShade, under) * uShade + 1.0 - uShade);`,
+        diffuseColor.rgb *= mix(vec3(0.5, 0.42, 0.62), vec3(1.0), smoothstep(0.15, 1.25, under));`,
       );
   };
   const ground = new THREE.Mesh(groundGeo, groundMat);
@@ -360,27 +357,10 @@ export async function createEnvironment(
   group.add(garden.group, landscape.group);
 
   const pick = [0, 0, 0];
-  let lastGap = 0;
-  let gust = 9;
-  let gustPower = 0;
   return {
     group,
     breeze,
-    update({ time, gap, pupo, selected, dt, still, paused }) {
-      const shade = Math.exp(-0.9 * Math.max(0, gap));
-      groundUniforms.uShade.value = shade;
-      grass.uniforms.uShade.value = shade;
-      grass.uniforms.uTouch.value = 1 - smooth(0, 0.3, gap);
-      if (gap <= 0.01 && lastGap > 0.01 && !still) {
-        gust = 0;
-        gustPower = clamp((lastGap - gap) / Math.max(dt, 1e-3) / 9, 0.1, 1);
-      }
-      lastGap = gap;
-      gust += dt;
-      grass.uniforms.uGust.value.set(
-        0.8 + gust * 8,
-        gustPower * Math.exp(-gust * 2.6),
-      );
+    update({ time, pupo, selected, dt, still, paused }) {
       groundUniforms.uPupo.value.set(pupo.x, pupo.z);
       landscape.update({ dt: paused ? 0 : dt, time, still });
       grass.uniforms.uTime.value = still ? 0 : time;

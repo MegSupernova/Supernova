@@ -16,14 +16,16 @@ export default defineConfig({
       rolldownOptions: {
         output: {
           // three.js in un file suo: non cambia quando cambia il sito, e resta in memoria
-          codeSplitting: { groups: [{ name: "three.core", test: /three\.core/ }] },
+          codeSplitting: {
+            groups: [{ name: "three.core", test: /three\.core/ }],
+          },
         },
       },
     },
   },
   integrations: [
     sitemap({
-      filter: (page) => !/\/(design-system|prova-|privacy-policy|cookie-policy|portfolio\/coming-soon)/.test(page),
+      filter: (page) => !/\/(design-system|portfolio\/coming-soon)/.test(page),
     }),
   ],
 });

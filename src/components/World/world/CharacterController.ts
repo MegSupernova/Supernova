@@ -107,7 +107,7 @@ export function createCharacterController(
       const s = seat();
       return s ? s.height * sit + 4 * s.hop * sit * (1 - sit) : 0;
     },
-    /** nella prova senza caduta: quanta strada manca al suo posto sul prato */
+    /** entrando dalla hero: quanta strada manca al suo posto sul prato */
     set approach(left: number) {
       approach = left;
     },
@@ -168,7 +168,8 @@ export function createCharacterController(
       since += dt;
       const path = dest ? paths()[dest] : null;
       let turn = 0;
-      let angle = -approach;
+      // si allontana da chi guarda: la faccia sale e passa sopra
+      let angle = approach;
       if (mode === "meadow" || !path || !dest) {
         turnTo(selected ? glance(selected) : 0, dt, 26);
       } else {

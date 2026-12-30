@@ -10,15 +10,13 @@ const {
   enterWithSound = "Entra con l'audio",
   enterSilent = "Entra senza audio",
 } = Astro.props;
-
-const dev = import.meta.env.DEV;
 ---
 
-<script is:inline define:vars={{ dev }}>
+<script is:inline>
   history.scrollRestoration = "manual";
   window.scrollTo(0, 0);
   const html = document.documentElement;
-  if (!dev || /[?&](preloader|lento)\b/.test(location.search)) html.classList.add("is-preloading");
+  html.classList.add("is-preloading");
   // se uno script di partenza non arriva, qui si fa la sua parte: si entra, e al posto del pupo c'è il disegno
   const enter = () => {
     if (window.__preloader || !html.classList.contains("is-preloading")) return;
@@ -27,7 +25,7 @@ const dev = import.meta.env.DEV;
   };
   const settle = () => {
     enter();
-    if ("pupoFall" in window) return;
+    if ("pupoEntrance" in window) return;
     document.querySelector(".Pupo")?.classList.add("is-fallback");
     window.dispatchEvent(new CustomEvent("pupo:skip"));
   };

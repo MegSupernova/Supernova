@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { isMotionPaused } from "../../scripts/motion";
 import { pace } from "../../scripts/pace";
-import { type FallState, FRAME_RADIUS, type PupoFall } from "./Pupo.fall";
+import type { EntranceState, PupoEntrance } from "./Pupo.entrance";
 import { type Brush, createGroom } from "./Pupo.groom";
 import { createLighting } from "./Pupo.lighting";
 import {
@@ -25,7 +25,7 @@ export interface PupoDirector {
   readonly active: boolean;
   /** qualcosa si sta muovendo: non è il momento di cambiare misura alla tela */
   readonly busy: boolean;
-  update: (dt: number, fall: FallState | null) => PupoPose | null;
+  update: (dt: number, entrance: EntranceState | null) => PupoPose | null;
   render: () => void;
   resize: () => void;
   /** il contesto WebGL è tornato, vuoto */
@@ -65,12 +65,15 @@ export interface PupoScene {
   };
 }
 
+/** Dov'è il prato, visto dal centro del pupo (1 = il suo raggio) */
+export const PUPO_FLOOR = -1.05;
+
 const damp = THREE.MathUtils.damp;
 
 export async function createPupoScene(
   canvas: HTMLCanvasElement,
   root: HTMLElement,
-  fall: PupoFall | null = null,
+  entrance: PupoEntrance | null = null,
 ): Promise<PupoScene> {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const lowPower =
@@ -112,7 +115,7 @@ export async function createPupoScene(
   contact.position.y = -1.16;
   scene.add(contact);
 
-  const SUBJECT_RADIUS = FRAME_RADIUS;
+  const SUBJECT_RADIUS = 1.45;
   const TARGET = new THREE.Vector3(0, -0.05, 0);
   const BASE_PITCH = Math.atan(0.12);
   let camDist = 6;
@@ -160,7 +163,7 @@ export async function createPupoScene(
     camera.lookAt(TARGET);
   }
   const onOrbitDown = (e: PointerEvent) => {
-    if (e.button !== 0 || fallState?.busy) return;
+    if (e.button !== 0 || stay?.busy) return;
     if (director?.active) {
       petClient = { x: e.clientX, y: e.clientY };
       if (!pose?.moving && touchPoint()) onTap();
@@ -276,7 +279,7 @@ export async function createPupoScene(
   canvas.addEventListener("pointercancel", onPetLeave);
 
   const touchPoint = () => {
-    if (!petClient || fallState?.busy || pose?.moving) return null;
+    if (!petClient || stay?.busy || pose?.moving) return null;
     const rect = canvas.getBoundingClientRect();
     petNdc.set(
       ((petClient.x - rect.left) / rect.width) * 2 - 1,
@@ -463,22 +466,21 @@ export async function createPupoScene(
   const flowTarget = new THREE.Vector3();
   const gravity = new THREE.Vector3();
   const headQuat = new THREE.Quaternion();
-  let fallState: ReturnType<PupoFall["update"]> | null = null;
-  let airFlow = 0;
-  let airFlowVel = 0;
+  let stay: EntranceState | null = null;
   let homeShadow = 1;
 
   const animate = (dt: number) => {
     const still = reducedMotion.matches;
     if (!isMotionPaused()) time += dt;
-    fallState = fall ? fall.update(performance.now()) : null;
-    const falling = fallState?.busy ?? false;
-    pose = director?.update(dt, fallState) ?? null;
+    stay = entrance ? entrance.update(performance.now()) : null;
+    const entering = stay?.busy ?? false;
+    const home = stay?.home ?? true;
+    pose = director?.update(dt, stay) ?? null;
     const facing = pose ? 1 - pose.turned : 1;
 
     if (focusEl?.isConnected) {
       const r = focusEl.getBoundingClientRect();
-      const c = (fallState?.grounded ? canvas : root).getBoundingClientRect();
+      const c = (home ? root : canvas).getBoundingClientRect();
       const cx = r.left + r.width / 2;
       const cy = r.top + r.height / 2;
       pointerTarget.set(
@@ -505,7 +507,7 @@ export async function createPupoScene(
     scrollVel = damp(scrollVel, (sy - lastScrollY) / Math.max(dt, 1e-3), 8, dt);
     lastScrollY = sy;
     const scrollKick =
-      still || falling ? 0 : THREE.MathUtils.clamp(scrollVel / 2500, -1, 1);
+      still || entering ? 0 : THREE.MathUtils.clamp(scrollVel / 2500, -1, 1);
 
     tilt.x = damp(tilt.x, still ? 0 : tiltTarget.x, 6, dt);
     tilt.y = damp(tilt.y, still ? 0 : tiltTarget.y, 6, dt);
@@ -515,15 +517,11 @@ export async function createPupoScene(
       : THREE.MathUtils.smoothstep(charge, 0.12, 0.9);
     staticVel += ((staticTarget - staticVis) * 40 - staticVel * 7.5) * dt;
     staticVis += staticVel * dt;
-    const airFluff = fallState
-      ? Math.min(1, Math.abs(fallState.speed) / 5) * 0.32
-      : 0;
-    model.fur.uStatic.value = staticVis + airFluff;
+    model.fur.uStatic.value = staticVis;
     squashVel += (-squash * 170 - squashVel * 7) * dt;
     squash += squashVel * dt;
     if (still) squash = squashVel = 0;
     surprise = damp(surprise, 0, 2.5, dt);
-    if (fallState) surprise = Math.max(surprise, fallState.surprise);
     tapJoy = Math.max(0, tapJoy - dt / 1.5);
     const smileTarget = still
       ? 0
@@ -531,7 +529,6 @@ export async function createPupoScene(
           0.3 * petHover,
           Math.min(1, petAmount * 1.6),
           Math.min(1, tapJoy * 2),
-          fallState?.smile ?? 0,
         ) *
         (1 - Math.min(1, surprise * 2));
     for (let i = 0; i < 2; i++) {
@@ -556,28 +553,21 @@ export async function createPupoScene(
       Math.abs(smile[0] - smileTarget) > 5e-3 ||
       tapJoy > 0 ||
       petHover > 0.01 ||
-      falling
+      entering
     ) {
       settleFrames = Math.max(settleFrames, 2);
     }
 
-    const home = fallState?.home ?? true;
     const float = still || !home ? 0 : Math.sin(time * 1.05) * 0.045;
     const breath = still ? 0 : Math.sin(time * 1.4 + 0.6) * 0.009;
     model.root.position.y = baseY + float;
     const sq = squash;
-    const st = fallState?.stretch ?? 1;
-    const wide = 1 / Math.sqrt(st);
     model.head.scale.set(
-      (1 - breath * 0.6 - sq * 0.55) * wide,
-      (1 + breath + sq) * st,
-      (1 - breath * 0.6 - sq * 0.55) * wide,
+      1 - breath * 0.6 - sq * 0.55,
+      1 + breath + sq,
+      1 - breath * 0.6 - sq * 0.55,
     );
-    model.root.rotation.set(
-      fallState?.pitch ?? 0,
-      fallState?.yaw ?? 0,
-      fallState?.roll ?? 0,
-    );
+    model.root.rotation.set(0, 0, 0);
     if (pose) {
       model.root.quaternion.multiply(pose.quaternion);
       model.root.position.y += pose.hop;
@@ -667,15 +657,6 @@ export async function createPupoScene(
       .multiplyScalar(0.45)
       .add(gravity.set(-yawVel * 0.35, pitchVel * 0.35 - liftVel * 2.5, 0));
     flowTarget.y -= scrollKick * 0.9;
-    const airTarget = THREE.MathUtils.clamp(
-      (fallState?.speed ?? 0) * 0.22,
-      -1.2,
-      1.4,
-    );
-    airFlowVel += ((airTarget - airFlow) * 55 - airFlowVel * 5.5) * dt;
-    airFlow += airFlowVel * dt;
-    gravity.set(0, airFlow, 0).applyQuaternion(headQuat);
-    flowTarget.add(gravity);
     if (pose) flowTarget.add(gravity.copy(pose.wind).applyQuaternion(headQuat));
     flowTarget.x += tilt.x * 0.55;
     flowTarget.z -= tilt.y * 0.35;
@@ -727,11 +708,7 @@ export async function createPupoScene(
       eye.rig.scale.setScalar(1 + 0.1 * surprise + 0.04 * focusAmount);
     }
 
-    model.setFloor(
-      fallState && !fallState.home
-        ? model.root.position.y + fallState.floor
-        : -100,
-    );
+    model.setFloor(home ? -100 : model.root.position.y + PUPO_FLOOR);
   };
 
   let visible = false;
@@ -756,7 +733,7 @@ export async function createPupoScene(
   let tired = 0;
 
   const frame = () => {
-    if (needsFit || (slow && !fallState?.busy && !director?.busy)) {
+    if (needsFit || (slow && !stay?.busy && !director?.busy)) {
       if (slow) dpr = Math.max(1, dpr - 0.25);
       needsFit = slow = false;
       if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);

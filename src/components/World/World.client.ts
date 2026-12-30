@@ -1,3 +1,4 @@
+import { loadIubenda } from "../../scripts/iubenda";
 import { loadTask, withLimit } from "../../scripts/loading";
 import { to } from "../../scripts/paths";
 import type { PupoScene } from "../Pupo/Pupo.scene";
@@ -15,9 +16,10 @@ const isDestination = (v: unknown): v is Destination =>
 
 /**
  * Il mondo intero (prato, portali, stanze) si prepara subito dopo il pupo e fa parte del
- * caricamento: il preloader lo aspetta, così il pupo atterra dove c'è già tutto. Se si entra
+ * caricamento: il preloader lo aspetta, così il prato può nascere appena si scende. Se si entra
  * prima (senza preloader, o passato il suo limite) `is-growing` tiene fermo lo scroll.
- * Senza 3D (non parte, non arriva, si rompe) i bottoni aprono i testi delle stanze.
+ * `is-one-screen` c'è solo col mondo in piedi: hero e prato nello stesso schermo. Senza 3D (non
+ * parte, non arriva, si rompe) la pagina torna a scorrere e i bottoni aprono i testi delle stanze.
  */
 export function setupClientWorld() {
   const root = document.querySelector<HTMLElement>("[data-world]");
@@ -43,10 +45,8 @@ export function setupClientWorld() {
   let homing = false;
   let afterHome: Destination | null = null;
   const showFlat = (d: Destination) => {
-    window.dispatchEvent(new CustomEvent("pupo:drop"));
     openFlat(ui, d);
-    // a scendere pensa la caduta del pupo: se il suo script non c'è, si scende da qui
-    if (!("pupoFall" in window)) root.scrollIntoView();
+    root.scrollIntoView();
   };
   const go = (d: Destination) => {
     if (homing) {
@@ -82,12 +82,7 @@ export function setupClientWorld() {
     const name = location.hash.slice(1);
     const d = name === "portfolio" ? "lavori" : name;
     if (!live || !name) return;
-    const down =
-      here || document.documentElement.classList.contains("is-past-hero");
-    window.scrollTo({
-      top: down ? root.getBoundingClientRect().top + window.scrollY : 0,
-      behavior: "instant",
-    });
+    window.scrollTo({ top: 0, behavior: "instant" });
     history.replaceState(null, "", to("/"));
     if (isDestination(d)) go(d);
   });
@@ -109,6 +104,7 @@ export function setupClientWorld() {
   window.addEventListener("world:place", (e) => {
     const { detail } = e as CustomEvent<Destination | null>;
     here = detail;
+    if (detail === "contatti") loadIubenda();
     for (const link of document.querySelectorAll<HTMLElement>(
       "[data-world-link]",
     ))
@@ -129,7 +125,7 @@ export function setupClientWorld() {
     const [entry] = performance.getEntriesByType(
       "navigation",
     ) as PerformanceNavigationTiming[];
-    if (entry?.type === "reload" && !html.classList.contains("is-preloading"))
+    if (entry?.type === "reload")
       reopen = isDestination(stored) || stored === "prato" ? stored : null;
 
     let room: Destination | null = null;
@@ -201,15 +197,14 @@ export function setupClientWorld() {
     director?.dispose();
     director = null;
     ui.classList.remove("is-live");
+    const down = html.classList.contains("is-past-hero");
+    html.classList.remove("is-one-screen");
     grown();
     entered.then(() => {
       const d = pending ?? was;
       pending = null;
       if (d) showFlat(d);
-      else if (reopen === "prato") {
-        window.dispatchEvent(new CustomEvent("pupo:drop"));
-        if (!("pupoFall" in window)) root.scrollIntoView();
-      }
+      else if (down || reopen === "prato") root.scrollIntoView();
       reopen = null;
     });
   };
@@ -227,6 +222,7 @@ export function setupClientWorld() {
       const props = await prepareProps(pupo.stage, ui);
       if (flat) return;
       director = createWorldDirector(pupo.stage, layer, ui, props);
+      html.classList.add("is-one-screen");
       pupo.setDirector(director);
       (window as unknown as { world?: typeof director }).world = director;
       await director.meadow;

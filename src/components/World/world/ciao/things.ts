@@ -102,7 +102,7 @@ export function createThings(
         else if (by) cards.get(id)?.show(by);
       }
     },
-    place(camera: THREE.Camera, w: number, h: number, lift: number) {
+    place(camera: THREE.Camera, w: number, h: number) {
       usable = events.ready();
       if (group && group.hidden === usable) group.hidden = !usable;
       if (!usable && lit) light(false);
@@ -129,7 +129,7 @@ export function createThings(
             .applyMatrix4(hit.matrixWorld)
             .project(camera);
           const x = (corner.x * 0.5 + 0.5) * w;
-          const y = (0.5 - corner.y * 0.5) * h - lift;
+          const y = (0.5 - corner.y * 0.5) * h;
           x0 = Math.min(x0, x);
           x1 = Math.max(x1, x);
           y0 = Math.min(y0, y);

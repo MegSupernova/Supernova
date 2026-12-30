@@ -102,9 +102,7 @@ describe("release", () => {
     const texts = files.filter(isText).map(read).join("\n");
     expect(
       lost.filter(
-        (f) =>
-          !/^(design-system|prova-entrata)\//.test(f) &&
-          texts.includes(basename(f)),
+        (f) => !/^design-system\//.test(f) && texts.includes(basename(f)),
       ),
     ).toEqual([]);
     expect(files.filter((f) => !dist.includes(f))).toEqual([]);
@@ -121,8 +119,8 @@ describe("release", () => {
       expect(read(f), f).not.toMatch(/sourceMappingURL=/);
   });
 
-  it("niente design system o pagine di prova, né link che ci portano", () => {
-    const inner = /design-system|prova-entrata/;
+  it("niente design system, né link che ci portano", () => {
+    const inner = /design-system/;
     expect(files.filter((f) => inner.test(f))).toEqual([]);
     for (const f of files.filter(isText)) expect(read(f), f).not.toMatch(inner);
   });

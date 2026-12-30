@@ -6,9 +6,6 @@ export interface GrassField {
   mesh: THREE.Mesh;
   uniforms: {
     uTime: { value: number };
-    uShade: { value: number };
-    uTouch: { value: number };
-    uGust: { value: THREE.Vector2 };
     uPupo: { value: THREE.Vector2 };
     uWind: { value: number };
   };
@@ -70,9 +67,6 @@ export async function createGrass(
   );
   const uniforms = {
     uTime: { value: 0 },
-    uShade: { value: 0 },
-    uTouch: { value: 0 },
-    uGust: { value: new THREE.Vector2() },
     uPupo: { value: new THREE.Vector2() },
     uWind: { value: 1 },
     uDeep: { value: new THREE.Color(CLR.grassDeep) },
@@ -87,8 +81,8 @@ export async function createGrass(
     vertexShader: /* glsl */ `
       attribute vec3 aPlace;
       attribute vec4 aSeed;
-      uniform float uTime, uShade, uTouch, uWind;
-      uniform vec2 uPupo, uGust;
+      uniform float uTime, uWind;
+      uniform vec2 uPupo;
       varying float vT;
       varying vec3 vTone;
       void main() {
@@ -105,12 +99,11 @@ export async function createGrass(
         vec2 away = aPlace.xz - uPupo;
         float r = length(away);
         float press = 1.0 - smoothstep(0.55, 1.45, r);
-        press *= uTouch;
-        bend += away / max(r, 0.05) * (press * 1.7 + uGust.y * 2.4 * exp(-pow((r - uGust.x) / 1.3, 2.0)));
+        bend += away / max(r, 0.05) * press * 1.7;
         p.xz += bend * t * t * h;
         p.y *= 1.0 - 0.72 * press;
         vT = t;
-        float sun = 1.0 - 0.42 * uShade * exp(-pow(length((aPlace.xz - uPupo) - vec2(0.45, -0.6)) / 1.15, 2.0) * 1.4);
+        float sun = 1.0 - 0.42 * exp(-pow(length((aPlace.xz - uPupo) - vec2(0.45, -0.6)) / 1.15, 2.0) * 1.4);
         vTone = vec3(aSeed.z, sun, smoothstep(9.0, 19.0, far));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(aPlace + p, 1.0);
       }

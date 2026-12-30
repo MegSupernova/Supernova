@@ -1,7 +1,7 @@
 /*
  * Pausa dei movimenti che partono da soli (WCAG 2.2.2): erba, mare, nuvole, uccelli,
  * respiro e sguardo del pupo. Quello che muove chi visita (carezze, frecce, scroll,
- * caduta) continua a funzionare. La scelta resta salvata.
+ * entrata nel prato) continua a funzionare. La scelta resta salvata.
  *
  * Chi anima legge isMotionPaused() a ogni frame e ascolta "motion:change" su window;
  * per il CSS c'è la classe `is-motion-paused` su <html>.

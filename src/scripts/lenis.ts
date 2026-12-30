@@ -21,8 +21,7 @@ export function setupLenis() {
   window.addEventListener(
     "site:enter",
     () => {
-      // il prato si sta ancora preparando (dispositivi lenti): si scorre appena c'è,
-      // il pupo non deve cadere nel vuoto
+      // il prato si sta ancora preparando (dispositivi lenti): si scende appena c'è
       if (html.classList.contains("is-growing"))
         window.addEventListener("world:grown", () => lenis.start(), {
           once: true,

@@ -419,12 +419,21 @@ test("privacy e cookie policy stanno in fondo ai contatti @mobile", async ({
   await legal.scrollIntoViewIfNeeded();
   await expect(legal).toHaveText(/Privacy Policy\s*Cookie Policy/);
   await expect(legal).toBeInViewport({ ratio: 1 });
-  await legal.getByRole("link", { name: "Privacy Policy" }).click();
-  await expect(page).toHaveURL(/\/privacy-policy\/$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Privacy Policy",
-  );
-  await expect(page.locator("footer").getByRole("link")).toBeVisible();
+  const link = legal.getByRole("link", { name: "Privacy Policy" });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  // la finestra è di iubenda: sotto le stanze stanno ferme, Esc chiude lei e basta
+  const box = page.getByRole("dialog", { name: "Privacy Policy" });
+  await expect(box.getByRole("button", { name: "Chiudi" })).toBeFocused();
+  await page.mouse.move(5, 5);
+  await page.mouse.wheel(0, 400);
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(800);
+  await inside(page, "contatti");
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveCount(0);
+  await expect(link).toBeFocused();
+  await inside(page, "contatti");
 });
 
 test("il mare si sente già dalla hero", async ({ page }) => {
@@ -483,29 +492,25 @@ test("sul prato la porta dei contatti risponde anche dove il ponte le sta dietro
   expect(await doorAt(60, 330)).toBe("ciao");
 });
 
-test("col telefono che allunga lo schermo i pannelli lo coprono fino in cima @mobile", async ({
+test("col telefono che allunga lo schermo i pannelli lo coprono tutto @mobile", async ({
   page,
 }) => {
   await enter(page, "/?vai=portfolio");
   await listOpen(page);
-  // il browser nasconde le barre: lo schermo cresce, la sezione resta com'era
-  await page.addStyleTag({
-    content: ".Landing { min-height: calc(100svh - 80px) !important; }",
-  });
-  await page.evaluate(() => {
-    window.dispatchEvent(new Event("resize"));
-    window.scrollTo(0, document.body.scrollHeight);
-  });
+  // il browser nasconde le barre: lo schermo cresce
+  const size = page.viewportSize();
+  if (!size) throw new Error("manca lo schermo");
+  const height = size.height + 80;
+  await page.setViewportSize({ width: size.width, height });
   await expect
-    .poll(async () =>
-      Math.abs((await page.locator("[data-works]").boundingBox())?.y ?? 999),
-    )
-    .toBeLessThan(1);
+    .poll(async () => {
+      const box = await page.locator("[data-works]").boundingBox();
+      return box && [Math.round(box.y), Math.round(box.height)];
+    })
+    .toEqual([0, height]);
 });
 
-test("arrivando dall'alto il pupo è già seduto: niente caduta", async ({
-  page,
-}) => {
+test("arrivando dall'alto il pupo è già seduto", async ({ page }) => {
   await enter(page, "/?vai=contatti");
   await inside(page, "contatti");
   await page.keyboard.press("ArrowDown");

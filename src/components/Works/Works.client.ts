@@ -173,6 +173,29 @@ export function createWorks(
     },
     { signal, passive: false },
   );
+  const glideTo = (y: number) => {
+    halt();
+    const flat = events.still();
+    if (flat) list.scrollTop = y;
+    glide = gsap.to(list, {
+      scrollTop: y,
+      duration: flat ? 0.25 : GLIDE,
+      ease: "power2.inOut",
+      onComplete: halt,
+    });
+  };
+  /** Sotto al progetto in mezzo allo schermo spunta il successivo: un clic lì, o mentre le fasce
+   *  scorrono, lo porta al centro invece di aprirlo al posto di quello che si guardava */
+  const peeks = (band: HTMLElement) => {
+    if (!steps || page) return false;
+    const r = band.getBoundingClientRect();
+    const middle = list.getBoundingClientRect().top + list.clientHeight / 2;
+    return r.top > middle || r.bottom < middle;
+  };
+  const centre = (band: HTMLElement) => {
+    const i = [...list.querySelectorAll("[data-work]")].indexOf(band);
+    glideTo(stops()[i + 1]);
+  };
   const nudge = (down: boolean) => {
     if (!steps) return false;
     const now = list.scrollTop;
@@ -181,14 +204,7 @@ export function createWorks(
       ? all.find((y) => y > now + 4)
       : all.reverse().find((y) => y < now - 4);
     if (to === undefined) return false;
-    const flat = events.still();
-    if (flat) list.scrollTop = to;
-    glide = gsap.to(list, {
-      scrollTop: to,
-      duration: flat ? 0.25 : GLIDE,
-      ease: "power2.inOut",
-      onComplete: halt,
-    });
+    glideTo(to);
     return true;
   };
 
@@ -515,7 +531,9 @@ export function createWorks(
       const band = (e.target as Element).closest<HTMLElement>("[data-work]");
       if (!band || !open) return;
       e.preventDefault();
-      go(band.dataset.work ?? "", band);
+      // con invio (detail 0) si apre sempre: lì il progetto lo dice il focus
+      if (e.detail && !moving && !sliding && peeks(band)) centre(band);
+      else go(band.dataset.work ?? "", band);
     },
     { signal },
   );

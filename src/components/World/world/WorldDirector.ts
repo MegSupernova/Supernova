@@ -3,8 +3,13 @@ import { setAmbience } from "../../../scripts/ambience";
 import { getLenis } from "../../../scripts/lenis";
 import { isMotionPaused } from "../../../scripts/motion";
 import { playClick } from "../../../scripts/sound";
-import type { FallState } from "../../Pupo/Pupo.fall";
-import type { PupoDirector, PupoPose, PupoStage } from "../../Pupo/Pupo.scene";
+import type { EntranceState } from "../../Pupo/Pupo.entrance";
+import {
+  PUPO_FLOOR,
+  type PupoDirector,
+  type PupoPose,
+  type PupoStage,
+} from "../../Pupo/Pupo.scene";
 import { createWorks } from "../../Works/Works.client";
 import { createBackButton, type Side } from "./backButton";
 import { createBloom } from "./bloom";
@@ -35,9 +40,6 @@ import { createScrollDoor, type ScrollPlace, SLACK } from "./ScrollDoor";
 import { createSlideFrame } from "./slideFrame";
 import { photograph } from "./studio/outlook";
 import { WorldPath } from "./WorldPath";
-
-const INTRO = 3;
-const GROW = 2.3;
 
 type Rooms = Record<Destination, Room>;
 
@@ -400,9 +402,9 @@ export function createWorldDirector(
         behavior: still() ? "auto" : "smooth",
       });
     },
-    canChoose: () => active && intro > 0.75 && keep > 0.9 && !away(),
+    canChoose: () => active && intro > 0.75 && !away(),
     canDrive: () => !still(),
-    isWaiting: () => active && keep > 0.9 && !hero.dest && !closing,
+    isWaiting: () => active && !hero.dest && !closing,
     isDriving: driving,
     isAway: away,
   });
@@ -445,8 +447,7 @@ export function createWorldDirector(
     if (!active || wanted || closing || sliding || things.open) return null;
     if (under.moving || works.moving) return null;
     if (hero.mode === "inside") return lower() ? "under" : "room";
-    const settled = Math.abs(layer.getBoundingClientRect().top) < 4;
-    return hero.mode === "meadow" && settled && intro > 0.75 ? "meadow" : null;
+    return hero.mode === "meadow" && intro > 0.75 ? "meadow" : null;
   };
   let trail: { d: Destination; under: boolean }[] = [];
   const step = (down: boolean) => {
@@ -455,8 +456,10 @@ export function createWorldDirector(
       confirm("lavori");
       return true;
     }
-    // solo nella prova: di là c'è chi ascolta
-    if (at === "meadow") window.dispatchEvent(new CustomEvent("pupo:lift"));
+    if (at === "meadow") {
+      window.dispatchEvent(new CustomEvent("pupo:lift"));
+      return true;
+    }
     if (works.open && works.step(down)) return true;
     if (at === "under" && !down) {
       goUnder(false);
@@ -614,7 +617,7 @@ export function createWorldDirector(
     }
     wanted = null;
     trail = [];
-    if (active && ready && touched && keep > 0.9) {
+    if (active && ready) {
       if (hero.mode === "rolling" && hero.dest === d) return;
       intro = 1;
       lock();
@@ -678,7 +681,7 @@ export function createWorldDirector(
 
   function confirm(d: Destination) {
     if (closing) return;
-    if (!active || intro < 0.75 || keep < 0.9) {
+    if (!active || intro < 0.75) {
       wanted = d;
       toMeadow();
       return;
@@ -765,22 +768,14 @@ export function createWorldDirector(
   };
 
   let active = false;
-  let touched = false;
   let intro = 0;
-  let grown = 0;
-  let keep = 0;
   let W = 1;
   let H = 1;
   let view = 1;
 
   let seenW = 0;
   const root = layer.parentElement as HTMLElement;
-  const land = layer.closest<HTMLElement>(".Landing");
   const resize = () => {
-    // sul telefono, quando il browser nasconde le barre, lo schermo è più alto della sezione:
-    // il mondo si allunga verso l'alto, o in cima resta scoperta una striscia
-    const over = Math.max(0, window.innerHeight - (land?.clientHeight ?? 0));
-    root.style.setProperty("--world-lift", `${land ? over : 0}px`);
     W = Math.max(1, layer.clientWidth);
     H = Math.max(1, layer.clientHeight);
     view = Math.max(H, window.innerHeight, seenW === W ? view : 0);
@@ -788,8 +783,6 @@ export function createWorldDirector(
     canvas.style.height = `${view}px`;
     root.style.setProperty("--world-h", `${view}px`);
     renderer.setSize(W, view, false);
-    const off = locked && land ? land.getBoundingClientRect().top : 0;
-    if (Math.abs(off) > 0.5) window.scrollTo(0, window.scrollY + off);
     checkLayout();
   };
   const enter = () => {
@@ -800,13 +793,6 @@ export function createWorldDirector(
     resize();
     world.visible = true;
   };
-  let skyWas = "";
-  const setSky = (k: number) => {
-    const now = k.toFixed(2);
-    if (now === skyWas) return;
-    skyWas = now;
-    land?.style.setProperty("--sky", now);
-  };
   const exit = () => {
     closing = false;
     if (!active) return;
@@ -814,11 +800,9 @@ export function createWorldDirector(
     trail = [];
     under.reset();
     endSlide();
-    setSky(0);
     setAmbience(1);
     active = false;
-    touched = false;
-    intro = grown = 0;
+    intro = 0;
     if (hero.dest) {
       hero.place(null);
       shades.wear(0);
@@ -830,8 +814,7 @@ export function createWorldDirector(
     nav.clear();
     scene.add(body);
     world.visible = false;
-    canvas.style.transform = canvas.style.height = "";
-    canvas.style.pointerEvents = "";
+    canvas.style.height = "";
     home.insertBefore(canvas, homeNext);
     renderer.autoClear = true;
     renderer.info.autoReset = true;
@@ -883,14 +866,13 @@ export function createWorldDirector(
       -((e.clientY - r.top) / r.height) * 2 + 1,
     );
     ray.setFromCamera(ndc, camera);
-    pupoCenter.set(0, hero.dest ? floorY + 1 + pose.hop : 0, 0);
+    pupoCenter.set(0, hero.dest ? PUPO_FLOOR + 1 + pose.hop : 0, 0);
     return ray.ray.distanceSqToPoint(pupoCenter) >= 1.25;
   };
   const thingAt = (e: MouseEvent) =>
     things.usable && throwRay(e) ? things.at(ray) : null;
   const portalAt = (e: PointerEvent | MouseEvent): Destination | null => {
-    if (!active || !portals || away() || intro < 0.75 || keep < 0.9)
-      return null;
+    if (!active || !portals || away() || intro < 0.75) return null;
     if (!throwRay(e)) return null;
     // le sagome si coprono (il ponte sta dietro alle altre due): vale la più vicina
     let nearest = Number.POSITIVE_INFINITY;
@@ -952,7 +934,6 @@ export function createWorldDirector(
   window.addEventListener("keydown", onKey);
 
   let time = 0;
-  let floorY = -1.06;
   const from = {
     pos: new THREE.Vector3(),
     target: new THREE.Vector3(),
@@ -977,10 +958,7 @@ export function createWorldDirector(
     y: number;
   }
   const lens: Lens = { f: 1, x: 0, y: 0 };
-  const air: Lens = { f: 1, x: 0, y: 0 };
-  let split = false;
   let entering = 1;
-  let gap = 0;
   const aim = ({ f, x, y }: Lens) => {
     const full = 2 * f * TAN;
     camera.aspect = 1;
@@ -1020,7 +998,7 @@ export function createWorldDirector(
     if (x - wide < 0 || x + wide > right) lens.x += (right / 2 - x) * k;
   };
 
-  const placeButtons = (portals: PortalSystem, lift: number) => {
+  const placeButtons = (portals: PortalSystem) => {
     for (const d of DESTINATIONS) {
       const { group, door } = portals.portals[d];
       let x0 = 1e9;
@@ -1035,7 +1013,7 @@ export function createWorldDirector(
             .applyMatrix4(group.matrixWorld)
             .project(camera);
           const px = (corner.x * 0.5 + 0.5) * W;
-          const py = (0.5 - corner.y * 0.5) * view - lift;
+          const py = (0.5 - corner.y * 0.5) * view;
           x0 = Math.min(x0, px);
           x1 = Math.max(x1, px);
           y0 = Math.min(y0, py);
@@ -1050,54 +1028,33 @@ export function createWorldDirector(
     }
   };
 
-  const update = (dt: number, fall: FallState | null): PupoPose | null => {
-    const top = layer.getBoundingClientRect().top;
-    const vh = window.innerHeight;
-    if (!planted || !fall || (fall.home && window.scrollY <= 2)) {
+  const update = (
+    dt: number,
+    entrance: EntranceState | null,
+  ): PupoPose | null => {
+    if (!planted || !entrance || entrance.home) {
       exit();
       return null;
     }
     if (!active) enter();
     moveSlide(dt);
-    const landed = fall.phase === "LANDED" || fall.phase === "SETTLING";
-    if (landed || fall.phase === "IMPACT" || fall.phase === "COMPRESSION")
-      touched = true;
-    else if (fall.phase === "IDLE" || fall.phase === "RETURN") touched = false;
     const paused = isMotionPaused();
     if (!paused) time += dt;
-    keep = still()
-      ? top < 0.3 * vh
-        ? 1
-        : 0
-      : smooth(0.46 * vh, 0.04 * vh, top);
-    if (hero.dest && top > 0.3 * vh) {
-      hero.place(null);
-      cam.snap(0);
-      back.hide(1);
-      left(null);
-      unlock();
-    }
-    entering = fall.enter ?? 1;
+    entering = entrance.enter;
     hero.approach = still()
       ? 0
       : ROLL_IN * (1 - easeInOut(Math.min(1, entering * 1.15)));
-    if (!ready || !landed) intro = 0;
-    else if (fall.enter !== undefined) intro = fall.enter;
-    else intro = still() ? 1 : Math.min(1, intro + dt / INTRO);
-    if (jump && ready && landed && keep > 0.9) openJump();
-    const t = intro * INTRO;
-    if (!ready) grown = 0;
-    else if (fall.enter !== undefined)
-      grown = Math.min(1, Math.max(0, (fall.enter - 0.12) / 0.7));
-    else grown = still() || !touched ? 1 : Math.min(1, grown + dt / GROW);
-    const pull = still() ? 1 : easeInOut(Math.min(1, t / 2.6)) * keep;
-    setSky(pull);
+    intro = ready ? entering : 0;
+    if (jump && ready) openJump();
+    const grown = ready
+      ? THREE.MathUtils.clamp((entering - 0.12) / 0.7, 0, 1)
+      : 0;
+    const pull = still() ? 1 : easeInOut(Math.min(1, intro * 1.15));
     setAmbience(1 - 0.6 * cam.inRoom);
     if (!still() && (intro < 1 || hero.dest)) stage.invalidate();
 
-    const open = intro > 0.75 && keep > 0.9;
+    const open = intro > 0.75;
     ui.classList.toggle("is-open", open);
-    if (driving() && top > 0.03 * vh) hero.leave();
     if (!still()) hero.steer(open && !wanted ? nav.push : null);
     if (open && wanted && !hero.dest) {
       const w = wanted;
@@ -1107,19 +1064,13 @@ export function createWorldDirector(
 
     hero.update(dt);
     const p = hero.position();
-    floorY = fall.land.floor;
-    world.position.set(-p.x, floorY, -p.z);
+    world.position.set(-p.x, PUPO_FLOOR, -p.z);
     if (rooms)
       for (const d of DESTINATIONS)
         rooms[d].offset.position.copy(world.position);
     const box = home.getBoundingClientRect();
     const own = layer.getBoundingClientRect();
-    const land = fall.land;
-    const landY = land.y - window.scrollY - own.top;
-    pose.hop =
-      hero.rolling.pose.hop +
-      hero.lift +
-      (landed ? land.floor - fall.floor : 0);
+    pose.hop = hero.rolling.pose.hop + hero.lift;
     shades.wear(hero.shades);
     pose.stretch = hero.rolling.pose.stretch;
     pose.moving = hero.busy;
@@ -1158,10 +1109,7 @@ export function createWorldDirector(
     target.lerpVectors(from.target, target, pull);
     camera.position.copy(pos);
     camera.lookAt(target);
-    const lift = Math.max(0, own.top);
-    canvas.style.transform = `translateY(${-lift}px)`;
-    canvas.style.pointerEvents = top > 0.3 * vh ? "none" : "";
-    const f0 = land.size / 2 / TAN;
+    const f0 = box.width / 2 / TAN;
     const f1 = H / 2 / Math.tan(THREE.MathUtils.degToRad(cam.pose.fov / 2));
     lens.f = Math.exp(THREE.MathUtils.lerp(Math.log(f0), Math.log(f1), pull));
     lens.x = THREE.MathUtils.lerp(
@@ -1169,19 +1117,25 @@ export function createWorldDirector(
       W / 2,
       pull,
     );
-    lens.y = THREE.MathUtils.lerp(landY, H / 2, pull) + lift;
-    split = !landed;
-    air.f = box.width / 2 / TAN;
-    air.x = box.left + box.width / 2 - own.left;
-    air.y = box.top + box.height / 2 - own.top + lift;
+    lens.y = THREE.MathUtils.lerp(
+      box.top + box.height / 2 - own.top,
+      H / 2,
+      pull,
+    );
+    if (hero.dest && cam.inRoom && specs[hero.dest].view.upright) {
+      const k = smooth(0, 1, cam.inRoom);
+      const flat = Math.hypot(target.x - pos.x, target.z - pos.z);
+      const tilt = Math.atan2(pos.y - target.y, flat);
+      target.y = pos.y - flat * Math.tan(tilt * (1 - k));
+      camera.lookAt(target);
+      lens.y -= lens.f * Math.tan(tilt * k);
+    }
     clearSheet();
     aim(lens);
 
     setShadow(1);
-    gap = split ? Math.max(0, land.floor - fall.floor) : 0;
     env.update({
       time,
-      gap,
       pupo: p,
       selected: path ? path.dest : selected,
       dt,
@@ -1206,8 +1160,8 @@ export function createWorldDirector(
         still: still(),
       });
     }
-    if (portals) placeButtons(portals, lift);
-    things.place(camera, W, view, lift);
+    if (portals) placeButtons(portals);
+    things.place(camera, W, view);
     const keysMove = keyPad?.update(dt, {
       open: open && !away(),
       still: still(),
@@ -1226,37 +1180,17 @@ export function createWorldDirector(
   ghost.visible = false;
   scene.add(ghost);
 
-  const renderInAir = () => {
-    const { contact } = stage;
-    const contactWas = contact.visible;
-    contact.visible = body.visible = false;
-    ghost.visible = !still();
-    ghost.position.y = floorY + 1 + gap;
-    renderer.render(scene, camera);
-    if (rooms)
-      for (const d of DESTINATIONS) renderer.render(rooms[d].scene, camera);
-    ghost.visible = false;
-    body.visible = true;
-    contact.visible = contactWas;
-    world.visible = false;
-    setShadow(still() ? 0 : smooth(2.5, 0, gap));
-    stage.placeCamera();
-    aim(air);
-    renderer.render(scene, camera);
-    world.visible = true;
-  };
-
   const bloom = createBloom(renderer);
   const renderBloom = () => {
     const { contact } = stage;
     contact.visible = body.visible = false;
     ghost.visible = true;
-    ghost.position.y = floorY + 1;
+    ghost.position.y = PUPO_FLOOR + 1;
     renderer.render(scene, camera);
     if (rooms)
       for (const d of DESTINATIONS) renderer.render(rooms[d].scene, camera);
     ghost.visible = false;
-    corner.set(0, floorY, 0).project(camera);
+    corner.set(0, PUPO_FLOOR, 0).project(camera);
     bloom.draw(
       entering / BLOOM,
       (corner.x * 0.5 + 0.5) * W,
@@ -1301,10 +1235,6 @@ export function createWorldDirector(
     renderer.setClearColor(0x000000, 0);
     gl.setClear(0);
     renderer.clear();
-    if (split) {
-      renderInAir();
-      return;
-    }
     if (entering < BLOOM) {
       scene.add(body);
       setPupoStencil(0);
@@ -1362,10 +1292,7 @@ export function createWorldDirector(
       planted,
       ready,
       active,
-      split,
-      gap,
       intro,
-      keep,
       mode: hero.mode,
       dest: hero.dest,
       s: hero.s,
@@ -1412,7 +1339,7 @@ export function createWorldDirector(
   };
 }
 
-/** Prova senza caduta: un giro intero, e la parte di entrata in cui il prato si allarga */
+/** Entrando nel prato: un giro intero, e la parte di entrata in cui il prato si allarga */
 const ROLL_IN = 2 * Math.PI;
 const BLOOM = 0.62;
 const SLIDE = 1200;

@@ -27,18 +27,42 @@
     }
   }
 
-  &--Entrance {
+  &__Track:has(.is-fallback) {
+    @media (prefers-reduced-motion: no-preference) {
+      transition: 0.9s cubic-bezier(0.5, 0, 0.3, 1);
+      transition-property: top, width, margin;
+    }
+  }
+
+  // Senza 3D si scorre: il pupo disegnato segue sul prato, coi piedi sull'ombra (`Landing__Contact`)
+  :root.is-past-hero:not(.is-one-screen) &__Track {
+    --pupo-size: min(57svh, 100vw);
+
+    top: calc(184svh - var(--pupo-size) * 0.845);
+  }
+
+  // Col mondo 3D hero e prato stanno nello stesso schermo: il prato nasce intorno al pupo
+  // (`Pupo.entrance.ts`)
+  :root.is-one-screen & {
     @media (prefers-reduced-motion: reduce) {
       --leave: 0;
     }
 
     .Landing {
       position: absolute;
-      inset: 0;
+      inset: 0 0 auto;
+      min-height: 100dvh;
       pointer-events: none;
+
+      &::after {
+        content: none;
+      }
     }
 
-    // il terreno d'attesa non serve: finché il prato non nasce c'è la hero
+    .Hero {
+      min-height: 100dvh;
+    }
+
     .Landing__Ground,
     .Landing__Contact {
       display: none;
@@ -47,31 +71,30 @@
     .Hero__Name,
     .Hero__Line {
       transition:
+        opacity 0.6s ease 0.8s,
+        translate 0.9s var(--ease-out) 0.8s;
+    }
+  }
+
+  :root.is-one-screen.is-past-hero & {
+    // con lo zoom alto la hero è più lunga dello schermo: il prato no
+    .Hero {
+      height: 100dvh;
+    }
+
+    // trasparenti, non nascosti: chi usa uno screen reader ritrova il titolo della pagina
+    .Hero__Name,
+    .Hero__Line {
+      opacity: 0;
+      translate: 0 var(--leave, -2.5rem);
+      pointer-events: none;
+      transition:
         opacity 0.5s ease,
-        translate 0.8s cubic-bezier(0.5, 0, 0.75, 0),
-        visibility 0s 0.9s;
+        translate 0.8s cubic-bezier(0.5, 0, 0.75, 0);
     }
 
     .Hero__Line + .Hero__Line {
-      transition-delay: 0.08s, 0.08s, 0.9s;
-    }
-
-    :root.is-past-hero & {
-      .Hero__Name,
-      .Hero__Line {
-        opacity: 0;
-        translate: 0 var(--leave, -2.5rem);
-        visibility: hidden;
-      }
-    }
-
-    :root:not(.is-past-hero) & {
-      .Hero__Name,
-      .Hero__Line {
-        transition:
-          opacity 0.6s ease 0.8s,
-          translate 0.9s var(--ease-out) 0.8s;
-      }
+      transition-delay: 0.08s;
     }
   }
 }

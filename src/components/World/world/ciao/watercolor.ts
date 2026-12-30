@@ -45,12 +45,15 @@ export type Put = (
   scale?: number | V3,
 ) => void;
 
-function brush(g: THREE.BufferGeometry, seed: number) {
+/** Sotto a questo tratto le superfici non tremano (`dent`, nello shader) */
+const STEADY = 0.34;
+
+function brush(g: THREE.BufferGeometry, seed: number, steady: boolean) {
   g.computeBoundingSphere();
   const r = g.boundingSphere?.radius ?? 1;
   const n = g.getAttribute("position").count;
   const data = new Float32Array(n * 2);
-  const fit = THREE.MathUtils.clamp(1.15 / r, 0.3, 4);
+  const fit = THREE.MathUtils.clamp(1.15 / r, 0.3, steady ? STEADY : 4);
   for (let i = 0; i < n; i++) {
     data[i * 2] = fit;
     data[i * 2 + 1] = (seed * 7.31) % 50;
@@ -179,10 +182,11 @@ export function painted(
 }
 
 export function canvasOf(source: THREE.BufferGeometry, seed = 1) {
-  return brush(source.index ? source.toNonIndexed() : source, seed);
+  return brush(source.index ? source.toNonIndexed() : source, seed, false);
 }
 
-export function paintHeap() {
+/** `steady`: bordi dritti, senza il tremolio della mano (muri e finestre) */
+export function paintHeap(steady = false) {
   const list: THREE.BufferGeometry[] = [];
   const matrix = (at: V3, rot: V3, scale: number | V3) =>
     new THREE.Matrix4().compose(
@@ -215,7 +219,7 @@ export function paintHeap() {
         if (name !== "position" && name !== "normal") g.deleteAttribute(name);
       g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
       g.applyMatrix4(base.clone().multiply(matrix(at, rot, scale)));
-      list.push(brush(g, list.length));
+      list.push(brush(g, list.length, steady));
     };
   return {
     put: putIn(new THREE.Matrix4()),
