@@ -62,6 +62,7 @@ Registro del ciclo descritto in `AGENTS.md`. Una riga per problema, con il test 
 | 54 | Margherita | Studio: finestra storta, con un davanzale interno | bassa | corretto: sguardo orizzontale (`upright` in `Room.ts`), niente davanzale, cornice senza tremolio | `e2e/entrata`: "nello studio lo sguardo…" |
 | 55 | qa-engineer | Con la finestra delle policy di iubenda aperta, frecce, rotella ed Esc cambiavano stanza lì sotto; bottone in inglese e finestra senza nome | alta | corretto (`src/scripts/iubenda.ts`) | `e2e/flussi`: "privacy e cookie policy…" |
 | 56 | qa-engineer | In sviluppo, col preloader di nuovo visibile, ricaricando non si restava più dove si era | bassa | corretto (`World.client.ts`) | a mano |
+| 57 | qa-engineer | Entrata nuova: dietro al preloader il prato si spostava sopra alla hero e contava come salto della pagina (CLS 1, prestazioni 64) | alta | corretto (`Landing.scss`) | `e2e/prestazioni`: "dietro al preloader la pagina non salta" |
 
 ## Limiti noti
 

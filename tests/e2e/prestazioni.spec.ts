@@ -77,3 +77,24 @@ test("dietro al preloader la pagina non si blocca", async ({ page }) => {
   // era 423 ms quando il prato si costruiva in un colpo solo
   expect(longest).toBeLessThan(300);
 });
+
+test("dietro al preloader la pagina non salta @mobile", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { jumps: number };
+    w.jumps = 0;
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries())
+        w.jumps += (e as PerformanceEntry & { value: number }).value;
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveClass(/is-one-screen/);
+  await expect(
+    page.getByRole("button", { name: "Entra senza audio" }),
+  ).toBeVisible();
+  await page.waitForTimeout(1000);
+  // era 1 quando il prato, visibile, si spostava sopra alla hero
+  expect(
+    await page.evaluate(() => (window as unknown as { jumps: number }).jumps),
+  ).toBeLessThan(0.05);
+});

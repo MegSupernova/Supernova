@@ -14,6 +14,12 @@
     pointer-events: none;
   }
 
+  // dietro al preloader il prato si sposta sopra alla hero: nascosto, non conta come un salto
+  // della pagina (CLS)
+  :root.is-preloading & {
+    visibility: hidden;
+  }
+
   &__Ground {
     position: absolute;
     inset: 60% 0 0;
