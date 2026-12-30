@@ -118,6 +118,9 @@ export function setupClientRoomCard(card: HTMLDialogElement) {
       clean();
       anchor = by;
       card.showModal();
+      // sulla modale e non sulla X: aprendo col dito Safari le mostrerebbe il bordo. Da tastiera il
+      // primo TAB va alla X
+      card.focus({ preventScroll: true });
       card.scrollTop = 0;
       const origin = place();
       if (still.matches) return;

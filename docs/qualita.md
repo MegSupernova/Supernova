@@ -63,6 +63,12 @@ Registro del ciclo descritto in `AGENTS.md`. Una riga per problema, con il test 
 | 55 | qa-engineer | Con la finestra delle policy di iubenda aperta, frecce, rotella ed Esc cambiavano stanza lì sotto; bottone in inglese e finestra senza nome | alta | corretto (`src/scripts/iubenda.ts`) | `e2e/flussi`: "privacy e cookie policy…" |
 | 56 | qa-engineer | In sviluppo, col preloader di nuovo visibile, ricaricando non si restava più dove si era | bassa | corretto (`World.client.ts`) | a mano |
 | 57 | qa-engineer | Entrata nuova: dietro al preloader il prato si spostava sopra alla hero e contava come salto della pagina (CLS 1, prestazioni 64) | alta | corretto (`Landing.scss`) | `e2e/prestazioni`: "dietro al preloader la pagina non salta" |
+| 58 | Margherita | iPhone e iPad: scendendo col dito la pagina si solleva (effetto elastico) mentre l'animazione va avanti da ferma | alta | corretto (`isStill` in `Pupo.entrance.ts`); da rivedere su un dispositivo vero | `e2e/entrata`: "col dito la pagina non si solleva…" |
+| 59 | Margherita | iPad di traverso: "Entra con l'audio" a ridosso della linea del preloader | bassa | corretto (`Preloader.scss`) | `e2e/entrata`: "preloader a …" |
+| 60 | Margherita | Telefono e tablet: aprendo libri o Via Lattea la X ha già il bordo del focus | bassa | corretto: il focus va sulla modale (`RoomCard.client.ts`) | `e2e/flussi`: "gli oggetti di ciao!…" |
+| 61 | Margherita | Progetti: il primo gesto si fermava all'inizio del testo (aggancio dello scroll, blocco alto quanto lo schermo) | media | corretto: niente aggancio (`WorkPage.scss`, `Works.scss`) | `e2e/lavori`: "dentro un progetto si scorre liberi…" |
+| 62 | Margherita | Coming soon: servivano due gesti per arrivare a contatti, il primo scorreva solo vuoto | media | corretto (`tail` in `Works.client.ts`) | `e2e/lavori`: "letta la scritta di Coming soon…" |
+| 63 | Margherita | Navbar: sfondo e altezza a scatti e in ritardo tra portfolio e contatti | media | tolto il cambio: vetro smerigliato sempre uguale (`Header.scss`) | `e2e/lavori`: "le voci della navbar si leggono…" |
 
 ## Limiti noti
 

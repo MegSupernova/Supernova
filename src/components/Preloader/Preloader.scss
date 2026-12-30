@@ -164,8 +164,9 @@
     }
 
     @media (width >= 640px) {
-      // su finestre basse il 60% è troppo vicino: la scelta sopra finirebbe sulla linea
-      top: max(60%, 50% + 4.5rem);
+      // su finestre basse (anche un iPad di traverso) il 60% è troppo vicino: la scelta sopra
+      // finirebbe a ridosso della linea
+      top: max(60%, 50% + min(6.5rem, 26svh));
     }
   }
 

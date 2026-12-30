@@ -43,9 +43,3 @@ const isHome = Astro.url.pathname === to("/");
   </div>
   {isHome && <MotionToggle class="Header__Motion" />}
 </header>
-
-<script>
-  import { setupClientHeader } from "./Header.client";
-
-  setupClientHeader();
-</script>

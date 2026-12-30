@@ -18,6 +18,28 @@ export interface PupoEntrance {
 }
 
 /**
+ * Lo schermo è uno solo: senza questo, su iPhone e iPad il dito solleva tutta la pagina (l'effetto
+ * elastico) mentre l'animazione va avanti da ferma. Restano libere le due dita, lo spostamento a
+ * pagina ingrandita e ciò che scorre davvero.
+ */
+function isStill(e: TouchEvent) {
+  const html = document.documentElement;
+  if (!html.classList.contains("is-one-screen") || e.touches.length !== 1)
+    return false;
+  if ((window.visualViewport?.scale ?? 1) > 1.01) return false;
+  if (html.scrollHeight > window.innerHeight + 2) return false;
+  for (let el = e.target as Element | null; el && el !== html; ) {
+    if (
+      el.scrollHeight > el.clientHeight + 1 &&
+      /auto|scroll/.test(getComputedStyle(el).overflowY)
+    )
+      return false;
+    el = el.parentElement;
+  }
+  return true;
+}
+
+/**
  * Dalla hero al prato senza scorrere la pagina: al primo gesto in giù i testi escono e il prato
  * nasce intorno al pupo, che ci rotola dentro. In su si torna alla hero. Vale solo col mondo 3D
  * (`html.is-one-screen`): senza, hero e testi stanno uno sotto all'altro e si scorre.
@@ -85,6 +107,13 @@ export function createPupoEntrance(): PupoEntrance {
       if (ready()) aim(1);
     },
     { signal, passive: true },
+  );
+  window.addEventListener(
+    "touchmove",
+    (e) => {
+      if (e.cancelable && isStill(e)) e.preventDefault();
+    },
+    { signal, passive: false },
   );
   window.addEventListener(
     "keydown",

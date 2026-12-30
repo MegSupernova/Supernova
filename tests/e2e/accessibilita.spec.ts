@@ -16,7 +16,9 @@ test("preloader senza violazioni", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Entra senza audio" }),
   ).toBeVisible();
-  await page.waitForTimeout(1500); // le scelte hanno finito di comparire
+  // le scelte hanno finito di comparire: a metà il contrasto è ancora basso, e via software dura di più
+  await expect(page.locator(".Preloader__Actions")).toHaveCSS("opacity", "1");
+  await page.waitForTimeout(1500);
   await audit(page);
 });
 

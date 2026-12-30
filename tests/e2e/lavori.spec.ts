@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import sharp from "sharp";
 import {
   audit,
   enter,
@@ -446,39 +447,96 @@ test("a progetto aperto ogni immagine si allarga come le altre", async ({
   expect(wide[1]).toBe(wide[0]);
 });
 
-test("un testo corto riempie lo schermo e ci si ferma @mobile", async ({
+test("dentro un progetto si scorre liberi: niente aggancio all'inizio del testo @mobile", async ({
   page,
 }) => {
   await start(page);
   for (const slug of [FIRST, "coming-soon"]) {
     await band(page, slug).click();
     await opened(page, slug);
-    const text = sheet(page, slug).locator(".WorkPage__Text");
-    const height = page.viewportSize()?.height ?? 0;
-    expect((await text.boundingBox())?.height).toBeGreaterThanOrEqual(height);
-    // un gesto un po' corto o un po' lungo: ci si ferma col testo in mezzo
-    await sheet(page, slug).evaluate((e, by) => {
-      e.scrollBy({ top: by, behavior: "smooth" });
-    }, height * 0.9);
-    await expect
-      .poll(async () => Math.abs((await text.boundingBox())?.y ?? 999))
-      .toBeLessThan(2);
+    const el = sheet(page, slug);
+    const text = await el.locator(".WorkPage__Text").boundingBox();
+    if (!text) throw new Error("manca il testo");
+    // poco prima e poco dopo l'inizio del testo: ci si resta
+    for (const by of [-60, 60]) {
+      const goal = await el.evaluate((e, top) => {
+        e.scrollTop = Math.min(top, e.scrollHeight - e.clientHeight);
+        return e.scrollTop;
+      }, text.y + by);
+      await page.waitForTimeout(500);
+      expect(
+        Math.abs((await el.evaluate((e) => e.scrollTop)) - goal),
+      ).toBeLessThan(2);
+    }
     await page.goBack();
     await listed(page);
   }
 });
 
-test("scorrendo i progetti l'header prende lo sfondo, in cima lo lascia @mobile", async ({
+test("letta la scritta di Coming soon, un gesto solo porta a contatti", async ({
   page,
 }) => {
   await start(page);
-  const html = page.locator("html");
-  await expect(html).not.toHaveClass(/is-header-solid/);
-  await scrollWorks(page, "end");
-  await expect(html).toHaveClass(/is-header-solid/);
-  await expect(page.locator(".Header__Inner")).toHaveCSS("padding-top", "8px");
-  await scrollWorks(page, "top");
-  await expect(html).not.toHaveClass(/is-header-solid/);
+  await band(page, "coming-soon").click();
+  await opened(page, "coming-soon");
+  const el = sheet(page, "coming-soon");
+  // l'ultima riga si legge, sotto c'è solo vuoto
+  const left = await el.evaluate((e) => {
+    const pad = Number.parseFloat(
+      getComputedStyle(e.querySelector(".WorkPage__Text") as Element)
+        .paddingBottom,
+    );
+    e.scrollTop = e.scrollHeight - e.clientHeight - pad + 10;
+    return e.scrollHeight - e.clientHeight - e.scrollTop;
+  });
+  expect(left).toBeGreaterThan(40);
+  await expect(el.getByText("I progetti futuri arriveranno")).toBeInViewport({
+    ratio: 1,
+  });
+  await page.waitForTimeout(600);
+  await page.mouse.move(400, 400);
+  await page.mouse.wheel(0, 120);
+  await inside(page, "contatti");
+});
+
+test("le voci della navbar si leggono anche sopra alle immagini scure @mobile", async ({
+  page,
+}) => {
+  await start(page);
+  await band(page, FIRST).click();
+  await opened(page, FIRST);
+  // senza le voci restano solo i pixel su cui stanno scritte
+  const bar = await page.locator(".Header__Brand").boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  if (!bar) throw new Error("manca la navbar");
+  await page.addStyleTag({
+    content: ".Header__Inner > * { visibility: hidden }",
+  });
+  const lum = (r: number, g: number, b: number) => {
+    const [x, y, z] = [r, g, b].map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * x + 0.7152 * y + 0.0722 * z;
+  };
+  const ink = lum(0x1d, 0x17, 0x30);
+  for (const part of [0.15, 0.3, 0.45]) {
+    await sheet(page, FIRST).evaluate((e, k) => {
+      e.scrollTop = e.clientHeight * k;
+    }, part);
+    await page.waitForTimeout(300);
+    const shot = await page.screenshot({
+      clip: { x: 0, y: bar.y, width, height: bar.height },
+    });
+    const { data, info } = await sharp(shot)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    let dark = 1;
+    for (let i = 0; i < data.length; i += info.channels)
+      dark = Math.min(dark, lum(data[i], data[i + 1], data[i + 2]));
+    expect((dark + 0.05) / (ink + 0.05)).toBeGreaterThanOrEqual(4.5);
+  }
 });
 
 test("il bordino sta tra i progetti, non sopra al primo", async ({ page }) => {

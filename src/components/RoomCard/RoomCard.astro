@@ -8,7 +8,7 @@ const { thing, title, subtitle, class: className } = Astro.props;
 const id = `scheda-${thing}`;
 ---
 
-<dialog class:list={["RoomCard", className]} aria-labelledby={id} data-room-card={thing} data-lenis-prevent>
+<dialog class:list={["RoomCard", className]} aria-labelledby={id} tabindex="-1" data-room-card={thing} data-lenis-prevent>
   <div class="RoomCard__Box">
     <div class="RoomCard__Bar">
       <button type="button" class="RoomCard__Close" aria-label="Chiudi" data-close>

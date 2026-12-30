@@ -618,7 +618,9 @@ for (const file of [
     await expect(free).toBeAttached();
     await page.waitForTimeout(1500); // il preloader si è aperto
     if (file === "Preloader.astro") {
-      // il resto c'è tutto: il menu porta alle stanze vere
+      // il resto c'è tutto: il menu porta alle stanze vere. Via software costruirle prende minuti,
+      // e il clic fatto prima resta in attesa: lì si parte a mondo pronto
+      if (process.env.E2E_SOFTWARE) await built(page);
       await menu(page, "contatti").click();
       await inside(page, "contatti");
       await menu(page, "portfolio").click();

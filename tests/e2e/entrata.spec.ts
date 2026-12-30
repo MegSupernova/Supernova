@@ -76,3 +76,84 @@ test("nello studio lo sguardo è orizzontale: la finestra resta a piombo @mobile
     });
   await expect.poll(tilt).toBeLessThan(0.002);
 });
+
+test("col dito la pagina non si solleva, ma i testi lunghi scorrono @mobile", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "telefono", "serve il tocco");
+  await page.addInitScript(() => {
+    const w = window as unknown as { held: boolean[] };
+    w.held = [];
+    addEventListener("touchmove", (e) =>
+      setTimeout(() => w.held.push(e.defaultPrevented)),
+    );
+  });
+  await enter(page);
+  await built(page);
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = async (from: number, to: number) => {
+    await page.evaluate(() => {
+      (window as unknown as { held: boolean[] }).held = [];
+    });
+    const point = (y: number) => [{ x: 200, y }];
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: point(from),
+    });
+    for (let k = 1; k <= 10; k++) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: point(from + ((to - from) * k) / 10),
+      });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    return page.evaluate(() => (window as unknown as { held: boolean[] }).held);
+  };
+
+  const held = await swipe(650, 300);
+  expect(held.length).toBeGreaterThan(0);
+  expect(held).not.toContain(false);
+  await expect(page.locator("html")).toHaveClass(/is-past-hero/);
+  await expect.poll(async () => (await world(page))?.intro).toBe(1);
+
+  await page.evaluate(() =>
+    (
+      window as unknown as { world: { goStraight(d: string): void } }
+    ).world.goStraight("ciao"),
+  );
+  await inside(page, "ciao");
+  await page.waitForTimeout(1200);
+  const text = page.locator("[data-world-scroll]");
+  await swipe(650, 300);
+  await page.waitForTimeout(1800);
+  expect(await swipe(650, 300)).not.toContain(true);
+  await expect
+    .poll(() => text.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(50);
+});
+
+for (const [width, height] of [
+  [945, 622],
+  [1112, 730],
+  [667, 331],
+])
+  test(`preloader a ${width}×${height}: le scelte non toccano la linea`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(page.locator(".Preloader")).toHaveClass(/is-done/);
+    await page.waitForTimeout(1000);
+    const line = await page.locator(".Preloader__Line").boundingBox();
+    const icon = await page.locator(".Preloader__SoundIcon").boundingBox();
+    const quiet = await page
+      .getByRole("button", { name: "Entra senza audio" })
+      .boundingBox();
+    if (!line || !icon || !quiet) throw new Error("manca il preloader");
+    expect(icon.y - line.y - line.height).toBeGreaterThan(20);
+    expect(quiet.y + quiet.height).toBeLessThanOrEqual(height);
+  });

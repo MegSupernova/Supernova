@@ -83,11 +83,7 @@
 
   &__Text {
     display: grid;
-    align-content: safe center;
     gap: 1.5rem;
-    min-height: 100svh;
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
     max-width: 42rem;
     margin: 0 auto;
     padding: clamp(4rem, 14svh, 9rem) var(--space-page);

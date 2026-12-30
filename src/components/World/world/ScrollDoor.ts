@@ -11,6 +11,8 @@ export type ScrollPlace = "meadow" | "room" | "under" | null;
 
 export function createScrollDoor(events: {
   text: () => HTMLElement | null;
+  /** quanto può mancare alla fine del testo perché valga come finito */
+  slack: () => number;
   holds: () => boolean;
   steps: () => boolean;
   place: () => ScrollPlace;
@@ -27,7 +29,8 @@ export function createScrollDoor(events: {
       (target as HTMLElement | null)?.closest?.("[data-world-panel]");
     if (!panel) return false;
     return down
-      ? panel.scrollTop + panel.clientHeight < panel.scrollHeight - SLACK
+      ? panel.scrollTop + panel.clientHeight <
+          panel.scrollHeight - events.slack()
       : panel.scrollTop > 2;
   };
   let sum = 0;

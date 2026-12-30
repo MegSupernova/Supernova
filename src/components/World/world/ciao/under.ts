@@ -1,5 +1,4 @@
 import gsap from "gsap";
-import { isUnderHeader, solidHeader } from "../../../../scripts/header";
 import { revealLine, waveTitle } from "../../../../scripts/reveal";
 
 const TIME = 1100;
@@ -25,10 +24,6 @@ export function createUnderHouse(
   let line: gsap.core.Timeline | null = null;
   let undo: (() => void) | null = null;
 
-  const header = () =>
-    solidHeader("sotto casa", open && isUnderHeader(scroll.scrollTop));
-  scroll.addEventListener("scroll", header, { passive: true });
-
   const clean = () => {
     window.clearTimeout(timer);
     scroll.style.overflowY = "";
@@ -51,7 +46,6 @@ export function createUnderHouse(
   const reset = () => {
     clean();
     open = moving = covers = false;
-    header();
     panel.inert = true;
     root.classList.remove("is-under");
     void root.offsetWidth;
@@ -79,7 +73,6 @@ export function createUnderHouse(
       const { activeElement: active } = document;
       const had = on ? ui.contains(active) : panel.contains(active);
       if (on) scroll.scrollTop = 0;
-      header();
       scroll.style.overflowY = on ? "hidden" : "";
       panel.inert = !on;
       root.classList.toggle("is-under", on);
@@ -100,7 +93,6 @@ export function createUnderHouse(
     },
     release() {
       covers = false;
-      solidHeader("sotto casa", false);
       if (open) panel.inert = true;
     },
     show(end = true) {
@@ -111,13 +103,11 @@ export function createUnderHouse(
       panel.inert = false;
       root.classList.add("is-under");
       scroll.scrollTop = end ? scroll.scrollHeight : 0;
-      header();
       if (had) title?.focus({ preventScroll: true });
     },
     reset,
     dispose() {
       reset();
-      scroll.removeEventListener("scroll", header);
       panel.inert = false;
     },
   };

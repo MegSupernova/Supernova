@@ -17,6 +17,10 @@
   box-shadow: 0 1.25rem 3rem color-mix(in srgb, var(--clr-ink) 22%, transparent);
   pointer-events: auto;
 
+  &:focus {
+    outline: none;
+  }
+
   &::backdrop {
     background: none;
   }

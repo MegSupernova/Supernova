@@ -117,9 +117,13 @@ test("gli oggetti di ciao! aprono e chiudono la modalina dalla tastiera", async 
   await page.keyboard.press("Enter");
   const card = page.getByRole("dialog", { name: "Top Ten" });
   await expect(card).toBeVisible();
-  await expect
-    .poll(() => card.evaluate((d) => d.contains(document.activeElement)))
-    .toBe(true);
+  // il focus è sulla modale, non già sulla X: ci arriva il primo TAB, e lì il bordo si vede
+  await expect(card).toBeFocused();
+  await expect(card).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Tab");
+  const close = card.getByRole("button", { name: "Chiudi" });
+  await expect(close).toBeFocused();
+  await expect(close).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();
   await expect(books).toBeFocused();

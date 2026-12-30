@@ -108,6 +108,11 @@ main {
   overflow-x: clip;
 }
 
+// hero e prato in uno schermo solo: niente effetto elastico né "tira per ricaricare"
+.is-one-screen {
+  overscroll-behavior: none;
+}
+
 .is-growing,
 .is-scroll-locked {
   overflow: hidden;

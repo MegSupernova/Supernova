@@ -1,6 +1,5 @@
 import gsap from "gsap";
 import { cardIn, cardOut, rowsOut } from "../../scripts/card";
-import { isUnderHeader, solidHeader } from "../../scripts/header";
 import { to } from "../../scripts/paths";
 import { revealLine, waveTitle } from "../../scripts/reveal";
 
@@ -72,11 +71,7 @@ export function createWorks(
     band.dataset.texts = "off";
   };
 
-  const header = () =>
-    solidHeader("progetti", open && isUnderHeader(sheet().scrollTop));
-
   const draw = (delay: number | null = 0) => {
-    header();
     if (!open) return;
     const on = sheet();
     const vh = panel.clientHeight;
@@ -599,6 +594,13 @@ export function createWorks(
     get covers() {
       return covers;
     },
+    /** Finiti i progetti, quanto vuoto c'è sotto all'ultima riga: non va scorso prima di andare oltre */
+    get tail() {
+      const on = page ? pages.get(page) : null;
+      if (!on || on.querySelector("[data-work]")) return 0;
+      const text = on.querySelector(".WorkPage__Text");
+      return text ? Number.parseFloat(getComputedStyle(text).paddingBottom) : 0;
+    },
     prepare: () => load([list]),
     toggle(on: boolean) {
       if (on === open) return;
@@ -645,7 +647,6 @@ export function createWorks(
     },
     release() {
       covers = false;
-      solidHeader("progetti", false);
       if (open) panel.inert = true;
       events.onDraw();
     },

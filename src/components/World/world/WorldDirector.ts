@@ -387,7 +387,7 @@ export function createWorldDirector(
           ? text.scrollHeight - text.clientHeight - text.scrollTop
           : text.scrollTop
         : 0;
-      if (text?.offsetHeight && left > (down ? SLACK : 1))
+      if (text?.offsetHeight && left > (down ? slack() : 1))
         text.scrollBy({
           top: (down ? 1 : -1) * (page ? text.clientHeight * 0.85 : 90),
           behavior: still() || repeat ? "auto" : "smooth",
@@ -425,6 +425,7 @@ export function createWorldDirector(
   };
   const lower = () => (under.open ? under : works.open ? works : null);
   const readable = () => lower()?.scroll ?? null;
+  const slack = () => Math.max(SLACK, works.open ? works.tail : 0);
   const things = createThings(ui, {
     onMove: () => stage.invalidate(),
     room: () => (hero.dest && rooms?.[hero.dest]) || null,
@@ -482,6 +483,7 @@ export function createWorldDirector(
   };
   const scrollDoor = createScrollDoor({
     text: readable,
+    slack,
     holds: () => works.open,
     steps: () => works.stepped,
     place,

@@ -39,6 +39,7 @@ describe("scroll tra le stanze", () => {
     onStep.mockClear();
     door = createScrollDoor({
       text: () => text,
+      slack: () => 40,
       holds: () => holds,
       place: () => place,
       onStep,
