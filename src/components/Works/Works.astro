@@ -17,10 +17,10 @@ const { class: className, ...rest } = Astro.props;
     </div>
     <ul class="Works__List" role="list">
       {
-        works.map((work, i) => (
+        works.map((work) => (
           <li>
             <h4 class="Works__Item">
-              <WorkBand work={work} number={i + 1} />
+              <WorkBand work={work} />
             </h4>
           </li>
         ))

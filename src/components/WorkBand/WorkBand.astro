@@ -6,14 +6,16 @@ import type { WorkBandProps } from "./WorkBand.ts";
 
 export interface Props extends WorkBandProps {}
 
-const { work, number, next = false } = Astro.props;
+const { work, next = false } = Astro.props;
 ---
 
 <a class:list={["WorkBand", next && "WorkBand--Next"]} href={to(`/portfolio/${work.slug}/`)} data-work={work.slug}>
   {next && <span class="WorkBand__Hint">Progetto successivo: </span>}
   <span class="WorkBand__Window">
     <span class="WorkBand__Texts">
-      <span class="WorkBand__Title" data-band-line><span class="WorkBand__Number">{number}.</span> <span data-band-title lang={work.lang}>{work.title}</span></span>
+      <span class="WorkBand__Title" data-band-line>
+        <span data-band-title lang={work.lang}>{work.title}</span>
+      </span>
       {work.short && <span class="WorkBand__Short" data-band-short>{work.short}</span>}
     </span>
   </span>

@@ -1,7 +1,7 @@
 ---
 import "./WorkPage.scss";
 import { Image } from "astro:assets";
-import { nextWork, works } from "../../data/works";
+import { nextWork } from "../../data/works";
 import Button from "../Button/Button.astro";
 import WorkBand from "../WorkBand/WorkBand.astro";
 import type { WorkPageProps } from "./WorkPage.ts";
@@ -37,5 +37,5 @@ const id = `progetto-${work.slug}`;
     }
   </div>
   {work.text.length > 0 && <div class="WorkPage__Text">{work.text.map((p) => <p>{p}</p>)}</div>}
-  {next && <Next class="WorkPage__Next"><WorkBand work={next} number={works.indexOf(next) + 1} next /></Next>}
+  {next && <Next class="WorkPage__Next"><WorkBand work={next} next /></Next>}
 </article>

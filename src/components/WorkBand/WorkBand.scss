@@ -48,11 +48,6 @@
     text-wrap: balance;
   }
 
-  &__Number {
-    color: var(--clr-ink-soft);
-    font-weight: var(--fw-regular);
-  }
-
   &__Short {
     grid-column: 3;
     max-width: 17rem;
