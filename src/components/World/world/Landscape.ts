@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { clamp, random, smooth } from "./config";
 import { type Breeze, blend, join, sheet, solid } from "./flora";
-import { disposeTree } from "./kit";
+import { disposeTree, pace } from "./kit";
 
 export const SEA = -0.42;
 export const HAZE = "#dcefff";
@@ -57,11 +57,11 @@ export interface Landscape {
   dispose: () => void;
 }
 
-export function createLandscape(
+export async function createLandscape(
   options: { portrait: boolean; shift: number; lowPower: boolean },
   stream: THREE.Vector3[],
   breeze: Breeze,
-): Landscape {
+): Promise<Landscape> {
   const { portrait, shift, lowPower } = options;
   const group = new THREE.Group();
   const rnd = random(64);
@@ -174,8 +174,10 @@ export function createLandscape(
   const FROM = -116;
   const TO = 15;
   const steps = lowPower ? 110 : 190;
-  const mountains = join(
-    RIDGES.map((ridge) =>
+  const chain: THREE.BufferGeometry[] = [];
+  for (const ridge of RIDGES) {
+    await pace();
+    chain.push(
       sheet(
         steps,
         lowPower ? 10 : 16,
@@ -192,8 +194,9 @@ export function createLandscape(
           ];
         },
       ),
-    ),
-  );
+    );
+  }
+  const mountains = join(chain);
   const rock = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 1,
@@ -225,6 +228,7 @@ export function createLandscape(
   const mountainMesh = new THREE.Mesh(mountains, rock);
   group.add(mountainMesh);
 
+  await pace();
   const seaGeo = new THREE.PlaneGeometry(
     1,
     1,
@@ -391,6 +395,7 @@ export function createLandscape(
         #include <colorspace_fragment>
       }`,
   });
+  await pace();
   const cloudShape = (puffs: [number, number, number, number][]) =>
     join(
       puffs.map(([x, y, z, r]) => {
@@ -472,6 +477,7 @@ export function createLandscape(
   };
   placeClouds(0);
 
+  await pace();
   const FLOCK = 5;
   const wing = (side: number) =>
     sheet(

@@ -34,7 +34,7 @@ export async function createPortalSystem(
   for (const dest of DESTINATIONS) {
     const place = places[dest];
     await breathe();
-    const arc = GATES[dest](options);
+    const arc = await GATES[dest](options);
     const g = new THREE.Group();
     g.position.set(place.x, 0, place.z);
     g.rotation.y = place.rot;

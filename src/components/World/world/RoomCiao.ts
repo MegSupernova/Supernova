@@ -32,7 +32,7 @@ import { createPlanter } from "./ciao/planter";
 import { createShootingStar } from "./ciao/shootingStar";
 import { canvasOf, painted, paintHeap } from "./ciao/watercolor";
 import type { PortalPlace } from "./config";
-import { box, breathe, merge, roundedRect } from "./kit";
+import { box, breathe, merge, pace, roundedRect } from "./kit";
 import { STENCIL } from "./PortalSystem";
 import { createRoom, type RoomSpec } from "./Room";
 
@@ -194,10 +194,12 @@ export function createRoomCiao(
         0.2,
         midZ,
       ]);
+      await pace();
       const walls = painted(shell.geometry());
       walls.castShadow = false;
       add(walls);
 
+      await pace();
       const outside = painted(
         canvasOf(
           new THREE.PlaneGeometry(24, 9)
@@ -210,6 +212,7 @@ export function createRoomCiao(
       for (let i = 0; i < n.count; i++) n.setXYZ(i, 0.2, 0.9, 0.38);
       add(outside);
 
+      await pace();
       const plain = paintHeap();
       const winX = plan.left;
       for (const s of [-1, 1]) {
@@ -241,8 +244,10 @@ export function createRoomCiao(
 
       const [cx, cz] = plan.cube;
       cube(object([cx, 0, cz]), portrait ? 1.3 : 1.7, 2);
+      await pace();
       vase(object([cx, 2, cz + 0.1]));
-      const bunch = plant(
+      await pace();
+      const bunch = await plant(
         [cx, 2.9, cz + 0.1],
         portrait ? 1 : 1.15,
         0.1,
@@ -250,6 +255,7 @@ export function createRoomCiao(
       );
       thing("tulipani", [2.3, 2.7, 1.5], [cx, 3.3, cz + 0.1], bunch);
 
+      await pace();
       mirrorFrame(object([plan.mirror, MIRROR.y, WALL + 0.12]), outline);
 
       const { x: hx, w: hw } = plan.chest;
@@ -257,14 +263,18 @@ export function createRoomCiao(
       const small = portrait ? 0.72 : 1;
       const on = (u: number, z = 0, ry = 0) =>
         object([hx + (u * hw) / 2, CHEST_H + 0.02, CHEST_Z + z], ry, small);
+      await pace();
       mushroomLamp(on(-0.7, -0.1));
+      await pace();
       votive(on(-0.45, 0.35));
+      await pace();
       camera(on(-0.12, 0.12, 0.16));
       thing(
         "macchina",
         [1.35 * small, 1.05 * small, 0.9 * small],
         [hx - 0.06 * hw, CHEST_H + 0.47 * small, CHEST_Z + 0.2],
       );
+      await pace();
       const facets = ["#dfe6ff", "#bccdf6", "#fff6ea", "#cfc6f4", "#f6d3e4"];
       let corner = 0;
       on(0.76, 0.1)(
@@ -272,6 +282,7 @@ export function createRoomCiao(
         () => facets[(Math.floor(corner++ / 3) * 7) % 5],
         [0, 0.29, 0],
       );
+      await pace();
       const frameAt = new THREE.Vector3(
         hx + 0.36 * (hw / 2),
         CHEST_H + 0.6 * small + 0.02,
@@ -283,6 +294,7 @@ export function createRoomCiao(
         inFrame(box(1.51, 0.13, 0.13, 0.05), YELLOW, [0, s * 0.53, 0]);
       }
       inFrame(box(1.36, 1.04, 0.05, 0.02), CREAM, [0, 0, -0.03]);
+      await pace();
       const picture = painted(
         canvasOf(
           new THREE.PlaneGeometry(1.28, 0.96)
@@ -299,7 +311,7 @@ export function createRoomCiao(
       await breathe();
       const { shelves } = plan;
       for (const [i, y] of shelves.y.entries())
-        shelf(
+        await shelf(
           object([plan.right - 0.46, y, shelves.z], -Math.PI / 2),
           shelves.w,
           i ? 8 : 3,
@@ -328,6 +340,7 @@ export function createRoomCiao(
           0,
         ]);
       }
+      await pace();
       const canvas = painted(
         canvasOf(
           new THREE.PlaneGeometry(art.w + 0.04, art.h + 0.04).translate(
@@ -340,6 +353,7 @@ export function createRoomCiao(
       );
       canvas.castShadow = false;
       add(canvas);
+      await pace();
       const star = createShootingStar(art.w, art.h);
       star.veil.position.set(art.x, art.y, WALL + 0.14);
       add(star.veil);
@@ -358,14 +372,19 @@ export function createRoomCiao(
       dish(object([tx - 0.35 * size, TOP, tz + 0.1 * size], 0, size));
 
       const [fx, fz] = plan.ficus;
+      await pace();
       ficusPot(object([fx, 0, fz], 0.3, 1.1));
-      const leaves = plant([fx, 0, fz], 1.1, 0.3, ficus, 0.85);
+      await pace();
+      const leaves = await plant([fx, 0, fz], 1.1, 0.3, ficus, 0.85);
       thing("pianta", [2, 3.2, 1.8], [fx, 1.6, fz], leaves);
+      await pace();
       add(painted(heap.geometry()));
 
       const { x: sx, z: sz, yaw } = plan.sofa;
+      await pace();
       const couch = paintHeap();
-      sofa(couch.object([sx, 0.06, sz], yaw));
+      await sofa(couch.object([sx, 0.06, sz], yaw));
+      await pace();
       add(painted(couch.geometry()));
 
       await breathe();
@@ -373,6 +392,7 @@ export function createRoomCiao(
       const rugMap = rugTexture();
       rugMap.repeat.set(1 / rug.w, 1 / rug.d);
       rugMap.offset.set(0.5, 0.5);
+      await pace();
       const rugGeo = canvasOf(
         slab(roundedRect(rug.w, rug.d, 0.5), 0.1, 0.04).translate(
           rug.x,
@@ -382,30 +402,31 @@ export function createRoomCiao(
       );
       add(painted(rugGeo, { map: rugMap, bleed: 0.013 }));
 
+      await pace();
       const check = checker();
       const top = blob(1.95, 1.4, (t) => 1.02 - 0.15 * Math.cos(4 * t), 120);
+      await pace();
+      const table = [
+        wrap(slab(top, 0.5, 0.12, 1), 13).translate(0, TABLE_H - 0.5, 0),
+      ];
+      for (const x of [-1, 1])
+        for (const z of [-1, 1]) {
+          await pace();
+          const leg = slab(
+            blob(0.52, 0.5, () => 1, 40),
+            0.75,
+            0.06,
+            1,
+          );
+          table.push(wrap(leg, 4).translate(x * 1.2, 0.08, z * 0.82));
+        }
+      await pace();
       const tableGeo = canvasOf(
-        merge([
-          wrap(slab(top, 0.5, 0.12, 1), 13).translate(0, TABLE_H - 0.5, 0),
-          ...[-1, 1].flatMap((x) =>
-            [-1, 1].map((z) =>
-              wrap(
-                slab(
-                  blob(0.52, 0.5, () => 1, 40),
-                  0.75,
-                  0.06,
-                  1,
-                ),
-                4,
-              ).translate(x * 1.2, 0.08, z * 0.82),
-            ),
-          ),
-        ])
-          .scale(size, size, size)
-          .translate(tx, 0, tz),
+        merge(table).scale(size, size, size).translate(tx, 0, tz),
       );
       add(painted(tableGeo, { map: check, bleed: 0.035 }));
 
+      await pace();
       const mirror = createMirror(new THREE.Shape(outline), MIRROR, lowPower);
       mirror.glass.position.set(plan.mirror, MIRROR.y, WALL + 0.02);
       add(mirror.glass);

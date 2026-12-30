@@ -20,7 +20,7 @@ import {
   type TreeKind,
   type TreeTone,
 } from "./gardenPlan";
-import { breathe, clay, disposeTree, instances } from "./kit";
+import { breathe, clay, disposeTree, instances, pace } from "./kit";
 
 type Items = Parameters<typeof instances>[2];
 type V3 = [number, number, number];
@@ -313,7 +313,8 @@ export async function createGarden(
       ],
     ],
   };
-  plan.trees.forEach(({ x, z, s, kind, tone }, i) => {
+  for (const [i, { x, z, s, kind, tone }] of plan.trees.entries()) {
+    await pace();
     const tint = CANOPY[tone];
     const y = height(x, z);
     const turn = ((i * 1.7) % 0.9) - 0.45;
@@ -373,9 +374,10 @@ export async function createGarden(
         ),
       );
     }
+    await pace();
     cover(lobes, 0.27, 1.2, tint);
     contact(x, z, 1.9 * s);
-  });
+  }
   const plain = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.95,
@@ -386,6 +388,7 @@ export async function createGarden(
   crownMesh.castShadow = true;
   group.add(woodMesh, crownMesh);
 
+  await pace();
   const leafMesh = new THREE.InstancedMesh(
     canopyLeaf(),
     plantMaterial(breeze, 0.07, { rigid: true, roughness: 0.85 }),
@@ -413,7 +416,8 @@ export async function createGarden(
   const { gap, tulips, x: across, z: deep } = plan.meadow;
   const petals = Object.values(PETAL).flat();
   let share = 0;
-  for (let row = 0, z = deep[0]; z < deep[1]; row++, z += gap * 0.866)
+  for (let row = 0, z = deep[0]; z < deep[1]; row++, z += gap * 0.866) {
+    await pace();
     for (let x = across[0] + (row % 2) * gap * 0.5; x < across[1]; x += gap) {
       const px = x + around(gap * 0.2);
       const pz = z + around(gap * 0.2);
@@ -440,6 +444,7 @@ export async function createGarden(
         c: ["#ffffff", "#ffffff", "#fffaf0", "#fff0f6"][Math.floor(more() * 4)],
       });
     }
+  }
 
   const tuft = (
     to: Items,
@@ -489,26 +494,29 @@ export async function createGarden(
   const green = plantMaterial(breeze, 0.045);
   const petal = plantMaterial(breeze, 0.055, { roughness: 0.6 });
   const herb = plantMaterial(breeze, 0.03, { roughness: 0.95 });
-  const sets: [string, THREE.BufferGeometry, THREE.Material, Items, boolean][] =
+  const sets: [
+    string,
+    () => THREE.BufferGeometry,
+    THREE.Material,
+    Items,
+    boolean,
+  ][] = [
+    ["tulipani", () => tulip(0.15), petal, tulipsA, true],
+    ["tulipani", () => tulip(0.62), petal, tulipsB, true],
+    ["margherite", () => daisy(), petal, daisies, false],
+    ["rosmarino", () => rosemary(!lowPower), herb, rosemaries, true],
     [
-      ["tulipani", tulip(0.15), petal, tulipsA, true],
-      ["tulipani", tulip(0.62), petal, tulipsB, true],
-      ["margherite", daisy(), petal, daisies, false],
-      ["rosmarino", rosemary(!lowPower), herb, rosemaries, true],
-      [
-        "canne",
-        archedLeaf(0.042, 2.35, 0, "#bcd2c2", "#ffffff", 12, 1),
-        green,
-        strap,
-        false,
-      ],
-    ];
-  for (const [name, geometry, material, list, cast] of sets) {
-    if (!list.length) {
-      geometry.dispose();
-      continue;
-    }
-    const m = instances(geometry, material, list);
+      "canne",
+      () => archedLeaf(0.042, 2.35, 0, "#bcd2c2", "#ffffff", 12, 1),
+      green,
+      strap,
+      false,
+    ],
+  ];
+  for (const [name, shape, material, list, cast] of sets) {
+    if (!list.length) continue;
+    await pace();
+    const m = instances(shape(), material, list);
     m.name = name;
     m.castShadow = cast && !lowPower;
     group.add(m);

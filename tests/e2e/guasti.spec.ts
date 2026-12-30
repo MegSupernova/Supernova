@@ -640,3 +640,37 @@ test.describe("senza JavaScript", () => {
     }
   });
 });
+
+test("senza scheda grafica il 3D non parte: il sito resta quello leggero, e i contatti si leggono interi @mobile", async ({
+  page,
+}) => {
+  // il 3D ci sarebbe, ma a disegnarlo è il processore
+  await page.addInitScript(() => {
+    Object.assign(window, { OffscreenCanvas: undefined });
+    const ask = WebGL2RenderingContext.prototype.getParameter;
+    const RENDERER = 0x1f01;
+    WebGL2RenderingContext.prototype.getParameter = function (name) {
+      return name === RENDERER ? "Google SwiftShader" : ask.call(this, name);
+    };
+  });
+  const files: string[] = [];
+  page.on("request", (r) => files.push(r.url()));
+  await enter(page);
+  await expect(page.locator(".Pupo")).toHaveClass(/is-fallback/);
+  expect(
+    files.filter((f) => /three|WorldDirector|Pupo\.scene/.test(f)),
+  ).toEqual([]);
+  await menu(page, "contatti").click();
+  const title = page.getByRole("heading", { name: "Conosciamoci" });
+  await expect(title).toBeVisible();
+  expect(
+    await title.evaluate((e) => {
+      const text = document.createRange();
+      text.selectNodeContents(e);
+      const panel = e.closest("[data-world-panel]") as HTMLElement;
+      return (
+        panel.getBoundingClientRect().right - text.getBoundingClientRect().right
+      );
+    }),
+  ).toBeGreaterThan(8);
+});

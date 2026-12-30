@@ -4,6 +4,8 @@ import {
   toggleMotion,
 } from "../../scripts/motion";
 
+const TOLD = 2500;
+
 export function setupClientMotionToggle() {
   const button = document.querySelector<HTMLButtonElement>(".MotionToggle");
   if (!button) return;
@@ -14,7 +16,13 @@ export function setupClientMotionToggle() {
     button.setAttribute("aria-pressed", String(on));
   };
 
-  button.addEventListener("click", toggleMotion);
+  let timer = 0;
+  button.addEventListener("click", () => {
+    toggleMotion();
+    button.classList.add("is-told");
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => button.classList.remove("is-told"), TOLD);
+  });
   window.addEventListener("motion:change", render);
   restoreMotion();
   render();

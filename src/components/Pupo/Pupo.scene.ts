@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { isMotionPaused } from "../../scripts/motion";
+import { pace } from "../../scripts/pace";
 import { type FallState, FRAME_RADIUS, type PupoFall } from "./Pupo.fall";
 import { type Brush, createGroom } from "./Pupo.groom";
 import { createLighting } from "./Pupo.lighting";
@@ -22,6 +23,8 @@ export interface PupoPose {
 
 export interface PupoDirector {
   readonly active: boolean;
+  /** qualcosa si sta muovendo: non è il momento di cambiare misura alla tela */
+  readonly busy: boolean;
   update: (dt: number, fall: FallState | null) => PupoPose | null;
   render: () => void;
   resize: () => void;
@@ -39,7 +42,7 @@ export interface PupoStage {
   model: PupoModel;
   body: THREE.Group;
   contact: THREE.Object3D;
-  lighting: ReturnType<typeof createLighting>;
+  lighting: Awaited<ReturnType<typeof createLighting>>;
   lowPower: boolean;
   reducedMotion: MediaQueryList;
   placeCamera: (front?: boolean) => void;
@@ -64,11 +67,11 @@ export interface PupoScene {
 
 const damp = THREE.MathUtils.damp;
 
-export function createPupoScene(
+export async function createPupoScene(
   canvas: HTMLCanvasElement,
   root: HTMLElement,
   fall: PupoFall | null = null,
-): PupoScene {
+): Promise<PupoScene> {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const lowPower =
     window.matchMedia("(pointer: coarse)").matches ||
@@ -94,9 +97,11 @@ export function createPupoScene(
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
 
-  const lighting = createLighting(renderer, scene, lowPower);
+  const lighting = await createLighting(renderer, scene, lowPower);
+  await pace();
 
   const model = buildPupo(lowPower ? QUALITY_LOW : QUALITY_HIGH, renderer);
+  await pace();
   const bodyGroup = new THREE.Group();
   bodyGroup.add(model.root);
   scene.add(bodyGroup);
@@ -747,10 +752,13 @@ export function createPupoScene(
   let frameTimeSum = 0;
   let fps = 0;
   let needsFit = false;
+  let slow = false;
+  let tired = 0;
 
   const frame = () => {
-    if (needsFit) {
-      needsFit = false;
+    if (needsFit || (slow && !fallState?.busy && !director?.busy)) {
+      if (slow) dpr = Math.max(1, dpr - 0.25);
+      needsFit = slow = false;
       if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
       fit();
     }
@@ -770,13 +778,10 @@ export function createPupoScene(
     frameTimeSum += dt;
     if (frames === 90) {
       fps = Math.round(frames / frameTimeSum);
-      if (fps < 50 && dpr > 1) {
-        dpr = Math.max(1, dpr - 0.25);
-        needsFit = true;
-      } else if (fps > 58 && dpr < maxDpr) {
-        dpr = Math.min(maxDpr, dpr + 0.25);
-        needsFit = true;
-      }
+      // si scende e basta: risalire vorrebbe dire rallentare di nuovo, avanti e indietro
+      // Due misure lente di fila: un intoppo solo non basta
+      tired = fps < 50 ? tired + 1 : 0;
+      slow ||= tired > 1 && dpr > 1;
       frames = 0;
       frameTimeSum = 0;
     }

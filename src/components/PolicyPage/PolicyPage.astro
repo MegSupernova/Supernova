@@ -1,0 +1,17 @@
+---
+import "./PolicyPage.scss";
+import Footer from "../Footer/Footer.astro";
+import type { PolicyPageProps } from "./PolicyPage.ts";
+
+export interface Props extends PolicyPageProps {}
+
+const { title } = Astro.props;
+---
+
+<div class="PolicyPage">
+  <article class="PolicyPage__Body">
+    <h1 class="t-h2">{title}</h1>
+    <div class="PolicyPage__Text"><slot /></div>
+  </article>
+  <Footer />
+</div>

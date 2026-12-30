@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { CLR, random } from "./config";
+import { pace } from "./kit";
 
 export interface GrassField {
   mesh: THREE.Mesh;
@@ -34,16 +35,17 @@ function bladeGeometry() {
   return g;
 }
 
-export function createGrass(
+export async function createGrass(
   count: number,
   area: { x: number; z0: number; z1: number },
   height: (x: number, z: number) => number,
   free: (x: number, z: number) => number,
-): GrassField {
+): Promise<GrassField> {
   const rnd = random(7);
   const place: number[] = [];
   const seed: number[] = [];
   for (let i = 0; i < count; i++) {
+    if (i % 512 === 0) await pace();
     const x = (rnd() * 2 - 1) * area.x;
     const z = area.z0 + rnd() * (area.z1 - area.z0);
     const f = free(x, z);

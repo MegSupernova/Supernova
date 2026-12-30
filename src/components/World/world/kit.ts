@@ -1,20 +1,7 @@
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-/** Oltre questo tempo (ms) non si aspetta il disegno: a scheda nascosta non arriva mai */
-const NO_FRAME = 60;
-
-/** Lascia respirare la pagina tra un pezzo di mondo e l'altro: si riparte solo dopo che il
- *  browser ha disegnato, così due pezzi non finiscono mai nello stesso fotogramma */
-export const breathe = () =>
-  new Promise<void>((done) => {
-    const timer = window.setTimeout(done, NO_FRAME);
-    requestAnimationFrame(() => {
-      window.clearTimeout(timer);
-      window.setTimeout(done, 0);
-    });
-  });
+export { breathe, pace } from "../../../scripts/pace";
 
 export const clay = (
   color: string,
@@ -41,8 +28,49 @@ export function mesh(
   return m;
 }
 
-export const box = (w: number, h: number, d: number, r = 0.06, seg = 3) =>
-  new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2, h / 2, d / 2));
+/** Di una scatola arrotondata cambiano solo le misure: angoli e normali si calcolano una volta */
+const corners = new Map<number, { side: Float32Array; normal: Float32Array }>();
+function cornersOf(seg: number) {
+  const known = corners.get(seg);
+  if (known) return known;
+  const steps = seg * 2 + 1;
+  const cube = new THREE.BoxGeometry(1, 1, 1, steps, steps, steps);
+  const flat = cube.toNonIndexed();
+  const at = flat.getAttribute("position").array;
+  const side = new Float32Array(at.length);
+  const normal = new Float32Array(at.length);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < at.length; i += 3) {
+    for (let k = 0; k < 3; k++) side[i + k] = Math.sign(at[i + k]);
+    v.set(
+      at[i] - (side[i] * 0.5) / steps,
+      at[i + 1] - (side[i + 1] * 0.5) / steps,
+      at[i + 2] - (side[i + 2] * 0.5) / steps,
+    )
+      .normalize()
+      .toArray(normal, i);
+  }
+  cube.dispose();
+  flat.dispose();
+  const made = { side, normal };
+  corners.set(seg, made);
+  return made;
+}
+
+/** Come `RoundedBoxGeometry` di three.js, ma senza coordinate per le immagini: qui le scatole
+ *  sono solo dipinte, e quelle erano quasi tutto il suo costo */
+export function box(w: number, h: number, d: number, r = 0.06, seg = 3) {
+  const { side, normal } = cornersOf(seg);
+  const radius = Math.min(r, w / 2, h / 2, d / 2);
+  const inner = [w / 2 - radius, h / 2 - radius, d / 2 - radius];
+  const at = new Float32Array(side.length);
+  for (let i = 0; i < at.length; i++)
+    at[i] = inner[i % 3] * side[i] + normal[i] * radius;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(at, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(normal.slice(), 3));
+  return g;
+}
 
 export const cylinder = (rTop: number, rBottom: number, h: number, seg = 40) =>
   new THREE.CylinderGeometry(rTop, rBottom, h, seg);
@@ -103,6 +131,9 @@ export function roundedRect(w: number, h: number, r: number, y0 = -h / 2) {
 
 export function merge(list: THREE.BufferGeometry[]) {
   const flat = list.map((g) => (g.index ? g.toNonIndexed() : g));
+  // le scatole non hanno coordinate per le immagini: nel mucchio non le ha nessuno
+  if (flat.some((g) => !g.hasAttribute("uv")))
+    for (const g of flat) g.deleteAttribute("uv");
   const out = mergeGeometries(flat);
   for (const g of new Set([...list, ...flat])) g.dispose();
   return out;

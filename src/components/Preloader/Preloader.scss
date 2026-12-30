@@ -68,9 +68,16 @@
     font-size: var(--fs-400);
     font-variant-numeric: tabular-nums;
     line-height: 1;
+    height: 1em;
+    overflow: hidden;
     text-align: right;
-    white-space: nowrap;
     translate: 0 -50%;
+  }
+
+  &__Digits {
+    display: block;
+    white-space: pre;
+    will-change: transform;
   }
 
   &__Track {

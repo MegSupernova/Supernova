@@ -6,6 +6,7 @@ import {
   onLoadProgress,
 } from "../../scripts/loading";
 import { playEnter, setSound } from "../../scripts/sound";
+import { type Curve, creep, finale, whenAt } from "./progress";
 
 declare global {
   interface Window {
@@ -13,9 +14,9 @@ declare global {
   }
 }
 
-const SPEED = 0.9;
-const MIN_SEGMENT = 0.35;
-const SEGMENT_EASE = "cubic-bezier(0.3, 0.55, 0.4, 1)";
+/** Oltre, la curva è praticamente ferma: la rete di sicurezza del caricamento scatta prima */
+const LONGEST = 30;
+const FRAMES = 60;
 
 export function setupClientPreloader() {
   const root = document.querySelector<HTMLElement>("[data-preloader]");
@@ -29,10 +30,11 @@ export function setupClientPreloader() {
   const status = root.querySelector<HTMLElement>("[data-preloader-status]");
   const line = root.querySelector<HTMLElement>("[data-preloader-line]");
   const count = root.querySelector<HTMLElement>("[data-preloader-count]");
+  const digits = root.querySelector<HTMLElement>("[data-preloader-digits]");
   const track = root.querySelector<HTMLElement>("[data-preloader-track]");
   const roll = root.querySelector<HTMLElement>("[data-preloader-roll]");
   const halves = root.querySelectorAll<HTMLElement>("[data-preloader-half]");
-  if (!pupo || !hop || !roll || !actions || !status || !line) return;
+  if (!pupo || !hop || !roll || !actions || !status || !line || !digits) return;
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -63,92 +65,97 @@ export function setupClientPreloader() {
   };
   measure();
 
-  let from = 0;
-  let to = 0;
-  let segment: Animation[] = [];
+  let curve: Curve = creep;
+  let length = LONGEST;
+  let started = performance.now();
+  let playing: Animation[] = [];
   let finished = false;
 
-  // Il compositore va avanti anche quando il thread principale è bloccato (scena 3D, shader),
-  // l'orologio delle animazioni letto da qui no: senza rimetterlo all'ora vera il tratto
-  // nuovo partirebbe più indietro di quello che si vede, e la linea sembrerebbe ricominciare.
-  const catchUp = () => {
-    for (const a of segment)
-      if (a.startTime != null && a.playState === "running")
-        a.currentTime = performance.now() - Number(a.startTime);
-  };
-  const shownNow = () => {
-    const progress = segment[0]?.effect?.getComputedTiming().progress;
-    return progress == null ? to : from + (to - from) * progress;
-  };
+  // sull'orologio vero, non su quello delle animazioni: letto da qui, si ferma col thread
+  const shownNow = () => curve((performance.now() - started) / 1000);
 
-  const run = (target: number) => {
-    catchUp();
-    from = Math.max(from, shownNow());
-    to = target;
-    const timing: KeyframeAnimationOptions = {
-      duration: Math.max(MIN_SEGMENT, (to - from) / SPEED) * 1000,
-      easing: SEGMENT_EASE,
-      fill: "forwards",
-    };
-    const previous = segment;
-    segment = [
+  const play = () => {
+    const previous = playing;
+    const steps = Array.from({ length: FRAMES + 1 }, (_, i) => {
+      const from = curve(0);
+      const value = from + ((curve(length) - from) * i) / FRAMES;
+      const at = i === FRAMES ? length : i ? whenAt(curve, value, length) : 0;
+      return { value, offset: at / length };
+    });
+    const along = (style: (value: number) => string): Keyframe[] =>
+      steps.map(({ value, offset }) => ({ offset, transform: style(value) }));
+    const first = Math.floor(curve(0) * 100);
+    const last = Math.floor(curve(length) * 100 + 1e-6);
+    const numbers: Keyframe[] = [];
+    for (let n = first; n <= last; n++)
+      numbers.push({
+        offset: n === first ? 0 : whenAt(curve, n / 100, length) / length,
+        transform: `translateY(${-n}em)`,
+        easing: "step-end",
+      });
+    numbers.push({ offset: 1, transform: `translateY(${-last}em)` });
+    const timing = { duration: length * 1000, fill: "forwards" as const };
+    playing = [
       line.animate(
-        [{ transform: `scaleX(${from})` }, { transform: `scaleX(${to})` }],
+        along((v) => `scaleX(${v})`),
         timing,
       ),
       pupo.animate(
-        [
-          { transform: `translateX(${from * distance}px)` },
-          { transform: `translateX(${to * distance}px)` },
-        ],
+        along((v) => `translateX(${v * distance}px)`),
         timing,
       ),
       roll.animate(
-        [
-          { transform: `rotate(${from * turns * 360}deg)` },
-          { transform: `rotate(${to * turns * 360}deg)` },
-        ],
+        along((v) => `rotate(${v * turns * 360}deg)`),
         timing,
       ),
+      digits.animate(numbers, timing),
     ];
-    for (const animation of previous) animation.cancel();
-    const current = segment;
-    current[0].finished
-      .then(() => {
-        if (current === segment && to >= 1 && !finished) finish();
-      })
-      .catch(() => {});
+    for (const a of playing) a.startTime = started;
+    for (const a of previous) a.cancel();
   };
 
   const onResize = () => {
     measure();
-    run(to);
+    play();
   };
   window.addEventListener("resize", onResize);
+  play();
 
+  const complete = () => {
+    if (finished || length !== LONGEST || loadProgress() < 1) return;
+    const now = shownNow();
+    const speed =
+      (now - creep((performance.now() - started) / 1000 - 0.05)) / 0.05;
+    ({ curve, seconds: length } = finale(now, speed));
+    started = performance.now();
+    play();
+  };
+  // i compiti si aprono uno dopo l'altro: "tutto pronto" vale solo a pagina letta
+  let read = document.readyState !== "loading";
   let queued = 0;
-  const follow = () => {
+  const check = () => {
     queued = 0;
-    const target = Math.min(1, loadProgress());
-    if (target > to && !finished) run(target);
+    if (read) complete();
   };
-  const stopListening = onLoadProgress(() => {
-    if (!queued) queued = requestAnimationFrame(follow);
-  });
-  queued = requestAnimationFrame(follow);
-
-  let percent = 0;
-  const setCount = (shown: number) => {
-    const next = Math.floor(shown * 100);
-    if (!count || next <= percent) return;
-    percent = next;
-    count.textContent = String(next);
+  const ask = () => {
+    if (!queued) queued = requestAnimationFrame(check);
   };
+  if (!read)
+    document.addEventListener(
+      "DOMContentLoaded",
+      () => {
+        read = true;
+        ask();
+      },
+      { once: true },
+    );
+  const stopListening = onLoadProgress(ask);
+  ask();
 
   const tick = () => {
     const shown = shownNow();
-    setCount(shown);
-    if (shown > 0.04 && shown < 1) setState("elettrico");
+    if (shown >= 1) finish();
+    else if (shown > 0.04) setState("elettrico");
   };
   gsap.ticker.add(tick);
 
@@ -157,11 +164,11 @@ export function setupClientPreloader() {
   }
 
   function finish() {
+    if (finished) return;
     finished = true;
     stopListening();
     gsap.ticker.remove(tick);
     setState("coccole");
-    setCount(1);
     if (!reduced && hop) {
       gsap
         .timeline()

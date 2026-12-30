@@ -19,23 +19,53 @@ interface WorldState {
 }
 
 /** Ogni prova controlla anche la console: un errore non previsto la fa fallire */
-export const test = base.extend<{ problems: string[]; allowProblems: boolean }>(
-  {
-    allowProblems: [false, { option: true }],
-    problems: [
-      async ({ page, allowProblems }, use) => {
-        const list: string[] = [];
-        page.on("pageerror", (e) => list.push(String(e)));
-        page.on("console", (m) => {
-          if (m.type() === "error") list.push(m.text());
+export const test = base.extend<{
+  problems: string[];
+  allowProblems: boolean;
+  slow3D: boolean;
+}>({
+  // dove non c'è scheda grafica (CI) il sito sceglie di non fare il 3D: qui lo si vuole provare
+  slow3D: [
+    async ({ page }, use) => {
+      if (process.env.E2E_SOFTWARE)
+        await page.addInitScript(() => {
+          // la domanda si fa sulla pagina, e la risposta è sempre "una scheda vera"
+          Object.assign(window, { OffscreenCanvas: undefined });
+          const get = HTMLCanvasElement.prototype.getContext;
+          HTMLCanvasElement.prototype.getContext = function (
+            this: HTMLCanvasElement,
+            type: string,
+            options?: Record<string, unknown>,
+          ) {
+            return get.call(this, type as "2d", {
+              ...options,
+              failIfMajorPerformanceCaveat: false,
+            });
+          } as typeof get;
+          const RENDERER = 0x1f01;
+          const ask = WebGL2RenderingContext.prototype.getParameter;
+          WebGL2RenderingContext.prototype.getParameter = function (name) {
+            return name === RENDERER ? "prova" : ask.call(this, name);
+          };
         });
-        await use(list);
-        if (!allowProblems) expect(list, "errori in console").toEqual([]);
-      },
-      { auto: true },
-    ],
-  },
-);
+      await use(true);
+    },
+    { auto: true },
+  ],
+  allowProblems: [false, { option: true }],
+  problems: [
+    async ({ page, allowProblems }, use) => {
+      const list: string[] = [];
+      page.on("pageerror", (e) => list.push(String(e)));
+      page.on("console", (m) => {
+        if (m.type() === "error") list.push(m.text());
+      });
+      await use(list);
+      if (!allowProblems) expect(list, "errori in console").toEqual([]);
+    },
+    { auto: true },
+  ],
+});
 export { expect };
 
 export const world = (page: Page) =>
@@ -115,6 +145,7 @@ export async function toMeadow(page: Page) {
 /** Come se la scheda grafica non ci fosse */
 export const noWebGL = (page: Page) =>
   page.addInitScript(() => {
+    Object.assign(window, { OffscreenCanvas: undefined });
     const get = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (
       this: HTMLCanvasElement,

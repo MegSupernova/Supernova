@@ -26,4 +26,52 @@
       translate: 0 22%;
     }
   }
+
+  &--Entrance {
+    @media (prefers-reduced-motion: reduce) {
+      --leave: 0;
+    }
+
+    .Landing {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    // il terreno d'attesa non serve: finché il prato non nasce c'è la hero
+    .Landing__Ground,
+    .Landing__Contact {
+      display: none;
+    }
+
+    .Hero__Name,
+    .Hero__Line {
+      transition:
+        opacity 0.5s ease,
+        translate 0.8s cubic-bezier(0.5, 0, 0.75, 0),
+        visibility 0s 0.9s;
+    }
+
+    .Hero__Line + .Hero__Line {
+      transition-delay: 0.08s, 0.08s, 0.9s;
+    }
+
+    :root.is-past-hero & {
+      .Hero__Name,
+      .Hero__Line {
+        opacity: 0;
+        translate: 0 var(--leave, -2.5rem);
+        visibility: hidden;
+      }
+    }
+
+    :root:not(.is-past-hero) & {
+      .Hero__Name,
+      .Hero__Line {
+        transition:
+          opacity 0.6s ease 0.8s,
+          translate 0.9s var(--ease-out) 0.8s;
+      }
+    }
+  }
 }

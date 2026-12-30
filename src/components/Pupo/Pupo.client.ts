@@ -1,9 +1,12 @@
 import { loadTask, withLimit } from "../../scripts/loading";
+import { createPupoEntrance } from "./Pupo.entrance";
 import { createPupoFall } from "./Pupo.fall";
+import { canDraw3D } from "./Pupo.graphics";
+import Probe from "./Pupo.probe?worker&inline";
 
 const CONTEXT_LIMIT = 5000;
 
-export function setupClientPupo() {
+export async function setupClientPupo() {
   const root = document.querySelector<HTMLElement>(".Pupo");
   const canvas = root?.querySelector<HTMLCanvasElement>(".Pupo__Canvas");
   if (!root || !canvas) return;
@@ -11,7 +14,11 @@ export function setupClientPupo() {
   if (root.classList.contains("is-fallback")) return;
 
   const stage = root.closest<HTMLElement>("[data-pupo-stage]");
-  const fall = stage ? createPupoFall(stage) : null;
+  const fall = stage
+    ? "pupoEntrance" in stage.dataset
+      ? createPupoEntrance(stage)
+      : createPupoFall(stage)
+    : null;
   (window as unknown as { pupoFall?: typeof fall }).pupoFall = fall;
 
   const loading = loadTask("pupo", 5);
@@ -21,10 +28,11 @@ export function setupClientPupo() {
     loading.done();
     window.dispatchEvent(new CustomEvent("pupo:skip"));
   };
-  if (!hasWebGL2()) {
+  if (!(await askGraphics())) {
     fallback();
     return;
   }
+  if (root.classList.contains("is-fallback")) return;
 
   const io = new IntersectionObserver(
     async ([entry]) => {
@@ -41,7 +49,7 @@ export function setupClientPupo() {
           "pupo 3D",
         );
         loading.progress(0.6);
-        const scene = createPupoScene(canvas, root, fall);
+        const scene = await createPupoScene(canvas, root, fall);
         let gone = false;
         whenContextIsGone(canvas, () => {
           gone = true;
@@ -107,10 +115,24 @@ function whenContextIsGone(canvas: HTMLCanvasElement, then: () => void) {
   );
 }
 
-function hasWebGL2() {
-  try {
-    return !!document.createElement("canvas").getContext("webgl2");
-  } catch {
-    return false;
-  }
+/** Quanto si aspetta la risposta sulla scheda grafica (ms) prima di provare comunque */
+const PROBE_LIMIT = 6000;
+
+/** La domanda si fa in un worker: dove la scheda grafica non c'è, la risposta costa secondi, e
+ *  sulla pagina la bloccherebbe. Dove il worker non può (browser più vecchi), si chiede qui. */
+function askGraphics() {
+  if (typeof OffscreenCanvas === "undefined")
+    return Promise.resolve(canDraw3D(document.createElement("canvas")));
+  return new Promise<boolean>((resolve) => {
+    const probe = new Probe();
+    const timer = window.setTimeout(() => end(true), PROBE_LIMIT);
+    const end = (yes: boolean) => {
+      window.clearTimeout(timer);
+      probe.terminate();
+      resolve(yes);
+    };
+    probe.onmessage = ({ data }: MessageEvent<boolean | null>) =>
+      end(data ?? canDraw3D(document.createElement("canvas")));
+    probe.onerror = () => end(canDraw3D(document.createElement("canvas")));
+  });
 }

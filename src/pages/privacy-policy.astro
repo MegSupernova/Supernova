@@ -1,0 +1,11 @@
+---
+import PolicyPage from "../components/PolicyPage/PolicyPage.astro";
+import Layout from "../layouts/Layout.astro";
+---
+
+{/* quando c'è il testo: togliere noindex, qui e in astro.config.mjs */}
+<Layout title="Privacy Policy - Meg Supernova" noindex>
+  <PolicyPage title="Privacy Policy">
+    {/* il testo va qui: <h2> per i titoli, <p> e <ul> per il resto */}
+  </PolicyPage>
+</Layout>

@@ -1,5 +1,6 @@
 import gsap from "gsap";
 import { cardIn, cardOut, rowsOut } from "../../scripts/card";
+import { isUnderHeader, solidHeader } from "../../scripts/header";
 import { to } from "../../scripts/paths";
 import { revealLine, waveTitle } from "../../scripts/reveal";
 
@@ -71,7 +72,11 @@ export function createWorks(
     band.dataset.texts = "off";
   };
 
+  const header = () =>
+    solidHeader("progetti", open && isUnderHeader(sheet().scrollTop));
+
   const draw = (delay: number | null = 0) => {
+    header();
     if (!open) return;
     const on = sheet();
     const vh = panel.clientHeight;
@@ -218,8 +223,7 @@ export function createWorks(
     const thumb = small?.querySelector("img");
     const title = to.querySelector<HTMLElement>("[data-page-title]");
     const card = to.querySelector<HTMLElement>("[data-page-card]");
-    if (!small || !label || !big || !title || !card || !photo || !thumb)
-      return null;
+    if (!small || !label || !big || !title || !photo || !thumb) return null;
     if (thumb.currentSrc)
       photo.style.background = `url("${thumb.currentSrc}") 50% / cover`;
     const a = small.getBoundingClientRect();
@@ -266,7 +270,7 @@ export function createWorks(
       way,
       place,
       card,
-      rows: [...card.querySelectorAll<HTMLElement>("[data-rise]")],
+      rows: [...(card?.querySelectorAll<HTMLElement>("[data-rise]") ?? [])],
       words: into.parts,
       word: (i: number) => ({
         x: wa[i].left - wb[i].left,
@@ -282,9 +286,10 @@ export function createWorks(
         const { background } = photo.style;
         photo.style.cssText = "";
         photo.style.background = background;
-        gsap.set([card, ...card.querySelectorAll("[data-rise]")], {
-          clearProps: "transform,transformOrigin,opacity",
-        });
+        if (card)
+          gsap.set([card, ...card.querySelectorAll("[data-rise]")], {
+            clearProps: "transform,transformOrigin,opacity",
+          });
       },
     };
   };
@@ -388,7 +393,7 @@ export function createWorks(
         0,
       );
     });
-    cardIn(line, move.card, "0 0", GROW - 0.2);
+    if (move.card) cardIn(line, move.card, "0 0", GROW - 0.2);
     move.rows.forEach((row, i) => {
       line?.add(revealLine(row).timeScale(1.5), GROW + i * 0.08);
     });
@@ -436,8 +441,8 @@ export function createWorks(
     list.style.willChange = "opacity";
     move.way.k = 1;
     move.place();
-    rowsOut(line, move.rows);
-    cardOut(line, move.card, "0 0", 0.1);
+    if (move.rows.length) rowsOut(line, move.rows);
+    if (move.card) cardOut(line, move.card, "0 0", 0.1);
     const rest = from.querySelectorAll(REST);
     if (rest.length) line.to(rest, { opacity: 0, duration: 0.2 }, 0);
     line
@@ -622,6 +627,7 @@ export function createWorks(
     },
     release() {
       covers = false;
+      solidHeader("progetti", false);
       if (open) panel.inert = true;
       events.onDraw();
     },

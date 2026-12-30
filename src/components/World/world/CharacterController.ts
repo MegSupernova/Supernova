@@ -21,9 +21,6 @@ const arc = (from: number, to: number) =>
 
 export type Push = Destination | "back" | null;
 
-const DROP = 14;
-const DROP_WAIT = 0.5;
-const GRAVITY = 42;
 const HOP_WAIT = 0.12;
 const HOP_UP = 0.5;
 const HOP_DOWN = 0.42;
@@ -51,9 +48,7 @@ export function createCharacterController(
   let lastHeading = 0;
   let sit = 0;
   let shades = 0;
-  let drop = 0;
-  let dropV = 0;
-  let wait = 0;
+  let approach = 0;
   const seated = () => smooth(0, 1, sit);
   const seat = () => (dest ? specs()[dest].seat : undefined);
 
@@ -93,12 +88,12 @@ export function createCharacterController(
         mode === "turning" ||
         mode === "rolling" ||
         mode === "leaving" ||
-        drop > 0 ||
+        approach > 0 ||
         (mode === "driving" && (!!push || Math.abs(v) > 0.05))
       );
     },
     position() {
-      if (!dest) return { x: 0, z: 0 };
+      if (!dest) return { x: 0, z: approach };
       const { x, z } = paths()[dest].at(s);
       if (!sit) return { x, z };
       const { place, stop } = paths()[dest];
@@ -110,7 +105,11 @@ export function createCharacterController(
     },
     get lift() {
       const s = seat();
-      return drop + (s ? s.height * sit + 4 * s.hop * sit * (1 - sit) : 0);
+      return s ? s.height * sit + 4 * s.hop * sit * (1 - sit) : 0;
+    },
+    /** nella prova senza caduta: quanta strada manca al suo posto sul prato */
+    set approach(left: number) {
+      approach = left;
     },
     get sit() {
       return seated();
@@ -159,14 +158,7 @@ export function createCharacterController(
       mode = d ? "inside" : "meadow";
       yaw = d ? api.facing(d) : 0;
       since = 9;
-      drop = dropV = wait = 0;
       rolling.reset();
-    },
-    land(d: Destination, delay = DROP_WAIT) {
-      api.place(d);
-      shades = 0;
-      drop = DROP;
-      wait = delay;
     },
     facing(d: Destination) {
       const { place } = paths()[d];
@@ -174,22 +166,9 @@ export function createCharacterController(
     },
     update(dt: number) {
       since += dt;
-      if (drop > 0) {
-        since = 0;
-        const fall = Math.max(0, dt - wait);
-        wait = Math.max(0, wait - dt);
-        dropV -= GRAVITY * fall;
-        drop += dropV * fall;
-        if (drop <= 0) {
-          const hit = -dropV;
-          rolling.kick(Math.min(3.2, hit * 0.13));
-          drop = hit > 12 ? 0.001 : 0;
-          dropV = hit > 12 ? hit * 0.24 : 0;
-        }
-      }
       const path = dest ? paths()[dest] : null;
       let turn = 0;
-      let angle = 0;
+      let angle = -approach;
       if (mode === "meadow" || !path || !dest) {
         turnTo(selected ? glance(selected) : 0, dt, 26);
       } else {

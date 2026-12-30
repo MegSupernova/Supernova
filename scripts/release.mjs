@@ -35,7 +35,8 @@ if (name) {
     filter: (from) => basename(from) !== ".DS_Store",
   });
 }
-rmSync(join(out, "design-system"), { recursive: true, force: true });
+for (const page of ["design-system", "prova-entrata"])
+  rmSync(join(out, page), { recursive: true, force: true });
 
 const list = () =>
   readdirSync(out, { recursive: true, withFileTypes: true })

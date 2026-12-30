@@ -48,6 +48,14 @@ Registro del ciclo descritto in `AGENTS.md`. Una riga per problema, con il test 
 | 40 | adversarial-tester | Un progetto in attesa si apriva anche dopo Esc o "portfolio" dal menu | bassa | corretto (`forget` in `Works.client.ts`) | `e2e/lavori`: "un progetto in attesa si annulla con Esc" |
 | 41 | qa-engineer | Contatti: a 360×640 il bottone tondo copriva le policy; senza 3D, col TAB, l'ultimo link restava a filo del bordo | bassa | corretto (`World.scss`) | `e2e/accessibilita`: "contatti a 360×640…"; `e2e/lavori`: "568×320…" |
 | 42 | qa-engineer | "Dietro al preloader la pagina non si blocca" falliva a tratti (314-451 ms) | limite dello strumento | la traccia di Playwright entrava nella misura: spenta lì, soglia invariata; a mano 105-211 ms, come prima | `e2e/prestazioni` |
+| 43 | Margherita | Sul prato, dal telefono, toccando la porta dei contatti si entrava in Portfolio: vinceva la prima sagoma dell'elenco, e il ponte sta dietro alle altre | alta | corretto: vale la sagoma più vicina (`portalAt`) | `e2e/flussi`: "ogni porta risponde per sé" |
+| 44 | Margherita | iPhone: nei progetti, in cima restava una striscia dello studio. Con le barre del browser nascoste lo schermo è più alto della sezione | media | corretto (`--world-lift`) | `e2e/flussi`: "col telefono che allunga lo schermo…" |
+| 45 | Margherita | Preloader a scatti: ogni compito finito faceva ripartire la linea | media | corretto: una curva sola (`progress.ts`) | `unit/preloader`, `e2e/flussi`: "la linea del preloader…" |
+| 46 | Margherita | "Coming soon": un secondo pupo 3D si accendeva aprendo il progetto, e nel passaggio se ne vedeva metà | media | corretto: ora è un'immagine come le altre | `e2e/lavori`: "ogni immagine si allarga come le altre" |
+| 47 | Margherita | iPhone: scatti tra una stanza e l'altra e dalla hero al prato | media | da confermare sul telefono: tolte la copia della tela e i cambi di risoluzione durante i passaggi, ma sul Mac gli scatti non si riproducevano nemmeno prima | nessuno: serve un telefono vero |
+| 48 | Margherita | PageSpeed, prestazioni a 60 da telefono: costruendo il 3D la pagina restava bloccata (TBT 1,3 s) | alta | corretto: lavori spezzati (`src/scripts/pace.ts`), shader preparati uno alla volta, scatole più economiche (`box` in `kit.ts`), stili dentro alla pagina | `unit/box`, `e2e/prestazioni` |
+| 49 | qa-engineer | Senza scheda grafica il processore disegnava il 3D: pagina ferma per secondi | alta | corretto: lì si apre il sito senza 3D (`Pupo.graphics.ts`, la domanda si fa in un worker) | `e2e/guasti`: "senza scheda grafica…" |
+| 50 | qa-engineer | Senza 3D, da computer, il titolo dei contatti era tagliato | bassa | corretto (`World.scss`) | `e2e/guasti`: "senza scheda grafica…" |
 
 ## Limiti noti
 
@@ -84,3 +92,7 @@ Per frame (`npm run perf`), 24 dicembre: hero 4,6 ms, prato 3,8 (2,4 milioni di 
 28 dicembre, prato ad acquerello, 1440×900 su schermo retina (DPR 2), un disegno del prato: 5,5 ms prima, 10,4 dipinto, 9,2 dopo aver tolto i calcoli sotto al terreno. Costa di più per scelta: è l'acquerello. Al caricamento (server di sviluppo) il blocco più lungo dopo il pupo passa da 116 a 71 ms e il mondo è pronto in 1,0 s invece di 1,3.
 
 28 dicembre, versione definitiva (`npm run perf`, stessa macchina, prima e dopo pulizia e correzioni): hero 3,7 e 3,9 ms, prato 6,2 e 6,6, ciao! 2,6 e 2,7, lavori 2,6 e 2,7, contatti 2,5 e 2,6. Memoria JavaScript 65 e 73 MB, stabile nei giri tra le stanze.
+
+29 dicembre, versione online e nuova, fotogramma più lento di ogni passaggio. Chromium, telefono, CPU 4×: hero → prato 29 e 27 ms, studio → progetti 18 e 15, progetti → contatti 21 e 18, contatti → ciao! 21 e 15. WebKit, contatti → ciao!, cinque giri: 26-32 e 19-25. Preloader con rete lenta e CPU 6×: tempo a linea ferma 62% e 15%.
+
+29 dicembre, Lighthouse 13.9 in locale, server con gzip. Telefono: prestazioni da 74-76 a 100 (quattro misure), blocco totale da 1260-1570 a 60-90 ms, prima schermata da 0,9 a 0,8 s. Desktop 100. Accessibilità, best practice e SEO 100. Prima e dopo, le immagini di prato e stanze differiscono al massimo dello 0,17% dei pixel. Dove manca la scheda grafica (probabilmente anche i server di PageSpeed) il voto riguarda il sito senza 3D.

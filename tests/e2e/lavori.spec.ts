@@ -94,10 +94,8 @@ test("dalla porta si entra nello studio; scorrendo arriva il Portfolio, scritto 
   await expect(title).not.toBeInViewport();
   await goDown(page);
   await expect(title).toBeInViewport({ ratio: 1 });
-  // il pupo è rimasto di sopra; il canvas del poster "Coming soon" è un'immagine ferma
-  await expect(
-    page.locator("[data-works] canvas:not(.ComingSoonPoster__Canvas)"),
-  ).toHaveCount(0);
+  // il pupo è rimasto di sopra, e nessun altro 3D parte qui
+  await expect(page.locator("[data-works] canvas")).toHaveCount(0);
   await page.keyboard.press("ArrowUp");
   await expect(title).not.toBeInViewport();
   await inside(page, "lavori");
@@ -401,6 +399,61 @@ test("Coming soon: nell'elenco senza descrizione, nel riquadro la spiegazione", 
   await expect(
     sheet(page, "coming-soon").getByText("I progetti futuri arriveranno"),
   ).toBeVisible();
+  await expect(
+    sheet(page, "coming-soon").locator("[data-page-card]"),
+  ).toHaveCount(0);
+});
+
+test("a progetto aperto ogni immagine si allarga come le altre", async ({
+  page,
+}) => {
+  await start(page);
+  const wide: number[] = [];
+  for (const slug of [FIRST, "coming-soon"]) {
+    await band(page, slug).click();
+    await opened(page, slug);
+    const box = await sheet(page, slug).locator("img").first().boundingBox();
+    wide.push(Math.round(box?.width ?? 0));
+    await page.goBack();
+    await listed(page);
+  }
+  expect(wide[0]).toBeGreaterThan(1000);
+  expect(wide[1]).toBe(wide[0]);
+});
+
+test("un testo corto riempie lo schermo e ci si ferma @mobile", async ({
+  page,
+}) => {
+  await start(page);
+  for (const slug of [FIRST, "coming-soon"]) {
+    await band(page, slug).click();
+    await opened(page, slug);
+    const text = sheet(page, slug).locator(".WorkPage__Text");
+    const height = page.viewportSize()?.height ?? 0;
+    expect((await text.boundingBox())?.height).toBeGreaterThanOrEqual(height);
+    // un gesto un po' corto o un po' lungo: ci si ferma col testo in mezzo
+    await sheet(page, slug).evaluate((e, by) => {
+      e.scrollBy({ top: by, behavior: "smooth" });
+    }, height * 0.9);
+    await expect
+      .poll(async () => Math.abs((await text.boundingBox())?.y ?? 999))
+      .toBeLessThan(2);
+    await page.goBack();
+    await listed(page);
+  }
+});
+
+test("scorrendo i progetti l'header prende lo sfondo, in cima lo lascia @mobile", async ({
+  page,
+}) => {
+  await start(page);
+  const html = page.locator("html");
+  await expect(html).not.toHaveClass(/is-header-solid/);
+  await scrollWorks(page, "end");
+  await expect(html).toHaveClass(/is-header-solid/);
+  await expect(page.locator(".Header__Inner")).toHaveCSS("padding-top", "8px");
+  await scrollWorks(page, "top");
+  await expect(html).not.toHaveClass(/is-header-solid/);
 });
 
 test("il bordino sta tra i progetti, non sopra al primo", async ({ page }) => {

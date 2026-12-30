@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createPlanter } from "./ciao/planter";
 import { canvasOf, painted, paintHeap } from "./ciao/watercolor";
 import { CLR, type PortalPlace } from "./config";
-import { box, breathe } from "./kit";
+import { box, breathe, pace } from "./kit";
 import { createRoom, type RoomSpec } from "./Room";
 import {
   archShelf,
@@ -156,6 +156,7 @@ export function createRoomStudio(
         -win.h / 2 - 0.06,
         0.28,
       ]);
+      await pace();
       const walls = painted(shell.geometry());
       walls.castShadow = false;
       add(walls);
@@ -169,11 +170,12 @@ export function createRoomStudio(
       for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0.9, 0.43);
       add(view);
 
+      await pace();
       const heap = paintHeap();
       const { object } = heap;
       const shelves = plan.bookcase;
-      bookcase(object([shelves.x, 0, WALL + 0.62]), shelves.w, shelves.h);
-      bookcase(
+      await bookcase(object([shelves.x, 0, WALL + 0.62]), shelves.w, shelves.h);
+      await bookcase(
         object(
           [plan.left + 0.62, 0, WALL + 1.12 + shelves.side / 2],
           Math.PI / 2,
@@ -191,8 +193,11 @@ export function createRoomStudio(
         t > 0.5
           ? new THREE.Color(CLR.lilac).lerp(SKY, t * 2 - 1)
           : new THREE.Color(CLR.pink).lerp(LILAC, t * 2);
+      await pace();
       laptop(object([dx - 0.78 * size, DESK_H, dz + 0.1], 0.18, size), screen);
+      await pace();
       monitor(object([dx + 1.2 * size, DESK_H, dz - 0.3], -0.14, size), screen);
+      await pace();
       keyboard(object([dx + 1.1 * size, DESK_H, dz + 0.5], -0.08, size));
       thing(
         "computer",
@@ -209,11 +214,16 @@ export function createRoomStudio(
           facing * 0.4,
           size,
         );
+      await pace();
       rings(on(-0.76, 0.85));
+      await pace();
       candle(on(-0.42, 0.42));
+      await pace();
       boxes(on(-0.12, 0.72));
+      await pace();
       const pet = paintHeap();
       penguin(pet.object([0, 0, 0], facing * 0.4, 0.88));
+      await pace();
       const pat = createPet(painted(pet.geometry()), onUpdate);
       pat.body.position.set(
         plan.right - 0.95,
@@ -224,6 +234,7 @@ export function createRoomStudio(
       const { x: px, y: py, z: pz } = pat.body.position;
       thing("pinguino", [0.9, 1.25, 0.9], [px, py + 0.6, pz], pat.on, pat.off);
 
+      await pace();
       const { arch } = plan;
       const ax = plan.right - 0.52;
       archShelf(object([ax, arch.y, mz], facing), arch.w, 1.75);
@@ -234,12 +245,13 @@ export function createRoomStudio(
       ];
       const vine = potAt(-0.42);
       clayPot(object(vine, facing, 1.1));
+      await pace();
       const plant = createPlanter(add, onUpdate);
       thing(
         "pianta",
         [1.3, 2.6, 1.4],
         [vine[0] - 0.1, vine[1] - 0.1, vine[2]],
-        plant(
+        await plant(
           vine,
           1.1,
           facing * 0.6,
@@ -247,10 +259,12 @@ export function createRoomStudio(
           0.5,
         ),
       );
+      await pace();
       const small = object(potAt(0.4), facing * 0.4, 0.62);
       clayPot(small);
       cactus(small);
 
+      await pace();
       const r = portrait ? 0.72 : 0.68;
       const cable = paintHeap();
       lampCable(cable.object(plan.lamp), r, plan.high - plan.lamp[1]);
@@ -266,8 +280,10 @@ export function createRoomStudio(
       detail(...lamp, light.halo);
       const wideR = r * 2 + 0.2;
       thing("lampada", [wideR, wideR, wideR], plan.lamp, light.on, light.off);
+      await pace();
       const { chair: sit } = plan;
       chair(object([sit.x, 0, sit.z], sit.yaw));
+      await pace();
       add(painted(heap.geometry()));
     },
   );

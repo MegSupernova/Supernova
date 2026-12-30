@@ -2,7 +2,6 @@
 import { to } from "../../scripts/paths";
 import "./WorkBand.scss";
 import { Image } from "astro:assets";
-import ComingSoonPoster from "../ComingSoonPoster/ComingSoonPoster.astro";
 import type { WorkBandProps } from "./WorkBand.ts";
 
 export interface Props extends WorkBandProps {}
@@ -19,6 +18,6 @@ const { work, number, next = false } = Astro.props;
     </span>
   </span>
   <span class="WorkBand__Frame" data-band-frame>
-    {!work.image ? <ComingSoonPoster /> : <Image class="WorkBand__Image" src={work.image} alt="" widths={[800, 1600, 2400]} sizes="(width < 768px) 100vw, 60vw" loading="lazy" />}
+    <Image class="WorkBand__Image" src={work.image} alt="" widths={[800, 1600, 2400]} sizes="(width < 768px) 100vw, 60vw" loading="lazy" />
   </span>
 </a>

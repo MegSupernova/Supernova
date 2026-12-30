@@ -200,10 +200,15 @@ export function paintHeap() {
       const colors = new Float32Array(pos.count * 3);
       const c = new THREE.Color();
       const v = new THREE.Vector3();
+      let last: unknown = null;
       if (typeof color === "string") c.set(color).convertLinearToSRGB();
       for (let i = 0; i < pos.count; i++) {
-        if (typeof color !== "string")
-          c.set(color(v.fromBufferAttribute(pos, i))).convertLinearToSRGB();
+        if (typeof color !== "string") {
+          const tone = color(v.fromBufferAttribute(pos, i));
+          if (typeof tone !== "string") c.copy(tone).convertLinearToSRGB();
+          else if (tone !== last) c.set(tone).convertLinearToSRGB();
+          last = tone;
+        }
         c.toArray(colors, i * 3);
       }
       for (const name of Object.keys(g.attributes))

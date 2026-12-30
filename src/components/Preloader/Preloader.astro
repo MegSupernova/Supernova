@@ -43,7 +43,10 @@ const dev = import.meta.env.DEV;
   <div class="Preloader__Half Preloader__Half--Bottom" data-preloader-half></div>
 
   <div class="Preloader__Stage">
-    <span class="Preloader__Count" aria-hidden="true" data-preloader-count>0</span>
+    <span class="Preloader__Count" aria-hidden="true" data-preloader-count>
+      {/* i numeri in colonna: scorrono come la linea, senza passare dal thread principale */}
+      <span class="Preloader__Digits" data-preloader-digits>{Array.from({ length: 101 }, (_, n) => n).join("\n")}</span>
+    </span>
     <div class="Preloader__Track" data-preloader-track>
       <div class="Preloader__Line" data-preloader-line></div>
       <div class="Preloader__Pupo" data-preloader-pupo data-state="ciao">

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { blob, slab } from "../ciao/furniture";
 import type { Put } from "../ciao/watercolor";
 import { random } from "../config";
-import { box, cylinder, lathe, tube } from "../kit";
+import { box, cylinder, lathe, pace, tube } from "../kit";
 
 type V3 = [number, number, number];
 const PI = Math.PI;
@@ -175,7 +175,7 @@ const pair =
     );
   };
 
-export function bookcase(put: Put, w: number, h: number, from = 0) {
+export async function bookcase(put: Put, w: number, h: number, from = 0) {
   const depth = 0.95;
   const rows = 6;
   const t = 0.13;
@@ -205,7 +205,8 @@ export function bookcase(put: Put, w: number, h: number, from = 0) {
   ];
   const wide = w / 2 - t * 1.2;
   const k = Math.min(1, wide / 1.15);
-  cells.forEach((_, i) => {
+  for (let i = 0; i < cells.length; i++) {
+    await pace();
     const thing = cells[(i + from) % cells.length];
     const x = ((i % 2) - 0.5) * (w / 2 - t / 4);
     const y = t + Math.floor(i / 2) * step;
@@ -218,7 +219,7 @@ export function bookcase(put: Put, w: number, h: number, from = 0) {
         typeof s === "number" ? s * k : [s[0] * k, s[1] * k, s[2] * k],
       ),
     );
-  });
+  }
 }
 
 export function desk(put: Put, w: number, h: number) {

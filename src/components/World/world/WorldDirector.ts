@@ -7,6 +7,7 @@ import type { FallState } from "../../Pupo/Pupo.fall";
 import type { PupoDirector, PupoPose, PupoStage } from "../../Pupo/Pupo.scene";
 import { createWorks } from "../../Works/Works.client";
 import { createBackButton, type Side } from "./backButton";
+import { createBloom } from "./bloom";
 import { createCameraController } from "./CameraController";
 import { createCharacterController } from "./CharacterController";
 import { createThings } from "./ciao/things";
@@ -21,7 +22,7 @@ import {
 import { createSunglasses } from "./contact/lounge";
 import { createEnvironment, type Environment } from "./EnvironmentManager";
 import { createKeyPad } from "./KeyPad";
-import { breathe, disposeTree } from "./kit";
+import { breathe, disposeTree, pace } from "./kit";
 import { paintBackdrop } from "./PaintedBackdrop";
 import { paintGates, paintMeadow, paintTrees } from "./PaintedPlants";
 import { AFTER, BEFORE, createPortalNavigation } from "./PortalNavigation";
@@ -31,6 +32,7 @@ import { CIAO, createRoomCiao } from "./RoomCiao";
 import { CONTACTS, createRoomContacts } from "./RoomContacts";
 import { createRoomStudio, STUDIO } from "./RoomStudio";
 import { createScrollDoor, type ScrollPlace, SLACK } from "./ScrollDoor";
+import { createSlideFrame } from "./slideFrame";
 import { photograph } from "./studio/outlook";
 import { WorldPath } from "./WorldPath";
 
@@ -39,10 +41,22 @@ const GROW = 2.3;
 
 type Rooms = Record<Destination, Room>;
 
+/** Occhiali e tasti si fanno prima, a pezzi: insieme alla regia erano un blocco solo */
+export async function prepareProps(stage: PupoStage, ui: HTMLElement) {
+  await pace();
+  const shades = createSunglasses(stage.model.eyes);
+  await pace();
+  const pads = ui.querySelector<HTMLElement>("[data-world-keys]");
+  const keyPad = pads ? createKeyPad(pads) : null;
+  await pace();
+  return { shades, keyPad };
+}
+
 export function createWorldDirector(
   stage: PupoStage,
   layer: HTMLElement,
   ui: HTMLElement,
+  { shades, keyPad }: Awaited<ReturnType<typeof prepareProps>>,
 ): PupoDirector & {
   meadow: Promise<void>;
   openPortals: () => Promise<void>;
@@ -70,6 +84,34 @@ export function createWorldDirector(
   let wantPortals = false;
   let building = 0;
   let raising = 0;
+
+  /** Gli shader un oggetto alla volta: compilarli tutti insieme bloccava la pagina */
+  const prepare = async (
+    root: THREE.Object3D,
+    lit: THREE.Scene,
+    jobs: (Promise<unknown> | undefined)[],
+  ) => {
+    const parts: THREE.Object3D[] = [];
+    root.traverse((o) => {
+      if (o instanceof THREE.Mesh) parts.push(o);
+    });
+    for (const part of parts) {
+      await pace();
+      jobs.push(renderer.compileAsync(part, camera, lit).catch(() => {}));
+      // al primo disegno three.js le misura tutte insieme
+      if (part instanceof THREE.InstancedMesh) part.computeBoundingSphere();
+      else if (part instanceof THREE.Mesh)
+        part.geometry.computeBoundingSphere();
+    }
+  };
+  /** Il primo uso di uno shader interroga la scheda grafica: meglio qui, uno per volta */
+  const wake = async () => {
+    for (const program of [...(renderer.info.programs ?? [])]) {
+      await pace();
+      program.getUniforms();
+      program.getAttributes();
+    }
+  };
 
   const makeGround = async (next: WorldLayout) => {
     const { portrait } = next;
@@ -143,13 +185,12 @@ export function createWorldDirector(
       if (stale()) return drop();
       list[d] = await make[d]();
     }
-    await Promise.all([
-      renderer.compileAsync(made.group, camera, scene).catch(() => {}),
-      ...DESTINATIONS.map((d) =>
-        renderer.compileAsync(list[d].scene, camera).catch(() => {}),
-      ),
-      keyPad?.compile(renderer).catch(() => {}),
-    ]);
+    const jobs = [keyPad?.compile(renderer).catch(() => {})];
+    await prepare(made.group, scene, jobs);
+    for (const d of DESTINATIONS)
+      await prepare(list[d].scene, list[d].scene, jobs);
+    await Promise.all(jobs);
+    await wake();
     relight(list); // il contesto può essersi perso e ritrovato durante la costruzione
     return stale() ? drop() : { portals: made, rooms: list, drop };
   };
@@ -166,10 +207,11 @@ export function createWorldDirector(
     ({ specs, paths, env } = ground);
     world.add(env.group);
     scene.add(world);
-    world.visible = true;
-    const job = renderer.compileAsync(scene, camera).catch(() => {});
     world.visible = active;
-    await job;
+    const jobs: Promise<unknown>[] = [];
+    await prepare(world, scene, jobs);
+    await Promise.all(jobs);
+    await wake();
     if (id !== building) return;
     world.visible = true;
     renderer.render(scene, camera);
@@ -413,6 +455,8 @@ export function createWorldDirector(
       confirm("lavori");
       return true;
     }
+    // solo nella prova: di là c'è chi ascolta
+    if (at === "meadow") window.dispatchEvent(new CustomEvent("pupo:lift"));
     if (works.open && works.step(down)) return true;
     if (at === "under" && !down) {
       goUnder(false);
@@ -442,6 +486,37 @@ export function createWorldDirector(
     strict: still,
   });
 
+  interface Slide {
+    /** tempo e strada fatti, da 0 a 1 */
+    t: number;
+    k: number;
+    time: number;
+    /** da dove arriva la stanza nuova: 1 dal basso, -1 dall'alto */
+    from: number;
+    room: boolean;
+    shot: boolean;
+    panels: { el: HTMLElement; a: number; b: number }[];
+    end: () => void;
+  }
+  let slide: Slide | null = null;
+  const frame = createSlideFrame(renderer);
+  // tela e pannelli si spostano nello stesso fotogramma: un fotogramma lento non li fa saltare
+  const moveSlide = (dt: number) => {
+    if (!slide) return;
+    slide.t = Math.min(1, slide.t + (dt * 1000) / slide.time);
+    slide.k = easeInOut(slide.t);
+    for (const { el, a, b } of slide.panels)
+      el.style.translate = `0 ${((a + (b - a) * slide.k) * view).toFixed(1)}px`;
+    stage.invalidate();
+    if (slide.t === 1) endSlide();
+  };
+  const endSlide = () => {
+    const done = slide;
+    slide = null;
+    frame.release();
+    done?.end();
+  };
+
   async function slideTo(
     d: Destination,
     last?: { under: boolean },
@@ -467,52 +542,44 @@ export function createWorldDirector(
       });
       return;
     }
-    const gone: HTMLElement[] = [];
-    let shot: HTMLCanvasElement | null = null;
     const leaving = lower();
     const coming = last?.under ? BELOW[d] : undefined;
-    if (leaving) gone.push(leaving.panel);
-    else {
+    if (!leaving) {
       render();
-      shot = document.createElement("canvas");
-      shot.width = canvas.width;
-      shot.height = canvas.height;
-      shot.getContext("2d")?.drawImage(canvas, 0, 0);
-      shot.style.height = canvas.style.height;
-      shot.style.pointerEvents = "none";
-      layer.append(shot);
-      gone.push(shot);
+      frame.take();
     }
-    const root = layer.parentElement;
-    root?.classList.add("is-sliding");
+    root.classList.add("is-sliding");
+    // sotto casa e i progetti spostano la tela fuori: finché si scorre, resta ferma qui
+    canvas.style.translate = "none";
     const change = nav.slide(d);
-    if (change.panel) gone.push(change.panel);
     leaving?.release();
-    if (last) hero.place(d);
-    else hero.land(d, quick ? 0.15 : undefined);
+    hero.place(d);
     cam.snap(1);
     coming?.show();
-    stage.invalidate();
     const from = last ? -1 : 1;
-    const move = (el: HTMLElement, a: number, b: number) =>
-      el.animate(
-        [{ translate: `0 ${a * H}px` }, { translate: `0 ${b * H}px` }],
-        {
-          duration: quick ? SLIDE_QUICK : SLIDE,
-          easing: "cubic-bezier(0.65, 0, 0.2, 1)",
-          fill: "both",
-        },
-      );
-    const moves = [
-      move(coming?.panel ?? canvas, from, 0),
-      ...gone.map((el) => move(el, 0, -from)),
-    ];
-    await Promise.allSettled(moves.map((m) => m.finished));
+    const panels: Slide["panels"] = [];
+    for (const el of [leaving?.panel, change.panel])
+      if (el) panels.push({ el, a: 0, b: -from });
+    if (coming) panels.push({ el: coming.panel, a: from, b: 0 });
+    await new Promise<void>((end) => {
+      slide = {
+        t: 0,
+        k: 0,
+        time: quick ? SLIDE_QUICK : SLIDE,
+        from,
+        room: !coming,
+        shot: !leaving,
+        panels,
+        end,
+      };
+      moveSlide(0);
+    });
     if (!dead) for (const b of [under, works]) if (b !== coming) b.reset();
-    for (const m of moves) m.cancel();
-    shot?.remove();
-    root?.classList.remove("is-sliding");
+    for (const { el } of panels) el.style.translate = "";
+    canvas.style.translate = "";
+    root.classList.remove("is-sliding");
     sliding = false;
+    if (dead) return;
     if (hero.dest === d && !closing) {
       change.done();
       arrived(d, from, quick);
@@ -577,9 +644,6 @@ export function createWorldDirector(
       }),
     );
   }
-
-  const pads = ui.querySelector<HTMLElement>("[data-world-keys]");
-  const keyPad = pads ? createKeyPad(pads) : null;
 
   let locked = false;
   const lock = () => {
@@ -674,11 +738,11 @@ export function createWorldDirector(
   }
 
   let jump: Destination | null = null;
-  let falling = false;
+  let swift = false;
   let deeper = false;
-  function jumpTo(d: Destination, fall: boolean, below = false) {
+  function jumpTo(d: Destination, quick: boolean, below = false) {
     jump = d;
-    falling = fall;
+    swift = quick;
     deeper = below;
     window.dispatchEvent(
       new CustomEvent("pupo:drop", { detail: { now: true } }),
@@ -693,11 +757,10 @@ export function createWorldDirector(
     leftFrom = d;
     lock();
     nav.enter(d);
-    if (falling && !still()) hero.land(d, 0.2);
-    else hero.place(d);
+    hero.place(d);
     cam.snap(1);
     if (deeper) BELOW[d]?.show(false);
-    arrived(d, 1, falling);
+    arrived(d, 1, swift);
     unveil();
   };
 
@@ -711,13 +774,19 @@ export function createWorldDirector(
   let view = 1;
 
   let seenW = 0;
+  const root = layer.parentElement as HTMLElement;
+  const land = layer.closest<HTMLElement>(".Landing");
   const resize = () => {
+    // sul telefono, quando il browser nasconde le barre, lo schermo è più alto della sezione:
+    // il mondo si allunga verso l'alto, o in cima resta scoperta una striscia
+    const over = Math.max(0, window.innerHeight - (land?.clientHeight ?? 0));
+    root.style.setProperty("--world-lift", `${land ? over : 0}px`);
     W = Math.max(1, layer.clientWidth);
     H = Math.max(1, layer.clientHeight);
     view = Math.max(H, window.innerHeight, seenW === W ? view : 0);
     seenW = W;
     canvas.style.height = `${view}px`;
-    layer.parentElement?.style.setProperty("--world-h", `${H}px`);
+    root.style.setProperty("--world-h", `${view}px`);
     renderer.setSize(W, view, false);
     const off = locked && land ? land.getBoundingClientRect().top : 0;
     if (Math.abs(off) > 0.5) window.scrollTo(0, window.scrollY + off);
@@ -731,7 +800,6 @@ export function createWorldDirector(
     resize();
     world.visible = true;
   };
-  const land = layer.closest<HTMLElement>(".Landing");
   let skyWas = "";
   const setSky = (k: number) => {
     const now = k.toFixed(2);
@@ -745,8 +813,9 @@ export function createWorldDirector(
     things.close();
     trail = [];
     under.reset();
+    endSlide();
     setSky(0);
-    setAmbience(0);
+    setAmbience(1);
     active = false;
     touched = false;
     intro = grown = 0;
@@ -790,7 +859,6 @@ export function createWorldDirector(
     c.updateProjectionMatrix();
   };
 
-  const shades = createSunglasses(stage.model.eyes);
   stage.model.head.add(shades.group);
   const pupoMats = new Set<THREE.Material>(shades.materials);
   for (const m of stage.model.meshes)
@@ -824,9 +892,16 @@ export function createWorldDirector(
     if (!active || !portals || away() || intro < 0.75 || keep < 0.9)
       return null;
     if (!throwRay(e)) return null;
-    for (const d of DESTINATIONS)
-      if (ray.intersectObjects(portals.portals[d].hit, false).length) return d;
-    return null;
+    // le sagome si coprono (il ponte sta dietro alle altre due): vale la più vicina
+    let nearest = Number.POSITIVE_INFINITY;
+    let found: Destination | null = null;
+    for (const d of DESTINATIONS) {
+      const [hit] = ray.intersectObjects(portals.portals[d].hit, false);
+      if (!hit || hit.distance >= nearest) continue;
+      nearest = hit.distance;
+      found = d;
+    }
+    return found;
   };
   const pupoCenter = new THREE.Vector3();
   let touching: string | null = null;
@@ -904,6 +979,7 @@ export function createWorldDirector(
   const lens: Lens = { f: 1, x: 0, y: 0 };
   const air: Lens = { f: 1, x: 0, y: 0 };
   let split = false;
+  let entering = 1;
   let gap = 0;
   const aim = ({ f, x, y }: Lens) => {
     const full = 2 * f * TAN;
@@ -982,6 +1058,7 @@ export function createWorldDirector(
       return null;
     }
     if (!active) enter();
+    moveSlide(dt);
     const landed = fall.phase === "LANDED" || fall.phase === "SETTLING";
     if (landed || fall.phase === "IMPACT" || fall.phase === "COMPRESSION")
       touched = true;
@@ -1000,16 +1077,22 @@ export function createWorldDirector(
       left(null);
       unlock();
     }
+    entering = fall.enter ?? 1;
+    hero.approach = still()
+      ? 0
+      : ROLL_IN * (1 - easeInOut(Math.min(1, entering * 1.15)));
     if (!ready || !landed) intro = 0;
+    else if (fall.enter !== undefined) intro = fall.enter;
     else intro = still() ? 1 : Math.min(1, intro + dt / INTRO);
     if (jump && ready && landed && keep > 0.9) openJump();
     const t = intro * INTRO;
     if (!ready) grown = 0;
+    else if (fall.enter !== undefined)
+      grown = Math.min(1, Math.max(0, (fall.enter - 0.12) / 0.7));
     else grown = still() || !touched ? 1 : Math.min(1, grown + dt / GROW);
     const pull = still() ? 1 : easeInOut(Math.min(1, t / 2.6)) * keep;
     setSky(pull);
-    const near = touched ? keep : 0;
-    setAmbience(near * (1 - 0.6 * cam.inRoom));
+    setAmbience(1 - 0.6 * cam.inRoom);
     if (!still() && (intro < 1 || hero.dest)) stage.invalidate();
 
     const open = intro > 0.75 && keep > 0.9;
@@ -1163,8 +1246,33 @@ export function createWorldDirector(
     world.visible = true;
   };
 
+  const bloom = createBloom(renderer);
+  const renderBloom = () => {
+    const { contact } = stage;
+    contact.visible = body.visible = false;
+    ghost.visible = true;
+    ghost.position.y = floorY + 1;
+    renderer.render(scene, camera);
+    if (rooms)
+      for (const d of DESTINATIONS) renderer.render(rooms[d].scene, camera);
+    ghost.visible = false;
+    corner.set(0, floorY, 0).project(camera);
+    bloom.draw(
+      entering / BLOOM,
+      (corner.x * 0.5 + 0.5) * W,
+      (0.5 - corner.y * 0.5) * view,
+      W,
+      view,
+    );
+    renderer.clearDepth();
+    body.visible = true;
+    world.visible = false;
+    renderer.render(scene, camera);
+    world.visible = true;
+  };
+
   const render = () => {
-    if (under.covers || works.covers) return;
+    if (!slide && (under.covers || works.covers)) return;
     renderer.info.reset();
     const d = hero.dest;
     const path = d ? paths[d] : null;
@@ -1179,7 +1287,15 @@ export function createWorldDirector(
       gl.setClear(STENCIL[inside]);
       renderer.clear();
       gl.setClear(0);
-      renderer.render(room.scene, camera);
+      const at = (y: number) =>
+        renderer.setViewport(0, Math.round(-y * view), W, view);
+      if (slide) at(slide.from * (1 - slide.k));
+      if (!slide || slide.room) renderer.render(room.scene, camera);
+      if (slide?.shot) {
+        at(-slide.from * slide.k);
+        frame.draw();
+      }
+      if (slide) at(0);
       return;
     }
     renderer.setClearColor(0x000000, 0);
@@ -1187,6 +1303,12 @@ export function createWorldDirector(
     renderer.clear();
     if (split) {
       renderInAir();
+      return;
+    }
+    if (entering < BLOOM) {
+      scene.add(body);
+      setPupoStencil(0);
+      renderBloom();
       return;
     }
     const beyond = path ? hero.s - path.door : -9;
@@ -1220,6 +1342,9 @@ export function createWorldDirector(
     },
     get active() {
       return active;
+    },
+    get busy() {
+      return !!slide || hero.busy || (active && intro < 1);
     },
     go: confirm,
     goStraight,
@@ -1266,6 +1391,8 @@ export function createWorldDirector(
       if (planted) teardown();
       shades.group.removeFromParent();
       disposeTree(shades.group);
+      frame.dispose();
+      bloom.dispose();
       ghost.removeFromParent();
       disposeTree(ghost);
       nav.dispose();
@@ -1285,6 +1412,9 @@ export function createWorldDirector(
   };
 }
 
+/** Prova senza caduta: un giro intero, e la parte di entrata in cui il prato si allarga */
+const ROLL_IN = 2 * Math.PI;
+const BLOOM = 0.62;
 const SLIDE = 1200;
 const SLIDE_QUICK = 700;
 const VEIL_OUT = 200;

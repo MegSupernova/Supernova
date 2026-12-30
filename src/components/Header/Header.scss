@@ -11,6 +11,7 @@
   }
 
   &__Inner {
+    position: relative;
     display: grid;
     grid-template-columns: auto 1fr auto;
     grid-template-areas: "brand nav sound";
@@ -28,6 +29,40 @@
       grid-template-areas: "sound brand nav";
       gap: 1.5rem;
       padding-block: 1.5rem;
+    }
+
+    transition: padding-block 0.45s var(--ease-out);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: var(--clr-bg);
+      opacity: 0;
+      translate: 0 -100%;
+      transition:
+        translate 0.45s var(--ease-out),
+        opacity 0.3s ease;
+      pointer-events: none;
+    }
+
+    :root.is-header-solid & {
+      padding-block: 0.5rem;
+
+      &::before {
+        opacity: 1;
+        translate: 0 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+
+      &::before {
+        translate: 0 0;
+        transition: opacity 0.3s ease;
+      }
     }
 
     > * {
@@ -53,6 +88,8 @@
     }
 
     .Toggle__Label {
+      display: inline-flex;
+      gap: 0.3em;
       position: absolute;
       left: calc(100% + 0.5rem);
       padding: 0.35rem 0.75rem;
@@ -64,8 +101,15 @@
       pointer-events: none;
     }
 
-    &:focus-visible .Toggle__Label {
+    &:focus-visible .Toggle__Label,
+    &.is-told .Toggle__Label {
       opacity: 1;
+    }
+
+    // col dito non c'è il passaggio del mouse: la scritta esce al tocco e poi se ne va
+    &.is-told .Toggle__Name,
+    &.is-told .Toggle__States {
+      translate: 0 0;
     }
 
     @media (hover: hover) and (pointer: fine) {

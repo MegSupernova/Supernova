@@ -18,13 +18,9 @@
     }
   }
 
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    height: 5rem;
-    background: linear-gradient(var(--clr-bg) 55%, transparent);
-    pointer-events: none;
+  // un testo corto si ferma in mezzo allo schermo prima del progetto dopo
+  &__Sheet--Page {
+    scroll-snap-type: y proximity;
   }
 
   &__Intro {

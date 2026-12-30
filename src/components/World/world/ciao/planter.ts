@@ -11,15 +11,15 @@ export function createPlanter(
   onUpdate(() => {
     for (const move of moving) move();
   });
-  return (
+  return async (
     at: [number, number, number],
     scale: number,
     turn: number,
-    shape: (put: Put) => void,
+    shape: (put: Put) => void | Promise<void>,
     root = 0,
   ) => {
     const heap = paintHeap();
-    shape(heap.object(at, turn, scale));
+    await shape(heap.object(at, turn, scale));
     const sway: Sway = {
       root: new THREE.Vector3(at[0], at[1] + root, at[2]),
       bend: { value: new THREE.Vector2() },

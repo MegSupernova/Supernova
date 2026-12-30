@@ -11,7 +11,7 @@ export const getStaticPaths = () =>
 const { work } = Astro.props as { work: Work };
 ---
 
-<Layout title={`${work.title} - Meg Supernova`} description={work.intro} noindex={work.soon}>
+<Layout title={`${work.title} - Meg Supernova`} description={work.intro ?? work.text[0]} noindex={work.soon}>
   <WorkPage work={work} level={1} />
   <div class="PortfolioBack">
     <Button label="Torna al portfolio" variant="Lilac" back href={to("/?vai=portfolio")} />

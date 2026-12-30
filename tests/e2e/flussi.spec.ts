@@ -419,6 +419,135 @@ test("privacy e cookie policy stanno in fondo ai contatti @mobile", async ({
   await legal.scrollIntoViewIfNeeded();
   await expect(legal).toHaveText(/Privacy Policy\s*Cookie Policy/);
   await expect(legal).toBeInViewport({ ratio: 1 });
+  await legal.getByRole("link", { name: "Privacy Policy" }).click();
+  await expect(page).toHaveURL(/\/privacy-policy\/$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Privacy Policy",
+  );
+  await expect(page.locator("footer").getByRole("link")).toBeVisible();
+});
+
+test("il mare si sente già dalla hero", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.addEventListener("sound:playing", (e) => {
+      document.documentElement.dataset.musica = String(
+        (e as CustomEvent<{ playing: boolean }>).detail.playing,
+      );
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Entra con l'audio" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-musica", "true");
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("dal telefono la scritta del motion esce al tocco e poi se ne va @mobile", async ({
+  page,
+}) => {
+  await enter(page);
+  const button = page.locator(".MotionToggle");
+  const label = button.locator(".Toggle__Label");
+  await button.click();
+  await page.mouse.move(200, 200);
+  await expect(label).toHaveCSS("opacity", "1");
+  await expect(label).toContainText(/off/i);
+  await button.evaluate((e: HTMLElement) => e.blur());
+  await expect(label).toHaveCSS("opacity", "0", { timeout: 6000 });
+});
+
+test("sul prato la porta dei contatti risponde anche dove il ponte le sta dietro @mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 393, height: 659 });
+  await enter(page);
+  await toMeadow(page);
+  const doorAt = (x: number, y: number) =>
+    page.evaluate(
+      ([clientX, clientY]) => {
+        document.querySelector(".World__Layer canvas")?.dispatchEvent(
+          new PointerEvent("pointermove", {
+            clientX,
+            clientY,
+            pointerType: "mouse",
+            bubbles: true,
+          }),
+        );
+        return document.querySelector<HTMLElement>(".World__Door.is-selected")
+          ?.dataset.worldGo;
+      },
+      [x, y],
+    );
+  // l'angolo in alto a sinistra della porta: dietro c'è la sagoma del ponte
+  expect(await doorAt(275, 310)).toBe("contatti");
+  expect(await doorAt(196, 290)).toBe("lavori");
+  expect(await doorAt(60, 330)).toBe("ciao");
+});
+
+test("col telefono che allunga lo schermo i pannelli lo coprono fino in cima @mobile", async ({
+  page,
+}) => {
+  await enter(page, "/?vai=portfolio");
+  await listOpen(page);
+  // il browser nasconde le barre: lo schermo cresce, la sezione resta com'era
+  await page.addStyleTag({
+    content: ".Landing { min-height: calc(100svh - 80px) !important; }",
+  });
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("resize"));
+    window.scrollTo(0, document.body.scrollHeight);
+  });
+  await expect
+    .poll(async () =>
+      Math.abs((await page.locator("[data-works]").boundingBox())?.y ?? 999),
+    )
+    .toBeLessThan(1);
+});
+
+test("arrivando dall'alto il pupo è già seduto: niente caduta", async ({
+  page,
+}) => {
+  await enter(page, "/?vai=contatti");
+  await inside(page, "contatti");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".is-sliding")).toHaveCount(1);
+  await page.waitForTimeout(100);
+  const now = await world(page);
+  expect([now?.dest, now?.mode]).toEqual(["ciao", "inside"]);
+});
+
+test("la linea del preloader non si ferma e non torna indietro @mobile", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const seen: [number, number][] = [];
+    Object.assign(window, { seen });
+    const look = () => {
+      const line = document.querySelector<HTMLElement>("[data-preloader-line]");
+      const digits = document.querySelector("[data-preloader-digits]");
+      if (line && digits && !line.closest(".is-leaving"))
+        seen.push([
+          line.getBoundingClientRect().width / line.offsetWidth,
+          -new DOMMatrix(getComputedStyle(digits).transform).f /
+            Number.parseFloat(getComputedStyle(digits).fontSize),
+        ]);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto("/");
+  await expect(
+    page.getByRole("button", { name: "Entra senza audio" }),
+  ).toBeVisible({ timeout: 60_000 });
+  const seen = await page.evaluate(
+    () => (window as unknown as { seen: [number, number][] }).seen,
+  );
+  expect(seen.length).toBeGreaterThan(10);
+  for (const [i, [line, count]] of seen.entries()) {
+    if (i) expect(line).toBeGreaterThanOrEqual(seen[i - 1][0] - 0.001);
+    // il numero dice quello che si vede
+    expect(Math.abs(line * 100 - count)).toBeLessThan(1.6);
+  }
+  expect(seen.at(-1)?.[1]).toBeCloseTo(100, 0);
 });
 
 test("contatti: il titolo sta tutto nello schermo", async ({ page }) => {

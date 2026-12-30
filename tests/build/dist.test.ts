@@ -39,6 +39,13 @@ describe("pagine", () => {
     expect(read("sitemap-0.xml")).not.toContain("design-system");
     expect(read("index.html")).not.toContain("noindex");
   });
+  it.each(["privacy-policy", "cookie-policy", "prova-entrata"])(
+    "/%s/ c'è, ma per ora fuori dai motori di ricerca",
+    (page) => {
+      expect(read(`${page}/index.html`)).toContain("noindex");
+      expect(read("sitemap-0.xml")).not.toContain(page);
+    },
+  );
 });
 
 describe("progetti", () => {

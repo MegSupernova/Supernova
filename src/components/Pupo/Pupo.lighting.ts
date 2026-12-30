@@ -1,14 +1,30 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-export function createLighting(
+/** Il primo shader aspetta che la scheda grafica si svegli: compilati prima, si aspettano senza
+ *  bloccare la pagina. Le condizioni sono quelle in cui li disegnerà `PMREMGenerator`. */
+async function compileRoom(renderer: THREE.WebGLRenderer, room: THREE.Scene) {
+  const target = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType,
+    colorSpace: THREE.LinearSRGBColorSpace,
+  });
+  const { toneMapping } = renderer;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.setRenderTarget(target);
+  const job = renderer.compileAsync(room, new THREE.PerspectiveCamera());
+  renderer.setRenderTarget(null);
+  renderer.toneMapping = toneMapping;
+  await job.catch(() => {});
+  target.dispose();
+}
+
+export async function createLighting(
   renderer: THREE.WebGLRenderer,
   scene: THREE.Scene,
   lowPower: boolean,
 ) {
   let envRT: THREE.WebGLRenderTarget | null = null;
-  const bake = () => {
-    const room = new RoomEnvironment();
+  const bake = (room = new RoomEnvironment()) => {
     const pmrem = new THREE.PMREMGenerator(renderer);
     envRT?.dispose();
     envRT = pmrem.fromScene(room, 0.04);
@@ -16,7 +32,9 @@ export function createLighting(
     pmrem.dispose();
     room.dispose();
   };
-  bake();
+  const first = new RoomEnvironment();
+  await compileRoom(renderer, first);
+  bake(first);
   scene.environmentIntensity = 0.4;
 
   const key = new THREE.DirectionalLight("#fff1e4", 2.4);
@@ -43,7 +61,7 @@ export function createLighting(
     fill,
     rim,
     rimLow,
-    bake,
+    bake: () => bake(),
     dispose: () => envRT?.dispose(),
   };
 }

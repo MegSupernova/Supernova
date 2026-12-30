@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { random } from "../config";
-import { box, cylinder, extrude, lathe, tube } from "../kit";
+import { box, cylinder, extrude, lathe, pace, tube } from "../kit";
 import type { Put } from "./watercolor";
 
 type V3 = [number, number, number];
@@ -25,12 +25,13 @@ export function blob(
 
 export const SOFA_SEAT = 1.08;
 
-export function sofa(put: Put) {
+export async function sofa(put: Put) {
   const blues = ["#7199ea", "#6590e4", "#7da5ee"];
   let i = 0;
   const puff = (at: V3, r: number, s: V3) =>
     put(ball(r, 40, 28), blues[i++ % 3], at, [0, i, 0], s);
   for (const x of [-0.98, 0, 0.98]) {
+    await pace();
     const mid = x === 0;
     puff([x, 0.6, 0.98], 0.7, [1.02, 0.94, 1.12]);
     puff([x * 1.04, mid ? 0.56 : 0.82, -0.12], 0.72, [1.02, 0.9, 1.08]);
@@ -138,7 +139,7 @@ export function camera(put: Put) {
   );
 }
 
-export function shelf(put: Put, w: number, seed: number) {
+export async function shelf(put: Put, w: number, seed: number) {
   const rnd = random(seed);
   const covers = [
     "#2f6fe0",
@@ -163,6 +164,7 @@ export function shelf(put: Put, w: number, seed: number) {
   };
   const upright = w / 2 - 1.05;
   while (x < upright) {
+    await pace();
     const t = 0.13 + rnd() * 0.13;
     const h = 0.72 + rnd() * 0.34;
     const d = 0.5 + rnd() * 0.12;
@@ -288,7 +290,7 @@ function petal() {
   return g;
 }
 
-export function tulips(
+export async function tulips(
   put: Put,
   tones: [string, string, string] = ["#ff8a3d", "#f9702a", "#ffa04d"],
 ) {
@@ -304,6 +306,7 @@ export function tulips(
     [0.26, 0.62, 0.42],
   ];
   for (const [i, [x, y, z]] of heads.entries()) {
+    await pace();
     put(
       tube(
         [

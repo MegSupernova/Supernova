@@ -2,6 +2,7 @@ import type * as THREE from "three";
 import type { PortalPlace } from "./config";
 import { createSunbed, LOUNGE } from "./contact/lounge";
 import { createPaintedSea } from "./contact/PaintedSea";
+import { pace } from "./kit";
 import { createRoom, type RoomSpec } from "./Room";
 
 export const CONTACTS = (portrait: boolean): RoomSpec => ({
@@ -47,11 +48,12 @@ export function createRoomContacts(
     },
     environment,
     lowPower,
-    ({ add, onUpdate }) => {
+    async ({ add, onUpdate }) => {
       const [x, z] = CONTACTS(portrait).stop;
       const spot = { x, z: z + LOUNGE.away, yaw: LOUNGE.yaw };
       const sea = createPaintedSea(place, portrait, spot);
       add(sea.mesh);
+      await pace();
       const bed = createSunbed();
       bed.position.set(spot.x, 0, spot.z);
       bed.rotation.y = spot.yaw;

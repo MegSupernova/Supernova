@@ -1,3 +1,4 @@
+import { setAmbience } from "../../scripts/ambience";
 import { revealLine, waveTitle } from "../../scripts/reveal";
 
 const OPENING = 0.45;
@@ -6,15 +7,18 @@ export function setupClientHero() {
   const name = document.querySelector<HTMLElement>(".Hero__Name");
   const title = document.querySelector<HTMLElement>(".Hero__Title");
   if (!name || !title) return;
+  const html = document.documentElement;
 
-  new IntersectionObserver(
-    ([entry]) =>
-      document.documentElement.classList.toggle(
-        "is-past-hero",
-        !entry.isIntersecting,
-      ),
-    { rootMargin: "-48px 0px 0px" },
-  ).observe(name);
+  // nella prova la pagina non scorre: lo dice l'entrata
+  if (!name.closest("[data-pupo-entrance]"))
+    new IntersectionObserver(
+      ([entry]) => html.classList.toggle("is-past-hero", !entry.isIntersecting),
+      { rootMargin: "-48px 0px 0px" },
+    ).observe(name);
+
+  if (html.classList.contains("is-preloading"))
+    window.addEventListener("site:enter", () => setAmbience(1), { once: true });
+  else setAmbience(1);
 
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
@@ -33,7 +37,7 @@ export function setupClientHero() {
     }
   };
 
-  if (document.documentElement.classList.contains("is-preloading"))
+  if (html.classList.contains("is-preloading"))
     window.addEventListener("site:enter", () => play(OPENING), { once: true });
   else {
     title.style.visibility = name.style.visibility = "hidden";

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { type random, smooth } from "./config";
 import { blend, join, solid } from "./flora";
+import { pace } from "./kit";
 
 export type Dice = ReturnType<typeof random>;
 type P2 = [number, number];
@@ -99,7 +100,7 @@ export function createMasonry(rnd: Dice, tones: StoneTones) {
 
   return {
     stone,
-    ring(c: {
+    async ring(c: {
       cy: number;
       r: number;
       thick: number;
@@ -109,6 +110,7 @@ export function createMasonry(rnd: Dice, tones: StoneTones) {
     }) {
       const step = Math.PI / c.n;
       for (let i = 0; i < c.n; i++) {
+        await pace();
         const a0 = i * step;
         const key = i === (c.n - 1) / 2 ? (c.key ?? 0) : 0;
         const r1 = c.r + c.thick + key + (rnd() - 0.5) * 0.06;
@@ -124,7 +126,7 @@ export function createMasonry(rnd: Dice, tones: StoneTones) {
         );
       }
     },
-    courses(
+    async courses(
       c: { x: P2; y: P2; row: number; long: P2; z: P2 },
       trim: (poly: P2[]) => P2[] = (p) => p,
     ) {
@@ -134,6 +136,7 @@ export function createMasonry(rnd: Dice, tones: StoneTones) {
         const y = c.y[0] + j * h;
         let x = c.x[0];
         while (x < c.x[1] - 0.01) {
+          await pace();
           let w = c.long[0] + rnd() * (c.long[1] - c.long[0]);
           if (x === c.x[0] && j % 2) w *= 0.6;
           if (c.x[1] - x - w < c.long[0] * 0.6) w = c.x[1] - x;

@@ -42,6 +42,8 @@ export interface FallState {
   roll: number;
   pitch: number;
   yaw: number;
+  /** solo nella prova senza caduta: quanto è nato il prato, da 0 a 1 */
+  enter?: number;
 }
 
 export interface PupoFall {

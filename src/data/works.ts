@@ -1,4 +1,5 @@
 import type { ImageMetadata } from "astro";
+import comingSoon from "../assets/lavori/coming-soon.webp";
 import supernovaUi from "../assets/lavori/supernova-ui.webp";
 
 /** I progetti della stanza Lavori, nell'ordine in cui scorrono. Ognuno ha anche la sua pagina,
@@ -10,11 +11,11 @@ export interface Work {
   /** a destra, nell'elenco */
   short?: string;
   /** nel riquadro sopra all'immagine */
-  intro: string;
+  intro?: string;
   /** il sito, se è online */
   href?: string;
-  /** i colori sono piatti: niente conversione in formati fotografici. Senza, c'è il poster del pupo */
-  image?: ImageMetadata;
+  /** i colori sono piatti: niente conversione in formati fotografici */
+  image: ImageMetadata;
   /** sotto all'immagine, un paragrafo per voce */
   text: string[];
   /** lingua del titolo, se non è un nome proprio */
@@ -42,8 +43,8 @@ export const works: Work[] = [
     slug: "coming-soon",
     title: "Coming soon",
     lang: "en",
-    intro: "I progetti futuri arriveranno a breve.",
-    text: [],
+    image: comingSoon,
+    text: ["I progetti futuri arriveranno a breve."],
     soon: true,
   },
 ];

@@ -1,6 +1,6 @@
 .World {
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--world-lift, 0px)) 0 0;
   z-index: 3;
   pointer-events: none;
   --under-dock: calc(var(--dock) + 3.25rem);
@@ -494,6 +494,11 @@
     outline: none;
   }
 
+  // senza 3D il pannello è un riquadro stretto: il titolo ci deve stare intero
+  &__Ui:not(.is-live) > &__Panel--Contact &__PanelTitle {
+    font-size: min(var(--fs-800), 10vw, 4rem);
+  }
+
   &__Things[hidden] {
     display: none;
   }
@@ -572,25 +577,16 @@
     overscroll-behavior: contain;
     pointer-events: auto;
 
-    &::before {
+    // il posto dell'header, in cima, e della riga in basso, in fondo
+    &::before,
+    &::after {
       content: "";
-      position: sticky;
-      top: 0;
-      z-index: 1;
       flex: none;
       height: var(--top-h);
-      background: linear-gradient(var(--clr-bg) 75%, transparent);
-      pointer-events: none;
     }
 
     &::after {
-      content: "";
-      position: sticky;
-      bottom: 0;
-      flex: none;
       height: var(--under-dock);
-      background: linear-gradient(transparent, var(--clr-bg) 30%);
-      pointer-events: none;
     }
   }
 

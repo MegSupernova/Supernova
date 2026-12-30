@@ -10,7 +10,7 @@ import {
   plantMaterial,
   solid,
 } from "./flora";
-import { box, cylinder, lathe, tube } from "./kit";
+import { box, cylinder, lathe, pace, tube } from "./kit";
 import { clip, createMasonry, type Dice, outsideCircle } from "./masonry";
 
 interface Gate {
@@ -57,7 +57,7 @@ interface Vine {
   blooms: number;
 }
 
-function vines(
+async function vines(
   list: Vine[],
   rnd: Dice,
   { lowPower, breeze }: GateOptions,
@@ -70,6 +70,7 @@ function vines(
   const at = new THREE.Vector3();
   const n = new THREE.Vector3();
   for (const v of list) {
+    await pace();
     const line = new THREE.CatmullRomCurve3(
       v.points.map((p) => new THREE.Vector3(...p)),
     );
@@ -92,6 +93,7 @@ function vines(
     };
     const count = Math.round(v.leaves / (lowPower ? 1.8 : 1));
     for (let i = 0; i < count; i++) {
+      if (i % 64 === 0) await pace();
       const inner = spot(rnd(), rnd() * 0.06);
       const lit = 0.3 + 0.4 * inner + 0.25 * n.y + around(0.25);
       const [dark, half, light] = IVY;
@@ -146,7 +148,7 @@ function vines(
 
 type Masonry = ReturnType<typeof createMasonry>;
 
-function arcade(masonry: Masonry, r: number, cy: number) {
+async function arcade(masonry: Masonry, r: number, cy: number) {
   const outer = r + THICK;
   const top = outer + RIM - 0.06;
   const body = new THREE.Shape();
@@ -172,7 +174,7 @@ function arcade(masonry: Masonry, r: number, cy: number) {
     MORTAR,
   );
   for (const side of [-1, 1])
-    masonry.courses({
+    await masonry.courses({
       x: side < 0 ? [-outer, -r] : [r, outer],
       y: [-0.2, cy - 0.16],
       row: 0.46,
@@ -181,7 +183,7 @@ function arcade(masonry: Masonry, r: number, cy: number) {
     });
   const odd = (size: number, radius: number) =>
     2 * Math.round((Math.PI * radius) / size / 2) + 1;
-  masonry.ring({
+  await masonry.ring({
     cy,
     r,
     thick: THICK,
@@ -189,7 +191,7 @@ function arcade(masonry: Masonry, r: number, cy: number) {
     z: [0, 0.98],
     key: 0.16,
   });
-  masonry.ring({
+  await masonry.ring({
     cy,
     r: outer - 0.07,
     thick: RIM + 0.07,
@@ -218,6 +220,7 @@ function arcade(masonry: Masonry, r: number, cy: number) {
     22,
   );
   for (const side of [-1, 1]) {
+    await pace();
     const x = side * (r + THICK / 2 + 0.02);
     masonry.piece(column.clone().translate(x, 0, 1), "#f3e2c4");
     masonry.piece(
@@ -253,7 +256,7 @@ const along =
     return [Math.cos(a) * R, cy + Math.sin(a) * R, z];
   };
 
-function stoneArch(
+async function stoneArch(
   options: GateOptions,
   look: {
     seed: number;
@@ -262,14 +265,15 @@ function stoneArch(
     flowers: string[];
     back: string;
   },
-): Gate {
+): Promise<Gate> {
   const rnd = random(look.seed);
   const r = 1.85;
   const cy = 2.35;
   const h = cy + r;
   const outer = r + THICK;
   const masonry = createMasonry(rnd, STONE);
-  arcade(masonry, r, cy);
+  await arcade(masonry, r, cy);
+  await pace();
 
   const over = along(r, cy);
   const list: Vine[] = [
@@ -324,11 +328,14 @@ function stoneArch(
     opening: arch(2 * r + 0.06, h + 0.03),
     outline: arch(2 * outer + 0.4, h + THICK + 0.2, BASE),
     back: look.back,
-    parts: [masonry.build(), ...vines(list, rnd, options, look.flowers)],
+    parts: [
+      masonry.build(),
+      ...(await vines(list, rnd, options, look.flowers)),
+    ],
   };
 }
 
-function stoneBridge(options: GateOptions): Gate {
+async function stoneBridge(options: GateOptions): Promise<Gate> {
   const { portrait } = options;
   const rnd = random(31);
   const r = 2.8;
@@ -342,7 +349,8 @@ function stoneBridge(options: GateOptions): Gate {
     return -0.1 + (crown + 0.1) * (0.5 + 0.5 * Math.cos(Math.PI * k ** 1.25));
   };
   const masonry = createMasonry(rnd, STONE);
-  arcade(masonry, r, cy);
+  await arcade(masonry, r, cy);
+  await pace();
 
   const body = new THREE.Shape();
   body.moveTo(-half, BASE);
@@ -365,7 +373,7 @@ function stoneBridge(options: GateOptions): Gate {
     MORTAR,
   );
   for (const side of [-1, 1])
-    masonry.courses(
+    await masonry.courses(
       {
         x: side < 0 ? [-half, 0] : [0, half],
         y: [-0.2, crown],
@@ -389,6 +397,7 @@ function stoneBridge(options: GateOptions): Gate {
     [back - 0.1, back + 0.4],
   ])
     for (let x = -half + 0.4; x < half - 0.4; ) {
+      await pace();
       const l = 0.7 + rnd() * 0.35;
       masonry.stone(
         [
@@ -418,6 +427,7 @@ function stoneBridge(options: GateOptions): Gate {
   const gap = 1.3;
   const posts = Math.floor((half - 1.2) / gap);
   for (const z of [front - 0.1, back + 0.15]) {
+    await pace();
     for (let i = -posts; i <= posts; i++) {
       const x = i * gap;
       timber(
@@ -446,7 +456,7 @@ function stoneBridge(options: GateOptions): Gate {
   rail.castShadow = true;
 
   const on = (x: number, down: number): V3 => [x, deck(x) - down, front + 0.12];
-  const climbers = vines(
+  const climbers = await vines(
     [
       {
         points: [on(2.5, 0), on(3.4, 0.7), on(3.9, 1.9)],
@@ -481,7 +491,10 @@ function stoneBridge(options: GateOptions): Gate {
   };
 }
 
-export const GATES: Record<Destination, (options: GateOptions) => Gate> = {
+export const GATES: Record<
+  Destination,
+  (options: GateOptions) => Promise<Gate>
+> = {
   ciao: (options) =>
     stoneArch(options, {
       seed: 58,

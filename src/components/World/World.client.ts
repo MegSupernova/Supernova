@@ -218,13 +218,15 @@ export function setupClientWorld() {
     const pupo = scene();
     if (!pupo) return giveUp();
     try {
-      const { createWorldDirector } = await withLimit(
+      const { createWorldDirector, prepareProps } = await withLimit(
         import("./world/WorldDirector"),
         "mondo 3D",
       );
       if (flat) return;
       loading.progress(0.15);
-      director = createWorldDirector(pupo.stage, layer, ui);
+      const props = await prepareProps(pupo.stage, ui);
+      if (flat) return;
+      director = createWorldDirector(pupo.stage, layer, ui, props);
       pupo.setDirector(director);
       (window as unknown as { world?: typeof director }).world = director;
       await director.meadow;

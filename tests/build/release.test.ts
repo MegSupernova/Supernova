@@ -79,8 +79,13 @@ describe("release", () => {
       .filter(isText)
       .flatMap((f) => references(f, read(f)).map((ref) => ({ f, ref })));
     // se le espressioni qui sopra non trovassero più nulla, il controllo sarebbe vuoto
-    for (const ext of ["html", "css", "js"])
+    for (const ext of ["html", "js"])
       expect(refs.filter(({ f }) => f.endsWith(ext)).length).toBeGreaterThan(5);
+    // gli stili stanno dentro alle pagine: i font si trovano lì
+    const fonts = refs.filter(
+      ({ f, ref }) => f === "index.html" && ref.endsWith(".woff2"),
+    );
+    expect(fonts.length).toBeGreaterThan(5);
     const missing = refs
       .filter(({ f, ref }) => !existsSync(join(OUT, target(f, ref))))
       .map(({ f, ref }) => `${f} → ${ref}`);
@@ -97,7 +102,9 @@ describe("release", () => {
     const texts = files.filter(isText).map(read).join("\n");
     expect(
       lost.filter(
-        (f) => !f.startsWith("design-system/") && texts.includes(basename(f)),
+        (f) =>
+          !/^(design-system|prova-entrata)\//.test(f) &&
+          texts.includes(basename(f)),
       ),
     ).toEqual([]);
     expect(files.filter((f) => !dist.includes(f))).toEqual([]);
@@ -114,10 +121,10 @@ describe("release", () => {
       expect(read(f), f).not.toMatch(/sourceMappingURL=/);
   });
 
-  it("niente design system, né link che ci portano", () => {
-    expect(files.filter((f) => f.includes("design-system"))).toEqual([]);
-    for (const f of files.filter(isText))
-      expect(read(f), f).not.toContain("design-system");
+  it("niente design system o pagine di prova, né link che ci portano", () => {
+    const inner = /design-system|prova-entrata/;
+    expect(files.filter((f) => inner.test(f))).toEqual([]);
+    for (const f of files.filter(isText)) expect(read(f), f).not.toMatch(inner);
   });
 
   it("niente segreti, percorsi del computer o indirizzi di sviluppo", () => {

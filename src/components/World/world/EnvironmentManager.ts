@@ -11,7 +11,7 @@ import type { Breeze } from "./flora";
 import { createGarden } from "./Garden";
 import { createGrass } from "./GrassSystem";
 import { footprints, planFor } from "./gardenPlan";
-import { box, breathe, clay, disposeTree, instances } from "./kit";
+import { box, breathe, clay, disposeTree, instances, pace } from "./kit";
 import {
   createLandscape,
   HAZE,
@@ -114,6 +114,7 @@ export async function createEnvironment(
   const amount = new Float32Array(MASK * MASK);
   for (let j = 0; j < MASK; j++) {
     if (j % 64 === 0) await breathe();
+    else if (j % 4 === 0) await pace();
     for (let i = 0; i < MASK; i++) {
       const x = ((i + 0.5) / MASK - 0.5) * SIZE;
       const z = ((j + 0.5) / MASK - 0.5) * SIZE + CENTER_Z;
@@ -195,6 +196,7 @@ export async function createEnvironment(
   const groundGeo = new THREE.PlaneGeometry(1, 1, xs.length - 1, zs.length - 1);
   const pos = groundGeo.getAttribute("position");
   for (let i = 0; i < pos.count; i++) {
+    if (i % 256 === 0) await pace();
     const x = xs[i % xs.length];
     const z = zs[Math.floor(i / xs.length)];
     pos.setXYZ(i, x, height(x, z) - 0.05 * amountAt(x, z), z);
@@ -279,7 +281,7 @@ export async function createEnvironment(
   await breathe();
   const plan = planFor(portrait);
   const beds = footprints(plan);
-  const grass = createGrass(
+  const grass = await createGrass(
     lowPower ? 42000 : 90000,
     { x: portrait ? 10 : 17, z0: -20, z1: portrait ? 16 : 11 },
     height,
@@ -350,7 +352,7 @@ export async function createEnvironment(
     breeze,
   );
   await breathe();
-  const landscape = createLandscape(
+  const landscape = await createLandscape(
     { portrait, shift, lowPower },
     stream,
     breeze,

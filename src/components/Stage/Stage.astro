@@ -5,10 +5,10 @@ import type { StageProps } from "./Stage.ts";
 
 export interface Props extends StageProps {}
 
-const { class: className } = Astro.props;
+const { class: className, entrance = false } = Astro.props;
 ---
 
-<div class:list={["Stage", className]} data-pupo-stage>
+<div class:list={["Stage", entrance && "Stage--Entrance", className]} data-pupo-stage data-pupo-entrance={entrance || undefined}>
   <slot />
   <div class="Stage__Track" data-pupo-track>
     <Pupo class="Stage__Pupo" />

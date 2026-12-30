@@ -90,7 +90,7 @@ const keys = ["Left", "Up", "Right"];
               </ul>
               <ul class="World__Legal" role="list" data-rise="next">
                 {policies.map((p) => (
-                  <li>{p.href ? <RollLink label={p.label} href={p.href} /> : p.label}</li>
+                  <li><RollLink label={p.label} href={p.href} /></li>
                 ))}
               </ul>
             </div> 
