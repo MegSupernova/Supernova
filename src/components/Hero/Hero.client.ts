@@ -1,5 +1,5 @@
 import { setAmbience } from "../../scripts/ambience";
-import { revealLine, waveTitle } from "../../scripts/reveal";
+import { waveTitle } from "../../scripts/reveal";
 
 const OPENING = 0.45;
 
@@ -25,10 +25,10 @@ export function setupClientHero() {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
   const play = (delay: number) => {
-    revealLine(name).delay(delay);
     const lines = [...title.querySelectorAll<HTMLElement>(".Hero__Line")];
     title.setAttribute("aria-label", title.textContent?.trim() ?? "");
-    let at = delay;
+    // prima il nome, poi il titolo, con la stessa onda
+    let at = delay + waveTitle(name, { delay }).length;
     let left = lines.length;
     for (const line of lines) {
       const wave = waveTitle(line, { delay: at, aria: "hidden" });

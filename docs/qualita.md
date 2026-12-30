@@ -68,7 +68,11 @@ Registro del ciclo descritto in `AGENTS.md`. Una riga per problema, con il test 
 | 60 | Margherita | Telefono e tablet: aprendo libri o Via Lattea la X ha già il bordo del focus | bassa | corretto: il focus va sulla modale (`RoomCard.client.ts`) | `e2e/flussi`: "gli oggetti di ciao!…" |
 | 61 | Margherita | Progetti: il primo gesto si fermava all'inizio del testo (aggancio dello scroll, blocco alto quanto lo schermo) | media | corretto: niente aggancio (`WorkPage.scss`, `Works.scss`) | `e2e/lavori`: "dentro un progetto si scorre liberi…" |
 | 62 | Margherita | Coming soon: servivano due gesti per arrivare a contatti, il primo scorreva solo vuoto | media | corretto (`tail` in `Works.client.ts`) | `e2e/lavori`: "letta la scritta di Coming soon…" |
-| 63 | Margherita | Navbar: sfondo e altezza a scatti e in ritardo tra portfolio e contatti | media | tolto il cambio: vetro smerigliato sempre uguale (`Header.scss`) | `e2e/lavori`: "le voci della navbar si leggono…" |
+| 63 | Margherita | Navbar: sfondo e altezza a scatti e in ritardo tra portfolio e contatti | media | tolto il cambio: lastra di vetro sempre uguale (`Header.scss`) | `e2e/lavori`: "le voci della navbar si leggono…" |
+| 64 | Margherita | Studio: i vasi aperti della libreria erano una sola superficie, si vedeva solo la facciata | bassa | corretto: bordo, interno e fondo (`pot` in `studio/furniture.ts`) | a occhio: forma dipinta, nessun test |
+| 65 | Margherita | iPhone: inclinando il telefono il pupo non si muoveva. Il permesso si chiedeva mentre il dito scendeva: Safari lo rifiuta da solo, e non si riprovava più. Dove funzionava si vedeva poco | media | corretto: si chiede a tocco finito (`askTilt` in `Pupo.scene.ts`), movimento più ampio, vale anche di traverso (`Pupo.tilt.ts`) | `e2e/inclinazione`, `unit/tilt` |
+| 66 | Margherita | "Sotto casa": scorrendo piano verso le skill si restava a metà tra una schermata e l'altra | media | corretto: si va a passi, come entrando dalla stanza (`step` in `under.ts`) | `e2e/ciao`: "con un tocco lento…" |
+| 67 | Margherita | Caricando senza preloader, per mezzo secondo si vedevano le tre porte di riserva del prato (pillole ciao!, portfolio, Conosciamoci) | bassa | corretto: nascoste mentre il mondo si costruisce (`World.scss`) | `e2e/passaggi`: "le porte di riserva…" |
 
 ## Limiti noti
 

@@ -10,6 +10,7 @@ import {
   QUALITY_HIGH,
   QUALITY_LOW,
 } from "./Pupo.model";
+import { createTilt } from "./Pupo.tilt";
 
 export interface PupoPose {
   quaternion: THREE.Quaternion;
@@ -167,13 +168,11 @@ export async function createPupoScene(
     if (director?.active) {
       petClient = { x: e.clientX, y: e.clientY };
       if (!pose?.moving && touchPoint()) onTap();
-      requestTilt();
       return;
     }
     dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
     pressStart = { x: e.clientX, y: e.clientY, t: e.timeStamp };
     orbit.velYaw = orbit.velPitch = 0;
-    requestTilt();
     window.clearTimeout(returnTimer);
     canvas.setPointerCapture(e.pointerId);
     canvas.classList.add("is-dragging");
@@ -413,16 +412,11 @@ export async function createPupoScene(
 
   const tilt = new THREE.Vector2();
   const tiltTarget = new THREE.Vector2();
-  let tiltBaseBeta: number | null = null;
-  let tiltAsked = false;
+  const readTilt = createTilt();
   const onOrient = (e: DeviceOrientationEvent) => {
     if (e.beta == null || e.gamma == null) return;
-    tiltBaseBeta ??= e.beta;
-    tiltBaseBeta += (e.beta - tiltBaseBeta) * 0.004;
-    tiltTarget.set(
-      THREE.MathUtils.clamp(e.gamma / 35, -1, 1),
-      THREE.MathUtils.clamp((e.beta - tiltBaseBeta) / 35, -1, 1),
-    );
+    const { x, y } = readTilt(e.beta, e.gamma, screen.orientation?.angle ?? 0);
+    tiltTarget.set(x, y);
     invalidate();
   };
   type OrientationWithPermission = typeof DeviceOrientationEvent & {
@@ -433,19 +427,26 @@ export async function createPupoScene(
       ? null
       : (DeviceOrientationEvent as OrientationWithPermission);
   const coarse = window.matchMedia("(pointer: coarse)").matches;
-  function requestTilt() {
-    if (tiltAsked || !coarse || !Orientation?.requestPermission) return;
-    tiltAsked = true;
-    Orientation.requestPermission()
+  let disposed = false;
+  // iPhone e iPad chiedono il permesso, e solo a tocco finito: mentre il dito scende rifiutano da soli.
+  // Si chiede toccando il pupo nella hero, non mentre si scende sul prato o si sceglie una porta
+  const askTilt = () => {
+    if (director?.active) return;
+    canvas.removeEventListener("click", askTilt);
+    Orientation?.requestPermission?.()
       .then((state) => {
-        if (state === "granted")
+        if (state === "granted" && !disposed)
           window.addEventListener("deviceorientation", onOrient);
       })
-      .catch(() => {});
-  }
-  if (coarse && Orientation && !Orientation.requestPermission) {
+      .catch(() => {
+        // il tocco non è bastato: si riprova al prossimo
+        if (!disposed) canvas.addEventListener("click", askTilt);
+      });
+  };
+  if (coarse && Orientation?.requestPermission)
+    canvas.addEventListener("click", askTilt);
+  else if (coarse && Orientation)
     window.addEventListener("deviceorientation", onOrient);
-  }
 
   const timer = new THREE.Timer();
   timer.connect(document);
@@ -633,9 +634,11 @@ export async function createPupoScene(
       yaw *= pose.moving ? 0 : facing;
       pitch *= pose.moving ? 0 : facing;
     }
-    const tiltRoll = tilt.x * 0.35;
-    yaw -= tilt.x * 0.18;
-    pitch += tilt.y * 0.15;
+    // si piega e guarda dalla parte che scende; seduto nelle stanze, meno
+    const tilted = !pose ? 1 : pose.moving ? 0 : 0.4;
+    const tiltRoll = -tilt.x * 0.38 * tilted;
+    yaw += tilt.x * 0.22 * tilted;
+    pitch += tilt.y * 0.35 * tilted;
     model.head.rotation.set(
       damp(model.head.rotation.x, pitch, 4, dt),
       damp(model.head.rotation.y, yaw, 4, dt),
@@ -698,6 +701,8 @@ export async function createPupoScene(
       );
       look.x += focusLook.x * 0.35 * focusAmount;
       look.y += focusLook.y * 0.35 * focusAmount;
+      look.x += tilt.x * 0.2 * tilted;
+      look.y -= tilt.y * 0.16 * tilted;
       if (pose)
         look.multiplyScalar(facing).addScaledVector(pose.gaze, 1 - facing);
       if (look.length() > PUPIL_MAX) look.setLength(PUPIL_MAX);
@@ -850,6 +855,7 @@ export async function createPupoScene(
       director = next;
     },
     dispose() {
+      disposed = true;
       stop();
       visible = false;
       director?.dispose();
@@ -877,6 +883,7 @@ export async function createPupoScene(
       document.removeEventListener("focusin", onLookOver);
       document.removeEventListener("focusout", onLookOut);
       window.removeEventListener("deviceorientation", onOrient);
+      canvas.removeEventListener("click", askTilt);
       window.removeEventListener("scroll", onScroll);
       document.documentElement.removeEventListener(
         "pointerleave",

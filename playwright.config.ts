@@ -25,7 +25,12 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  reporter: [["list"], ["html", { open: "never" }]],
+  reporter: [
+    ["list"],
+    ["html", { open: "never" }],
+    // su GitHub i test falliti si leggono nella pagina del controllo
+    ...(process.env.GITHUB_ACTIONS ? [["github"] as const] : []),
+  ],
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",

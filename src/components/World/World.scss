@@ -38,6 +38,20 @@
     inset: 0;
   }
 
+  // come quella del preloader: 3px in tutto, metà per parte
+  &__Seam {
+    position: absolute;
+    inset: calc(50% - 1.5px) 0 auto;
+    height: 1.5px;
+    background: var(--clr-violet);
+    transform: scaleX(0);
+    pointer-events: none;
+
+    &--Low {
+      top: 50%;
+    }
+  }
+
   &__Panel {
     position: absolute;
     left: 50%;
@@ -87,7 +101,9 @@
     inset: 0 0 0 auto;
     justify-content: safe center;
     width: 50%;
-    padding: 6rem var(--space-page) 6rem clamp(1.5rem, 4vw, 4rem);
+    // il bordo tiene libera la riga dell'header anche mentre il testo scorre
+    border-top: 4rem solid transparent;
+    padding: 2rem var(--space-page) 6rem clamp(1.5rem, 4vw, 4rem);
     border-radius: 0;
     background: color-mix(in srgb, var(--clr-bg) 62%, transparent);
     translate: none;
@@ -197,6 +213,7 @@
       gap: 1.25rem;
       width: 100%;
       max-height: 60%;
+      border-top: 0;
       padding: 3rem var(--space-page) var(--under-dock);
       clip-path: inset(100% 0 0 0);
     }
@@ -252,7 +269,7 @@
   @media (orientation: landscape) and (height <= 560px) {
     &__Ui.is-live &__Panel--Contact {
       gap: 0.75rem;
-      padding-block: 4rem var(--under-dock);
+      padding-block: 0 var(--under-dock);
     }
 
     &__QuoteText {
@@ -310,31 +327,17 @@
   }
 
   &__Door {
-    border: 0;
-    border-radius: 99rem;
-    background: var(--clr-surface);
-    color: var(--clr-ink);
-    font-family: var(--ff-body);
-    font-size: var(--fs-400);
-    font-weight: var(--fw-medium);
-    line-height: 1;
-    cursor: pointer;
     pointer-events: auto;
-    padding: 1rem 1.75rem;
-
-    &:hover,
-    &:focus-visible {
-      background: var(--clr-violet);
-      color: var(--clr-surface);
-    }
   }
 
+  // col 3D sono la sagoma della porta: del bottone resta solo l'area da cliccare
   &__Ui.is-live &__Door {
     position: absolute;
     top: 0;
     left: 0;
     padding: 0;
     background: none;
+    box-shadow: none;
     pointer-events: none;
     visibility: hidden;
   }
@@ -348,7 +351,7 @@
     border-radius: var(--radius);
   }
 
-  &__Ui.is-live &__DoorLabel {
+  &__Ui.is-live &__Door .PillButton__Mask {
     position: absolute;
     inset: 0;
     overflow: hidden;
@@ -592,8 +595,54 @@
 
   &__About {
     --about-top: calc(var(--top-h) + 1.5rem);
+    --about-bottom: calc(var(--under-dock) + 3rem);
+    --about-min: var(--world-h, 100svh);
 
-    padding: 1.5rem var(--space-page) 3rem;
+    flex: none;
+  }
+
+  &__Slides {
+    --slides-h: var(--world-h, 100svh);
+    --slides-top: var(--top-h);
+    --slides-bottom: var(--under-dock);
+
+    flex: none;
+
+    @media (orientation: portrait) {
+      --slides-top: 5.25rem;
+    }
+  }
+
+  // dal testo alle skill si sale di uno schermo, come entrando qui dalla stanza
+  &__UnderScroll,
+  &__Slides.is-pinned {
+    transition: translate var(--under-time) cubic-bezier(0.65, 0, 0.2, 1);
+  }
+
+  &__Slides.is-pinned {
+    translate: 0 100%;
+    pointer-events: auto;
+  }
+
+  &__Under.is-skills {
+    .World__UnderScroll {
+      translate: 0 -100%;
+    }
+
+    .World__Slides.is-pinned {
+      translate: 0 0;
+    }
+  }
+
+  &.is-sliding &__UnderScroll,
+  &.is-sliding &__Slides.is-pinned {
+    transition: none;
+  }
+
+  // le skill arrivano fino ai bordi dello schermo: i margini li tiene il testo
+  &__Under &__UnderScroll::after,
+  &__Under:not(.is-flat) &__UnderScroll::before {
+    display: none;
   }
 
   &__Under.is-flat,
@@ -690,6 +739,11 @@
     &__Back .Button__Label {
       display: none;
     }
+  }
+
+  // le porte di riserva servono solo senza 3D: mentre il mondo si costruisce non si devono intravedere
+  :root.is-one-screen &__Ui:not(.is-live) &__Nav {
+    visibility: hidden;
   }
 }
 

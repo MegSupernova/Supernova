@@ -5,9 +5,11 @@ import { books, stars, things } from "../../data/ciao.ts";
 import { email, policies, socials } from "../../data/contacts.ts";
 import About from "../About/About.astro";
 import Button from "../Button/Button.astro";
+import PillButton from "../PillButton/PillButton.astro";
 import QrCode from "../QrCode/QrCode.astro";
 import RollLink from "../RollLink/RollLink.astro";
 import RoomCard from "../RoomCard/RoomCard.astro";
+import SkillSlides from "../SkillSlides/SkillSlides.astro";
 import Works from "../Works/Works.astro";
 import type { WorldProps } from "./World.ts";
 
@@ -43,10 +45,9 @@ const keys = ["Left", "Up", "Right"];
     <div class="World__Nav" role="group" aria-labelledby="mondo" aria-describedby="mondo-aiuto" data-world-nav>
       {
         doors.map(({ go, label }) => (
-          <button type="button" class="World__Door" data-world-go={go} data-label={label}>
-            <span class="World__DoorLabel">{label}</span>
+          <PillButton class="World__Door" label={label} variant="Light" size="Lg" data-world-go={go} data-label={label}>
             <span class="World__Enter"></span>
-          </button>
+          </PillButton>
         ))
       }
       <p class="World__Hint" id="mondo-aiuto">
@@ -140,6 +141,7 @@ const keys = ["Left", "Up", "Right"];
       <section class="World__Under" aria-labelledby="sotto-casa" data-world-under>
         <div class="World__UnderScroll" data-world-scroll data-lenis-prevent>
           <About class="World__About" titleId="sotto-casa" />
+          <SkillSlides class="World__Slides" />
         </div>
       </section>
     </div>
@@ -158,6 +160,10 @@ const keys = ["Left", "Up", "Right"];
     </div>
     <p class="World__Status" role="status" data-world-status></p>
   </div>
+
+  {/* le due metà della linea che si apre sulla pagina nuova (`moveSlide` in WorldDirector.ts) */}
+  <div class="World__Seam" aria-hidden="true" data-world-seam></div>
+  <div class="World__Seam World__Seam--Low" aria-hidden="true" data-world-seam></div>
 </div>
 
 <script>

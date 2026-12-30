@@ -155,6 +155,16 @@ export function setupClientWorld() {
   const toHero = async (from: WorldDirector, main: HTMLElement) => {
     homing = true;
     afterHome = null;
+    if (document.activeElement === brand)
+      document
+        .querySelector<HTMLElement>(".Hero__Name")
+        ?.focus({ preventScroll: true });
+    if (!(await from.goHero())) await fadeToHero(from, main);
+    homing = false;
+    if (afterHome) go(afterHome);
+  };
+  /** Con meno movimento, al posto della linea c'è una dissolvenza */
+  const fadeToHero = async (from: WorldDirector, main: HTMLElement) => {
     await from.close();
     const veil = main.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: FADE_OUT,
@@ -164,18 +174,12 @@ export function setupClientWorld() {
     await veil.finished;
     window.dispatchEvent(new CustomEvent("pupo:home"));
     await wait(100);
-    if (document.activeElement === brand)
-      document
-        .querySelector<HTMLElement>(".Hero__Name")
-        ?.focus({ preventScroll: true });
     const shown = main.animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: FADE_IN,
       easing: "ease-out",
     });
     veil.cancel();
     if (afterHome) await shown.finished;
-    homing = false;
-    if (afterHome) go(afterHome);
   };
   brand?.addEventListener("click", (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -235,7 +239,8 @@ export function setupClientWorld() {
       await entered;
       if (flat) return;
       open = true;
-      if (pending) director.goStraight(pending, toList && pending === "lavori");
+      if (pending)
+        director.goStraight(pending, toList && pending === "lavori", true);
       else if (reopen === "prato")
         window.dispatchEvent(
           new CustomEvent("pupo:drop", { detail: { now: true } }),

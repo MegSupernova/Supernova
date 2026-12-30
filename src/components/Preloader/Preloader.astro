@@ -78,6 +78,18 @@ const {
   <p class="Preloader__Status" role="status" data-preloader-status>Caricamento del sito</p>
 </div>
 
+{/* in sviluppo si entra subito; per rivederlo c'è `/?lento=8` (o `/?lento=0`, senza rallentare) */}
+{
+  import.meta.env.DEV && (
+    <script is:inline>
+      if (!new URLSearchParams(location.search).has("lento")) {
+        document.documentElement.classList.remove("is-preloading");
+        document.querySelector("[data-preloader]").remove();
+      }
+    </script>
+  )
+}
+
 <script>
   import { setupClientPreloader } from "./Preloader.client";
 

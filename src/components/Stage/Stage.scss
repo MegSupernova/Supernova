@@ -74,6 +74,11 @@
         opacity 0.6s ease 0.8s,
         translate 0.9s var(--ease-out) 0.8s;
     }
+
+    // tornando su, il nome entra prima del titolo
+    .Hero__Name {
+      transition-delay: 0.45s;
+    }
   }
 
   :root.is-one-screen.is-past-hero & {
@@ -81,7 +86,10 @@
     .Hero {
       height: 100dvh;
     }
+  }
 
+  // mentre la linea passa tra hero e stanza (`is-wiping`) i testi ci sono: li copre o li scopre lei
+  :root.is-one-screen.is-past-hero:not(.is-wiping) & {
     // trasparenti, non nascosti: chi usa uno screen reader ritrova il titolo della pagina
     .Hero__Name,
     .Hero__Line {

@@ -19,6 +19,35 @@ const turned = (profile: [number, number][], seg = 26, steps = 18) =>
       .map((p): [number, number] => [Math.max(0, p.x), p.y]),
     seg,
   );
+/** Un vaso aperto in alto: oltre alla parete ha il bordo spesso e l'interno, più scuro, col fondo */
+const pot = (
+  put: Put,
+  profile: [number, number][],
+  color: Parameters<Put>[1],
+  inside: string,
+  seg = 26,
+  steps = 18,
+) => {
+  put(turned(profile, seg, steps), color);
+  const wall = 0.035;
+  const [mouth, top] = profile[profile.length - 1];
+  const inner = profile
+    .slice(1, -1)
+    .reverse()
+    .map(([x, y]): [number, number] => [x - wall, y]);
+  put(
+    lathe(
+      [
+        [mouth, top],
+        [mouth - wall, top],
+        ...inner,
+        [0, inner[inner.length - 1][1]],
+      ],
+      seg,
+    ),
+    inside,
+  );
+};
 const pine = (p: THREE.Vector3) => {
   const v = Math.sin(p.x * 9 + 0.8 * Math.sin(p.y * 2.2) + p.z * 3);
   return v > 0.55 ? "#efbf88" : "#f8d2a2";
@@ -27,8 +56,9 @@ const pine = (p: THREE.Vector3) => {
 type Thing = (put: Put) => void;
 
 const wavyVase: Thing = (put) =>
-  put(
-    turned([
+  pot(
+    put,
+    [
       [0.17, 0],
       [0.23, 0.12],
       [0.17, 0.25],
@@ -36,19 +66,22 @@ const wavyVase: Thing = (put) =>
       [0.17, 0.51],
       [0.22, 0.64],
       [0.16, 0.74],
-    ]),
+    ],
     "#4fb3b0",
+    "#2f7f86",
   );
 const barrel: Thing = (put) =>
-  put(
-    turned([
+  pot(
+    put,
+    [
       [0.16, 0],
       [0.27, 0.12],
       [0.29, 0.3],
       [0.22, 0.48],
       [0.2, 0.54],
-    ]),
+    ],
     "#f3dfb4",
+    "#c9a873",
   );
 const flowerVase: Thing = (put) => {
   put(cylinder(0.13, 0.2, 0.44, 24), "#d9d3ee", [0, 0.22, 0]);
@@ -63,21 +96,21 @@ const flowerVase: Thing = (put) => {
   );
 };
 const swirlVase: Thing = (put) =>
-  put(
-    turned(
-      [
-        [0.13, 0],
-        [0.19, 0.2],
-        [0.26, 0.45],
-        [0.31, 0.66],
-      ],
-      50,
-      26,
-    ),
+  pot(
+    put,
+    [
+      [0.13, 0],
+      [0.19, 0.2],
+      [0.26, 0.45],
+      [0.31, 0.66],
+    ],
     (p) =>
       Math.sin(Math.atan2(p.z, p.x) * 5 + 3 * Math.sin(p.y * 9)) > 0
         ? "#4a4568"
         : CREAM,
+    "#d9bf98",
+    80,
+    32,
   );
 const basket: Thing = (put) =>
   put(
@@ -107,16 +140,18 @@ const loop: Thing = (put) => {
   put(ball(0.11), "#fff9ec", [0, 0.33, 0]);
 };
 const jug: Thing = (put) => {
-  put(
-    turned([
+  pot(
+    put,
+    [
       [0.18, 0],
       [0.27, 0.12],
       [0.27, 0.3],
       [0.19, 0.44],
       [0.21, 0.62],
       [0.23, 0.68],
-    ]),
+    ],
     "#c3a4ee",
+    "#8f72bd",
   );
   put(
     tube(

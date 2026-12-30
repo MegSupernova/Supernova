@@ -28,22 +28,22 @@
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       grid-template-areas: "sound brand nav";
       gap: 1.5rem;
-      padding-block: 1.5rem;
     }
 
-    // vetro smerigliato che si scioglie verso il basso: c'è sempre. Il velo tiene leggibili le voci
-    // anche sopra a un'immagine scura (contrasto 4,5:1)
+    // una lastra di vetro col bordo netto: si vede attraverso, appena velata.
+    // Il velo tiene leggibili le voci sopra alle immagini (contrasto 4,5:1)
     &::before {
       content: "";
       position: absolute;
-      inset: 0 0 -1.5rem;
+      inset: 0;
       z-index: -1;
-      background: color-mix(in srgb, var(--clr-bg) 62%, transparent);
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
-      -webkit-mask-image: linear-gradient(#000 58%, transparent);
-      mask-image: linear-gradient(#000 58%, transparent);
-      transition: opacity 0.6s ease;
+      border-bottom: 1px solid transparent;
+      background: color-mix(in srgb, var(--clr-bg) 54%, transparent);
+      -webkit-backdrop-filter: blur(5px);
+      backdrop-filter: blur(5px);
+      transition:
+        opacity 0.6s ease,
+        border-color 0.6s ease;
       pointer-events: none;
 
       @media (prefers-reduced-transparency: reduce) {
@@ -53,6 +53,17 @@
 
     :root.is-preloading &::before,
     :root:has(.Preloader.is-leaving) &::before {
+      opacity: 0;
+    }
+
+    // il filo sotto c'è solo dove non ci sono disegni: l'elenco dei progetti e il testo di ciao!
+    :root:has(.PortfolioBack, .World:is(.is-under, .is-works)) &::before {
+      border-color: color-mix(in srgb, var(--clr-ink) 16%, transparent);
+    }
+
+    // sul prato, nelle stanze e in contatti niente lastra: sotto alle voci non scorre testo
+    :root.is-one-screen.is-past-hero:not(:has(.World:is(.is-under, .is-works)))
+      &::before {
       opacity: 0;
     }
 
@@ -190,6 +201,15 @@
   &__Link {
     position: relative;
 
+    // telefono di traverso: le voci finiscono sui libri di ciao!, un alone le stacca (4,5:1)
+    @media (orientation: landscape) and (height <= 560px) {
+      text-shadow:
+        0 0 2px var(--clr-bg),
+        0 0 3px var(--clr-bg),
+        0 0 5px var(--clr-bg),
+        0 0 8px var(--clr-bg);
+    }
+
     &::before {
       content: "";
       position: absolute;
@@ -222,6 +242,10 @@
         transition: none;
       }
     }
+  }
+
+  &__Sound {
+    padding: 0;
   }
 
   &__Sound,

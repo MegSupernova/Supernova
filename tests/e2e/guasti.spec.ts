@@ -307,18 +307,17 @@ test("un link a una stanza, se il mondo non si scarica, apre il testo", async ({
 test("un errore a stanze costruite lascia il menu funzionante", async ({
   page,
 }) => {
+  await enter(page);
+  await built(page);
   // si rompe il primo passaggio verso una stanza, col mondo già pronto
-  await page.addInitScript(() => {
-    const real = Element.prototype.animate;
-    Element.prototype.animate = function (this: Element, ...args) {
-      if (this.tagName === "MAIN") {
-        Element.prototype.animate = real;
-        throw new Error("prova: passaggio rotto");
-      }
-      return real.apply(this, args);
+  await page.evaluate(() => {
+    const { world } = window as unknown as {
+      world: { goStraight: () => void };
+    };
+    world.goStraight = () => {
+      throw new Error("prova: passaggio rotto");
     };
   });
-  await enter(page);
   await menu(page, "contatti").click();
   await expect(contacts(page)).toBeVisible({ timeout: 20_000 });
   await menu(page, "portfolio").click();
