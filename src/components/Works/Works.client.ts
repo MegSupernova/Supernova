@@ -1,15 +1,12 @@
 import gsap from "gsap";
 import { to } from "../../scripts/paths";
-import { revealLine, waveTitle } from "../../scripts/reveal";
+import { AWAY, revealLine, waveTitle } from "../../scripts/reveal";
 
 const GROW = 1.1;
 const EDGE = 0.28;
 const TIME = 1100;
 const GLIDE = 0.95;
 const SMALL = 0.74;
-
-/** Le scritte escono al contrario di come entrano, più svelte */
-const AWAY = -2;
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
@@ -61,9 +58,8 @@ export function createWorks(
     if (!title) return null;
     const wave = waveTitle(title, {
       aria: host.dataset.work ? "none" : "auto",
+      keep: true,
     });
-    // le lettere si ricompongono alla fine di tutto, o a metà non si potrebbe tornare indietro
-    wave.tween.eventCallback("onComplete", null);
     const line = gsap.timeline().add(wave.tween, 0);
     host
       .querySelectorAll<HTMLElement>("[data-band-short], [data-rise]")

@@ -1,5 +1,14 @@
 import type { Page } from "@playwright/test";
-import { built, enter, expect, inside, listOpen, menu, test } from "./site";
+import {
+  built,
+  enter,
+  expect,
+  inside,
+  listOpen,
+  menu,
+  test,
+  world,
+} from "./site";
 
 const line = (page: Page) =>
   page.evaluate(() => {
@@ -125,4 +134,48 @@ test("le porte di riserva non si vedono mentre il mondo si costruisce, solo se m
     }, classes);
   expect(await seen({ screen: true })).toBe(false);
   expect(await seen({ screen: false })).toBe(true);
+});
+
+test("nome e titolo della hero escono come sono entrati, e tornando su rientrano @mobile", async ({
+  page,
+}) => {
+  await enter(page);
+  await built(page);
+  const whole = page.locator(".Hero :is(.Hero__Name, .Hero__Line) div");
+  await expect(whole).toHaveCount(0);
+  // a ogni frame: quanto si vedono la prima lettera del nome e l'ultima del titolo
+  await page.evaluate(() => {
+    const seen: [number, number][] = [];
+    Object.assign(window, { seen });
+    const alpha = (el?: Element | null) =>
+      el ? Number(getComputedStyle(el).opacity) : Number.NaN;
+    const look = () => {
+      const chars = [...document.querySelectorAll(".Hero div")].filter(
+        (e) => !e.children.length,
+      );
+      if (chars.length) seen.push([alpha(chars[0]), alpha(chars.at(-1))]);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  const seen = () =>
+    page.evaluate(() =>
+      (window as unknown as { seen: [number, number][] }).seen.splice(0),
+    );
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".Hero__Name")).toHaveCSS("opacity", "0");
+  await expect(whole).toHaveCount(0);
+  const out = await seen();
+  expect(out.some(([name, title]) => name === 1 && title < 0.2)).toBe(true);
+
+  await expect.poll(async () => (await world(page))?.intro).toBe(1);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => dispatchEvent(new CustomEvent("pupo:lift")));
+  await expect(page.locator("html")).not.toHaveClass(/is-past-hero/);
+  await expect(whole).not.toHaveCount(0);
+  await expect(whole).toHaveCount(0);
+  const back = await seen();
+  expect(back.some(([name, title]) => name > 0.5 && title === 0)).toBe(true);
+  await expect(page.locator(".Hero__Name")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".Hero__Line").last()).toHaveCSS("opacity", "1");
 });

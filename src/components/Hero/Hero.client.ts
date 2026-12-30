@@ -1,7 +1,10 @@
+import gsap from "gsap";
 import { setAmbience } from "../../scripts/ambience";
-import { waveTitle } from "../../scripts/reveal";
+import { AWAY, waveTitle } from "../../scripts/reveal";
 
 const OPENING = 0.45;
+/** Tornando dal prato: prima si ritira un po' lui */
+const RETURN = 0.8;
 
 export function setupClientHero() {
   const name = document.querySelector<HTMLElement>(".Hero__Name");
@@ -24,20 +27,53 @@ export function setupClientHero() {
 
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-  const play = (delay: number) => {
-    const lines = [...title.querySelectorAll<HTMLElement>(".Hero__Line")];
+  let texts: { line: gsap.core.Timeline; finish: () => void } | null = null;
+  const build = () => {
     title.setAttribute("aria-label", title.textContent?.trim() ?? "");
+    const line = gsap.timeline();
     // prima il nome, poi il titolo, con la stessa onda
-    let at = delay + waveTitle(name, { delay }).length;
-    let left = lines.length;
-    for (const line of lines) {
-      const wave = waveTitle(line, { delay: at, aria: "hidden" });
+    let at = 0;
+    const waves = [
+      name,
+      ...title.querySelectorAll<HTMLElement>(".Hero__Line"),
+    ].map((el) => {
+      const aria = el === name ? "auto" : "hidden";
+      const wave = waveTitle(el, { aria, keep: true });
+      line.add(wave.tween, at);
       at += wave.length;
-      wave.tween.then(() => {
-        if (!--left) title.removeAttribute("aria-label");
-      });
-    }
+      return wave;
+    });
+    const finish = () => {
+      line.kill();
+      for (const { restore } of waves) restore();
+      title.removeAttribute("aria-label");
+      html.classList.remove("is-hero-leaving");
+      texts = null;
+    };
+    line.eventCallback("onComplete", finish);
+    line.eventCallback("onReverseComplete", finish);
+    texts = { line, finish };
+    return texts;
   };
+  const play = (delay: number) => {
+    html.classList.remove("is-hero-leaving");
+    // stavano uscendo: tornano da dove sono
+    if (texts) texts.line.timeScale(1);
+    else build().line.delay(delay);
+  };
+  const leave = () => {
+    if (texts?.line.progress() === 0) return texts.finish();
+    const line = texts?.line ?? build().line.progress(1, true);
+    html.classList.add("is-hero-leaving");
+    line.timeScale(AWAY);
+  };
+  window.addEventListener("hero:texts", (e) => {
+    const { show, now } = (e as CustomEvent<{ show: boolean; now: boolean }>)
+      .detail;
+    if (now) texts?.finish();
+    else if (show) play(RETURN);
+    else leave();
+  });
 
   if (html.classList.contains("is-preloading"))
     window.addEventListener("site:enter", () => play(OPENING), { once: true });

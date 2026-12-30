@@ -44,10 +44,6 @@
   // Col mondo 3D hero e prato stanno nello stesso schermo: il prato nasce intorno al pupo
   // (`Pupo.entrance.ts`)
   :root.is-one-screen & {
-    @media (prefers-reduced-motion: reduce) {
-      --leave: 0;
-    }
-
     .Landing {
       position: absolute;
       inset: 0 0 auto;
@@ -68,16 +64,12 @@
       display: none;
     }
 
-    .Hero__Name,
-    .Hero__Line {
-      transition:
-        opacity 0.6s ease 0.8s,
-        translate 0.9s var(--ease-out) 0.8s;
-    }
-
-    // tornando su, il nome entra prima del titolo
-    .Hero__Name {
-      transition-delay: 0.45s;
+    // l'onda delle scritte è in `Hero.client.ts`; con meno movimento c'è una dissolvenza
+    @media (prefers-reduced-motion: reduce) {
+      .Hero__Name,
+      .Hero__Line {
+        transition: opacity 0.5s ease;
+      }
     }
   }
 
@@ -89,20 +81,12 @@
   }
 
   // mentre la linea passa tra hero e stanza (`is-wiping`) i testi ci sono: li copre o li scopre lei
-  :root.is-one-screen.is-past-hero:not(.is-wiping) & {
+  :root.is-one-screen.is-past-hero:not(.is-wiping, .is-hero-leaving) & {
     // trasparenti, non nascosti: chi usa uno screen reader ritrova il titolo della pagina
     .Hero__Name,
     .Hero__Line {
       opacity: 0;
-      translate: 0 var(--leave, -2.5rem);
       pointer-events: none;
-      transition:
-        opacity 0.5s ease,
-        translate 0.8s cubic-bezier(0.5, 0, 0.75, 0);
-    }
-
-    .Hero__Line + .Hero__Line {
-      transition-delay: 0.08s;
     }
   }
 }

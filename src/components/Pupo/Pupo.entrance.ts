@@ -61,9 +61,15 @@ export function createPupoEntrance(): PupoEntrance {
     ).pupo?.stage.invalidate();
   const aim = (to: number, now = false) => {
     if (!html.classList.contains("is-one-screen")) return;
+    const moved = goal !== to;
     goal = to;
     if (now || reduced.matches) enter = to;
     html.classList.toggle("is-past-hero", to === 1);
+    // le scritte escono e rientrano con la loro onda (`Hero.client.ts`)
+    if (moved || now)
+      window.dispatchEvent(
+        new CustomEvent("hero:texts", { detail: { show: to === 0, now } }),
+      );
     window.scrollTo(0, 0);
     wake();
   };

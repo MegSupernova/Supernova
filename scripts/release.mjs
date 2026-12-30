@@ -5,7 +5,14 @@
  *                                    accanto al sito pubblicato, fuori dai motori di ricerca
  */
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 
 const [name] = process.argv.slice(2);
@@ -56,4 +63,12 @@ for (let removed = true; removed; ) {
     removed = true;
   }
 }
+// in _astro ogni nome cambia col contenuto: il browser può tenere i file per un anno
+writeFileSync(
+  join(out, "_astro", ".htaccess"),
+  `<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=31536000, immutable"
+</IfModule>
+`,
+);
 console.log(`${out}: ${list().length} file`);

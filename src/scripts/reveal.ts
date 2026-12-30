@@ -3,6 +3,9 @@ import { SplitText } from "gsap/SplitText";
 
 const EACH = 0.04;
 
+/** Velocità con cui una scritta esce: la stessa timeline dell'entrata, all'indietro e più svelta */
+export const AWAY = -2;
+
 function letterLefts(el: HTMLElement) {
   const lefts: number[] = [];
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -21,7 +24,12 @@ function letterLefts(el: HTMLElement) {
 
 export function waveTitle(
   el: HTMLElement,
-  { delay = 0, aria = "auto" as "auto" | "hidden" | "none" } = {},
+  {
+    delay = 0,
+    aria = "auto" as "auto" | "hidden" | "none",
+    /** alla fine le lettere restano divise: le ricompone chi chiama, così si può anche tornare indietro */
+    keep = false,
+  } = {},
 ) {
   gsap.registerPlugin(SplitText);
   const lefts = letterLefts(el);
@@ -38,7 +46,7 @@ export function waveTitle(
     delay,
     ease: "sine.out",
     stagger: EACH,
-    onComplete: restore,
+    onComplete: keep ? undefined : restore,
   });
   return { tween, restore, length: split.chars.length * EACH };
 }

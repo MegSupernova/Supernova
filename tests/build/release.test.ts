@@ -19,6 +19,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 const ROOT = join(import.meta.dirname, "../..");
 const work = mkdtempSync(join(tmpdir(), "release-"));
 const OUT = join(work, "release");
+/** L'unico file che la release aggiunge a dist: la cache di `_astro` */
+const CACHE = "_astro/.htaccess";
 let files: string[] = [];
 const read = (file: string) => readFileSync(join(OUT, file), "utf8");
 const isText = (f: string) => /\.(html|js|css|xml|svg|txt)$/.test(f);
@@ -105,7 +107,7 @@ describe("release", () => {
         (f) => !/^design-system\//.test(f) && texts.includes(basename(f)),
       ),
     ).toEqual([]);
-    expect(files.filter((f) => !dist.includes(f))).toEqual([]);
+    expect(files.filter((f) => !dist.includes(f))).toEqual([CACHE]);
   });
 
   it("solo i tipi di file di un sito: niente sorgenti, source map o file nascosti", () => {
@@ -114,9 +116,20 @@ describe("release", () => {
         !/\.(html|css|js|xml|svg|png|webp|woff2|m4a)$/.test(f) ||
         f.split("/").some((part) => part.startsWith(".")),
     );
-    expect(odd).toEqual([]);
+    expect(odd).toEqual([CACHE]);
     for (const f of files.filter(isText))
       expect(read(f), f).not.toMatch(/sourceMappingURL=/);
+  });
+
+  it("cache di un anno solo per `_astro`, dove i nomi cambiano col contenuto", () => {
+    expect(read(CACHE)).toContain("max-age=31536000, immutable");
+    const plain = files.filter(
+      (f) =>
+        f.startsWith("_astro/") &&
+        f !== CACHE &&
+        !/\.[\w-]{8}(_\w+)?\.\w+$/.test(f),
+    );
+    expect(plain).toEqual([]);
   });
 
   it("niente design system, né link che ci portano", () => {
