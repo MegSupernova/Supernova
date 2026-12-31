@@ -4,6 +4,7 @@ import "@fontsource-variable/museomoderno";
 import "../styles/global.scss";
 
 import Header from "../components/Header/Header.astro";
+import { siteDescription, siteTitle } from "../data/person";
 import BaseHead from "./BaseHead.astro";
 
 interface Props {
@@ -13,8 +14,8 @@ interface Props {
 }
 
 const {
-  title = "Meg Supernova - Creative Developer",
-  description = "Meg Supernova, creative developer",
+  title = siteTitle,
+  description = siteDescription,
   noindex = false,
 } = Astro.props;
 ---
@@ -25,7 +26,7 @@ const {
 		<BaseHead title={title} description={description} noindex={noindex} />
 	</head>
 	<body>
-		<noscript><style>.Pupo__Poster { opacity: 1 !important; }</style></noscript>
+		<noscript><style>.Pupo__Poster { opacity: 1 !important; } .ScrollHint, .Header__Sound, .Header__Motion { display: none !important; }</style></noscript>
 		<Header />
 		<main>
 			<slot />

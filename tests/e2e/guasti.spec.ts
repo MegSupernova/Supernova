@@ -639,6 +639,9 @@ test.describe("senza JavaScript", () => {
       await page.getByRole("navigation").getByText(label).click();
       await expect(page.locator(what)).toBeInViewport();
     }
+    // senza script non farebbero niente
+    for (const idle of [".ScrollHint", ".MotionToggle", ".SoundToggle"])
+      await expect(page.locator(idle)).toBeHidden();
   });
 });
 

@@ -113,7 +113,8 @@ describe("release", () => {
   it("solo i tipi di file di un sito: niente sorgenti, source map o file nascosti", () => {
     const odd = files.filter(
       (f) =>
-        !/\.(html|css|js|xml|svg|png|webp|woff2|m4a)$/.test(f) ||
+        (f !== "robots.txt" &&
+          !/\.(html|css|js|xml|svg|png|webp|woff2|m4a)$/.test(f)) ||
         f.split("/").some((part) => part.startsWith(".")),
     );
     expect(odd).toEqual([CACHE]);

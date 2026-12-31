@@ -19,7 +19,9 @@ export interface Work {
   color?: string;
   /** i colori sono piatti: niente conversione in formati fotografici */
   image: ImageMetadata;
-  /** sotto al titolo, "Role & Tech": chi ha fatto cosa, e con che cosa */
+  /** sotto al titolo, "Role & Tech": chi ha fatto cosa */
+  role?: string;
+  /** e con che cosa */
   tech?: AboutRow[];
   /** un paragrafo per voce */
   text: string[];
@@ -39,8 +41,8 @@ export const works: Work[] = [
     href: "https://meg-supernova-ui.netlify.app/",
     color: "#b76073",
     image: supernovaUi,
+    role: "Idea, creatività e sviluppo",
     tech: [
-      { detail: "Idea, creatività e sviluppo" },
       { detail: "React & TypeScript" },
       { detail: "GSAP & Lenis" },
       { detail: "Three.js & MediaPipe" },

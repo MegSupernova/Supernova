@@ -17,7 +17,7 @@ export const about = {
   title: "Ciao splendore!",
   /** ogni voce va a capo */
   name: [
-    "Mi chiamo Margherita,",
+    "Mi chiamo Margherita Gregori Ferri,",
     "per gli amici Meg, Megghi o Marghe,",
     "per il wwweb Meg Supernova",
   ],
@@ -38,39 +38,38 @@ export const about = {
   ],
 };
 
+/** Per ambito. Vanno anche nei dati strutturati (`scripts/structuredData.ts`) */
+export const skills: AboutRow[] = [
+  {
+    label: "AI-assisted Development",
+    detail: "AI-assisted Coding, AI Output Review, Workflow Optimization",
+  },
+  {
+    label: "UX & Quality",
+    detail:
+      "Web Accessibility, Responsive Design, Web Performance, Code Quality",
+  },
+  {
+    label: "Leadership & Collaboration",
+    detail: "Delivery Lead, Technical Collaboration, Code Review, Mentoring",
+  },
+  {
+    label: "Creative Development",
+    detail:
+      "Figma, GSAP, Lenis, Creative Coding, Motion Design, Interactive Experiences",
+  },
+  {
+    label: "Frontend Development",
+    detail:
+      "React, TypeScript, JavaScript, HTML, CSS / SCSS, REST API Integration, Testing",
+  },
+  { label: "CMS & E-commerce", detail: "WordPress, WooCommerce" },
+  { label: "Tools", detail: "GitHub, Figma" },
+];
+
 /** Un pannello per elenco (`SkillSlides`), nell'ordine in cui scorrono */
 export const aboutLists: AboutList[] = [
-  {
-    title: "Skill tecniche",
-    rows: [
-      {
-        label: "AI-assisted Development",
-        detail: "AI-assisted Coding, AI Output Review, Workflow Optimization",
-      },
-      {
-        label: "UX & Quality",
-        detail:
-          "Web Accessibility, Responsive Design, Web Performance, Code Quality",
-      },
-      {
-        label: "Leadership & Collaboration",
-        detail:
-          "Delivery Lead, Technical Collaboration, Code Review, Mentoring",
-      },
-      {
-        label: "Creative Development",
-        detail:
-          "Figma, GSAP, Lenis, Creative Coding, Motion Design, Interactive Experiences",
-      },
-      {
-        label: "Frontend Development",
-        detail:
-          "React, TypeScript, JavaScript, HTML, CSS / SCSS, REST API Integration, Testing",
-      },
-      { label: "CMS & E-commerce", detail: "WordPress, WooCommerce" },
-      { label: "Tools", detail: "GitHub, Figma" },
-    ],
-  },
+  { title: "Skill tecniche", rows: skills },
   {
     title: "Soft skill",
     rows: [

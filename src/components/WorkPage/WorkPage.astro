@@ -14,6 +14,10 @@ const Title = level === 1 ? "h1" : "h3";
 /** i titoletti dentro alla pagina, e quello del progetto dopo */
 const Next = level === 1 ? "h2" : "h4";
 const next = nextWork(work);
+const made = [
+  ...(work.role ? [{ detail: work.role }] : []),
+  ...(work.tech ?? []),
+];
 const id = `progetto-${work.slug}`;
 ---
 
@@ -24,7 +28,7 @@ const id = `progetto-${work.slug}`;
   <div class="WorkPage__Info">
     <div class="WorkPage__Side">
       <Title class="WorkPage__Title" id={id} tabindex="-1" lang={work.lang} data-page-title>{work.title}</Title>
-      {work.tech && <SkillList class="WorkPage__Tech" rows={work.tech} mark="Role & Tech" heading={Next} lang="en" />}
+      {made.length > 0 && <SkillList class="WorkPage__Tech" rows={made} mark="Role & Tech" heading={Next} lang="en" />}
       {
         work.href && (
           <div class="WorkPage__Open" data-rise-last>

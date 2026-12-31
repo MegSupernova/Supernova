@@ -1,5 +1,10 @@
 ---
+import { skills } from "../data/about";
+import { socials } from "../data/contacts";
+import { person, siteDescription } from "../data/person";
+import { works } from "../data/works";
 import { to } from "../scripts/paths";
+import { structuredData } from "../scripts/structuredData";
 
 interface Props {
   title: string;
@@ -14,6 +19,18 @@ const noindex = Astro.props.noindex || to("/") !== "/";
 const canonical = Astro.site
   ? new URL(Astro.url.pathname, Astro.site).href
   : undefined;
+
+const data =
+  Astro.site && !noindex
+    ? structuredData({
+        site: Astro.site.href,
+        person,
+        description: siteDescription,
+        skills,
+        profiles: socials,
+        works,
+      })
+    : null;
 ---
 
 <meta charset="UTF-8" />
@@ -34,6 +51,9 @@ const canonical = Astro.site
 <meta name="description" content={description} />
 {canonical && <link rel="canonical" href={canonical} />}
 {noindex && <meta name="robots" content="noindex, nofollow" />}
+
+{!noindex && <link rel="sitemap" href={to("/sitemap-index.xml")} />}
+{data && <script is:inline type="application/ld+json" set:html={JSON.stringify(data).replaceAll("<", "\\u003c")} />}
 
 <meta property="og:type" content="website" />
 <meta property="og:title" content={title} />

@@ -39,6 +39,14 @@ describe("pagine", () => {
     expect(read("sitemap-0.xml")).not.toContain("design-system");
     expect(read("index.html")).not.toContain("noindex");
   });
+  it("robots.txt indica la sitemap del sito e non chiude niente", () => {
+    const robots = read("robots.txt");
+    const [, home] =
+      read("index.html").match(/<link rel="canonical" href="([^"]+)"/) ?? [];
+    expect(robots).toContain(`Sitemap: ${home}sitemap-index.xml`);
+    expect(files).toContain("sitemap-index.xml");
+    expect(robots).not.toMatch(/Disallow/i);
+  });
   it("le policy stanno su iubenda: i link ci portano anche senza il suo script", () => {
     const home = read("index.html");
     for (const path of ["538903", "538903/cookie-policy"])
@@ -63,6 +71,88 @@ describe("progetti", () => {
   it("il segnaposto ha la sua pagina ma resta fuori dai motori di ricerca", () => {
     expect(read("portfolio/coming-soon/index.html")).toContain("noindex");
     expect(read("sitemap-0.xml")).not.toContain("coming-soon");
+  });
+});
+
+describe("dati strutturati", () => {
+  interface Node {
+    "@type": string;
+    "@id": string;
+    [key: string]: unknown;
+  }
+  const graph = (page: string): Node[] => {
+    const [, json] =
+      read(page).match(
+        /<script type="application\/ld\+json">(.*?)<\/script>/s,
+      ) ?? [];
+    return json ? JSON.parse(json)["@graph"] : [];
+  };
+  const one = (type: string, page = "index.html") =>
+    graph(page).find((n) => n["@type"] === type) as Node;
+  /** Il testo che si legge nella pagina, senza script, stili e attributi */
+  const text = (page: string) =>
+    read(page)
+      .replace(/<(script|style)\b.*?<\/\1>/gs, "")
+      .replace(/<[^>]+>/g, "")
+      .replaceAll("&amp;", "&")
+      .replaceAll("&#39;", "'")
+      .replace(/\s+/g, " ");
+  const open = [
+    "index.html",
+    ...real.map((w) => `portfolio/${w.slug}/index.html`),
+  ];
+
+  it("persona, sito e progetti sono gli stessi in ogni pagina, e i rimandi portano a loro", () => {
+    for (const page of open) {
+      const nodes = graph(page);
+      expect(nodes).toEqual(graph("index.html"));
+      expect(nodes.map((n) => n["@type"])).toEqual([
+        "Person",
+        "WebSite",
+        ...real.map(() => "CreativeWork"),
+      ]);
+      const ids = nodes.map((n) => n["@id"]);
+      expect(new Set(ids).size).toBe(ids.length);
+      const refs = [
+        ...JSON.stringify(nodes).matchAll(/\{"@id":"([^"]+)"\}/g),
+      ].map((m) => m[1]);
+      expect(refs.length).toBeGreaterThan(1);
+      for (const ref of refs) expect(ids).toContain(ref);
+    }
+  });
+  it("dicono solo quello che si legge anche nella pagina", () => {
+    const home = text("index.html");
+    const me = one("Person");
+    expect(me.name).toBe("Margherita Gregori Ferri");
+    for (const said of [
+      me.name,
+      me.alternateName,
+      ...(me.knowsAbout as string[]),
+    ])
+      expect(home).toContain(said);
+    for (const link of me.sameAs as string[])
+      expect(read("index.html")).toContain(`href="${link}"`);
+    for (const { slug } of real) {
+      const page = `portfolio/${slug}/index.html`;
+      const work = graph(page).find((n) =>
+        n["@id"].endsWith(`/${slug}/#project`),
+      ) as Node;
+      const { roleName } = work.creator as { roleName: string };
+      for (const said of [
+        work.name,
+        work.description,
+        roleName,
+        ...(work.keywords as string[]),
+      ])
+        expect(text(page)).toContain(said);
+      expect(read(page)).toContain(`<link rel="canonical" href="${work.url}"`);
+      expect(files).toContain(new URL(work.image as string).pathname.slice(1));
+    }
+  });
+  it("il segnaposto e le pagine fuori dai motori di ricerca non ne hanno", () => {
+    expect(JSON.stringify(graph("index.html"))).not.toMatch(/coming.soon/i);
+    for (const page of pages.filter((p) => !open.includes(p)))
+      expect(read(page), page).not.toContain("ld+json");
   });
 });
 

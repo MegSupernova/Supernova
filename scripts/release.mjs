@@ -29,7 +29,7 @@ if (name) {
   });
   if (status !== 0) process.exit(status ?? 1);
   for (const file of readdirSync(out))
-    if (file.startsWith("sitemap")) rmSync(join(out, file));
+    if (/^(sitemap|robots)/.test(file)) rmSync(join(out, file));
 } else {
   if (!existsSync("dist/index.html")) {
     console.error("Manca dist/: prima `npm run build`");
