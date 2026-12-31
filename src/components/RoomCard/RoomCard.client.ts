@@ -1,5 +1,6 @@
 import gsap from "gsap";
 import { cardIn, cardOut, rowsOut } from "../../scripts/card";
+import { fadeIn, isStill } from "../../scripts/motion";
 import { revealLine, waveTitle } from "../../scripts/reveal";
 
 const GAP = 16;
@@ -8,7 +9,6 @@ const NAVBAR = 80;
 export function setupClientRoomCard(card: HTMLDialogElement) {
   const title = card.querySelector<HTMLElement>("[data-title]");
   const rows = [...card.querySelectorAll<HTMLElement>("[data-rise]")];
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   const full = window.matchMedia("(width < 768px), (height <= 560px)");
   const abort = new AbortController();
   const { signal } = abort;
@@ -60,8 +60,13 @@ export function setupClientRoomCard(card: HTMLDialogElement) {
 
   const close = () => {
     if (!card.open || leaving) return;
-    if (still.matches) return shut();
     leaving = true;
+    if (isStill()) {
+      card
+        .animate([{ opacity: 1 }, { opacity: 0 }], 200)
+        .finished.then(shut, () => {});
+      return;
+    }
     line?.progress(1);
     const origin = place();
     line = gsap.timeline({ onComplete: shut });
@@ -123,7 +128,7 @@ export function setupClientRoomCard(card: HTMLDialogElement) {
       card.focus({ preventScroll: true });
       card.scrollTop = 0;
       const origin = place();
-      if (still.matches) return;
+      if (isStill()) return fadeIn(card);
       line = gsap.timeline();
       if (full.matches)
         line.fromTo(

@@ -1,3 +1,5 @@
+@use "../../styles/still" as *;
+
 .Header {
   position: fixed;
   inset: 0 0 auto;
@@ -121,6 +123,26 @@
     }
   }
 
+  &__Scroll {
+    position: fixed;
+    left: 50%;
+    bottom: var(--dock);
+    translate: -50% 0;
+    pointer-events: auto;
+    transition: opacity 0.6s ease 0.5s;
+
+    :root.is-preloading & {
+      visibility: hidden;
+      opacity: 0;
+    }
+
+    // "vai avanti" arriva col focus nello stesso posto; senza 3D il prato è in fondo alla pagina
+    :root:has(.World__Next :focus-visible) &,
+    :root.is-past-hero:not(.is-one-screen) & {
+      visibility: hidden;
+    }
+  }
+
   &__Brand {
     grid-area: brand;
     justify-self: start;
@@ -150,19 +172,12 @@
         opacity: 0;
         transition-delay: 0s, 0s, 0.4s;
 
-        @media (prefers-reduced-motion: no-preference) {
-          translate: 0 -0.5rem;
-        }
+        translate: 0 -0.5rem;
       }
     }
 
     :root.is-preloading & {
       animation: header-brand-in 1s var(--ease-out) 0.15s both;
-
-      @media (prefers-reduced-motion: reduce) {
-        animation-name: header-brand-fade;
-        animation-duration: 0.5s;
-      }
     }
 
     :root.is-preloading &,
@@ -237,9 +252,14 @@
       }
     }
 
-    @media (prefers-reduced-motion: reduce) {
+    @include still {
       &::before {
-        transition: none;
+        scale: 1;
+        opacity: 0;
+      }
+
+      &[aria-current]::before {
+        opacity: 1;
       }
     }
   }
@@ -259,10 +279,15 @@
       visibility: hidden;
       opacity: 0;
       translate: 0 -0.75rem;
+    }
+  }
 
-      @media (prefers-reduced-motion: reduce) {
-        translate: none;
-      }
+  @include still {
+    .Header__Brand--Home,
+    .Header__Sound,
+    .Header__Motion,
+    .Header__Nav {
+      translate: none;
     }
   }
 }
@@ -276,11 +301,5 @@
   to {
     clip-path: inset(0 0 -0.2em 0);
     translate: 0 0;
-  }
-}
-
-@keyframes header-brand-fade {
-  from {
-    opacity: 0;
   }
 }

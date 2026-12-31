@@ -1,5 +1,16 @@
+@use "../../styles/still" as *;
+
 .Stage {
   --pupo-size: clamp(29rem, min(160vw, 104svh), 75rem);
+  // quanto di lui resta sotto al bordo dello schermo
+  --pupo-low: 0.32;
+
+  // di traverso c'è meno altezza: più in basso, o copre "Developer". Un po' più piccolo, o il bordo
+  // gli taglia gli occhi
+  @media (orientation: landscape) {
+    --pupo-size: clamp(18rem, 90svh, 75rem);
+    --pupo-low: 0.365;
+  }
 
   position: relative;
   isolation: isolate;
@@ -8,7 +19,7 @@
   &__Track {
     position: absolute;
     z-index: 2;
-    top: calc(100svh + var(--pupo-size) * 0.32 - var(--pupo-size));
+    top: calc(100svh + var(--pupo-size) * var(--pupo-low) - var(--pupo-size));
     left: 50%;
     width: var(--pupo-size);
     margin-left: calc(var(--pupo-size) * -0.5);
@@ -24,6 +35,10 @@
 
     :root.is-preloading & {
       translate: 0 22%;
+    }
+
+    @include still {
+      translate: none;
     }
   }
 
@@ -62,14 +77,6 @@
     .Landing__Ground,
     .Landing__Contact {
       display: none;
-    }
-
-    // l'onda delle scritte è in `Hero.client.ts`; con meno movimento c'è una dissolvenza
-    @media (prefers-reduced-motion: reduce) {
-      .Hero__Name,
-      .Hero__Line {
-        transition: opacity 0.5s ease;
-      }
     }
   }
 

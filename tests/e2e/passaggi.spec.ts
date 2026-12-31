@@ -7,6 +7,7 @@ import {
   listOpen,
   menu,
   test,
+  toStudio,
   world,
 } from "./site";
 
@@ -75,13 +76,12 @@ test("cambiare idea mentre la linea si apre porta all'ultima scelta", async ({
 test("l'header ha lastra e filo solo dove si legge, non sui disegni", async ({
   page,
 }) => {
-  await enter(page, "/?vai=ciao");
+  await enter(page, "/?vai=salotto");
   await inside(page, "ciao");
   await expect.poll(() => glass(page)).toBe("0 false");
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => glass(page)).toBe("1 true");
-  await menu(page, "portfolio").click();
-  await inside(page, "lavori");
+  await toStudio(page);
   await expect.poll(() => glass(page)).toBe("0 false");
   await page.keyboard.press("ArrowDown");
   await listOpen(page);

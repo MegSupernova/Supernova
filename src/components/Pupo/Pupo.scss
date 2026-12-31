@@ -1,3 +1,5 @@
+@use "../../styles/still" as *;
+
 :where(.Pupo) {
   position: relative;
   aspect-ratio: 1;
@@ -46,10 +48,8 @@
     opacity: 1;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    &__Poster,
-    &__Canvas {
-      transition: none;
+  @include still {
+    .Pupo__Canvas {
       translate: none;
     }
   }

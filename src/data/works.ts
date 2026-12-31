@@ -1,6 +1,7 @@
 import type { ImageMetadata } from "astro";
 import comingSoon from "../assets/lavori/coming-soon.webp";
 import supernovaUi from "../assets/lavori/supernova-ui.webp";
+import type { AboutRow } from "./about.ts";
 
 /** I progetti della stanza Lavori, nell'ordine in cui scorrono. Ognuno ha anche la sua pagina,
  *  `/portfolio/<slug>/`. Un progetto nuovo è una voce in più qui e un'immagine larga, col soggetto
@@ -10,13 +11,17 @@ export interface Work {
   title: string;
   /** a destra, nell'elenco */
   short?: string;
-  /** sotto all'immagine, prima del bottone */
+  /** sotto all'immagine, prima di `text` */
   intro?: string;
   /** il sito, se è online */
   href?: string;
+  /** uno dei colori del progetto, per il bottone e il pallino di "Role & Tech". Almeno 3:1 con `--clr-bg` */
+  color?: string;
   /** i colori sono piatti: niente conversione in formati fotografici */
   image: ImageMetadata;
-  /** dopo il bottone, un paragrafo per voce */
+  /** sotto al titolo, "Role & Tech": chi ha fatto cosa, e con che cosa */
+  tech?: AboutRow[];
+  /** un paragrafo per voce */
   text: string[];
   /** lingua del titolo, se non è un nome proprio */
   lang?: string;
@@ -32,7 +37,15 @@ export const works: Work[] = [
     intro:
       "Supernova UI è un sito interattivo sulle supernove di tipo Ia: una gigante rossa, una nana bianca e l'esplosione finale, in una scena 3D che si anima seguendo lo scroll.",
     href: "https://meg-supernova-ui.netlify.app/",
+    color: "#b76073",
     image: supernovaUi,
+    tech: [
+      { detail: "Idea, creatività e sviluppo" },
+      { detail: "React & TypeScript" },
+      { detail: "GSAP & Lenis" },
+      { detail: "Three.js & MediaPipe" },
+      { detail: "SCSS & Vite" },
+    ],
     text: [
       "Supernova UI racconta come nasce una supernova di tipo Ia. Lo scroll guida la scena 3D: la nana bianca sottrae gas alla gigante rossa, si avvicina al limite ed esplode.",
       "Puoi anche giocare con le stelle, muovendo la mano davanti alla videocamera.",

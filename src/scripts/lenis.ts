@@ -1,5 +1,6 @@
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
+import { isMotionPaused } from "./motion";
 
 declare global {
   interface Window {
@@ -13,6 +14,10 @@ export function setupLenis() {
     duration: 1,
     touchMultiplier: 2,
     autoRaf: true,
+    smoothWheel: !isMotionPaused(),
+  });
+  window.addEventListener("motion:change", () => {
+    lenis.options.smoothWheel = !isMotionPaused();
   });
   window.__lenis = lenis;
   const html = document.documentElement;

@@ -23,16 +23,6 @@
   &.is-on.is-playing &__Wave {
     animation-play-state: running;
   }
-
-  :root.is-motion-paused &.is-on.is-playing &__Wave {
-    animation-play-state: paused;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    &__Wave {
-      animation: none;
-    }
-  }
 }
 
 @keyframes SoundToggle-wave {

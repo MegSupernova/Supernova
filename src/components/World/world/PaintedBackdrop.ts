@@ -10,10 +10,10 @@ const RIDGES = [45, 68, 99, 138];
 const EDGES = [0, 53, 78, 110, 999];
 const ROOM_SUN = [0.1, 0.12, 0.085];
 
-const swap = (code: string, from: string, to: string) => {
-  if (!code.includes(from))
-    throw new Error(`Panorama dipinto: manca «${from}»`);
-  return code.replace(from, to);
+/** Cambia un pezzo di uno shader; se non c'è più si vede subito */
+export const swap = (code: string, from: string, to: string) => {
+  if (!code.includes(from)) throw new Error(`Shader dipinto: manca «${from}»`);
+  return code.replace(from, () => to);
 };
 
 function skyline(mountains: THREE.BufferGeometry) {

@@ -7,6 +7,7 @@ import type { Room } from "../Room";
 
 const MOVING = new Set(["tulipani", "pianta", "pinguino"]);
 const LAMP = "lampada";
+const CHAIR = "sedia";
 const SMALLEST = 24;
 
 export function createThings(
@@ -15,6 +16,7 @@ export function createThings(
     room: () => Room | null;
     ready: () => boolean;
     onPortfolio: () => void;
+    onSpin: () => void;
     still: () => boolean;
     onMove: () => void;
   },
@@ -26,7 +28,6 @@ export function createThings(
   for (const b of group?.querySelectorAll<HTMLElement>("[data-thing]") ?? []) {
     const id = b.dataset.thing as string;
     buttons.set(id, b);
-    if (b instanceof HTMLAnchorElement) continue;
     b.addEventListener("click", () => api.use(id), { signal: abort.signal });
     if (id === LAMP) {
       b.ariaPressed = "false";
@@ -45,7 +46,8 @@ export function createThings(
   const corner = new THREE.Vector3();
   let usable = false;
   let lit: Room | null = null;
-  const works = (id: string) => !(events.still() && MOVING.has(id));
+  const works = (id: string) =>
+    !(events.still() && (MOVING.has(id) || id === CHAIR));
   const light = (on: boolean) => {
     lit?.leave(LAMP);
     lit = on ? events.room() : null;
@@ -90,6 +92,7 @@ export function createThings(
     use(id: string) {
       if (!api.usable) return;
       if (id === "computer") events.onPortfolio();
+      else if (id === CHAIR) events.onSpin();
       else if (id === LAMP) light(!lit);
       else if (MOVING.has(id)) {
         events.room()?.poke(id);
@@ -97,9 +100,7 @@ export function createThings(
         events.onMove();
       } else {
         const by = buttons.get(id);
-        if (by instanceof HTMLAnchorElement)
-          window.open(by.href, "_blank", "noopener");
-        else if (by) cards.get(id)?.show(by);
+        if (by) cards.get(id)?.show(by);
       }
     },
     place(camera: THREE.Camera, w: number, h: number) {

@@ -10,6 +10,7 @@ import {
   scrollWorks,
   test,
   toMeadow,
+  toStudio,
   world,
 } from "./site";
 
@@ -37,14 +38,18 @@ test("il menu porta alle tre stanze e segna dove si è @mobile", async ({
   page,
 }) => {
   await enter(page);
-  for (const [label, room] of [
-    ["ciao!", "ciao"],
-    ["portfolio", "lavori"],
-    ["contatti", "contatti"],
+  for (const [label, room, title] of [
+    ["ciao!", "ciao", "Ciao splendore!"],
+    ["portfolio", "lavori", "Portfolio"],
+    ["contatti", "contatti", "Conosciamoci"],
   ] as const) {
     await menu(page, label).click();
     await inside(page, room);
     await expect(menu(page, label)).toHaveAttribute("aria-current", "location");
+    // dritto a quello che si legge: il testo di Meg e i progetti, non la stanza
+    await expect(page.getByRole("heading", { name: title })).toBeInViewport();
+    // e chi usa la tastiera riparte da lì
+    await expect(page.getByRole("heading", { name: title })).toBeFocused();
   }
   await expect(page.locator(".World__Mail")).toBeInViewport();
 });
@@ -94,7 +99,7 @@ test("in giù si gira tra le stanze, in su si torna indietro", async ({
 test("il nome nella navbar riporta alla hero senza ricaricare", async ({
   page,
 }) => {
-  await enter(page, "/?vai=ciao");
+  await enter(page, "/?vai=salotto");
   await inside(page, "ciao");
   await page.evaluate(() => {
     (window as unknown as { same: boolean }).same = true;
@@ -110,7 +115,7 @@ test("il nome nella navbar riporta alla hero senza ricaricare", async ({
 test("gli oggetti di ciao! aprono e chiudono la modalina dalla tastiera", async ({
   page,
 }) => {
-  await enter(page, "/?vai=ciao");
+  await enter(page, "/?vai=salotto");
   await inside(page, "ciao");
   const books = page.getByRole("button", { name: /^Libri/ });
   await books.focus();
@@ -207,9 +212,19 @@ test("in basso tutto poggia sulla stessa linea @mobile", async ({ page }) => {
   const icon = await box(".Header__Motion .Toggle__Icon");
   const sound = await box(".Header__Sound .Toggle__Icon");
   expect([icon.width, icon.height]).toEqual([sound.width, sound.height]);
-  expect(Math.abs((await bottom(".World__Keys")) - motion)).toBeLessThan(3);
+  // al centro c'è "scroll down", con le frecce subito sopra
+  expect(Math.abs((await bottom(".ScrollHint")) - motion)).toBeLessThan(3);
+  expect(await bottom(".World__Keys")).toBeGreaterThan(
+    (await bottom(".ScrollHint")) + 32,
+  );
   await menu(page, "ciao!").click();
   await inside(page, "ciao");
+  // dal testo alla stanza, senza il focus su "vai avanti"
+  await page.keyboard.press("ArrowUp");
+  await page
+    .locator("[data-world-continue]")
+    .first()
+    .evaluate((e: HTMLElement) => e.blur());
   await page.waitForTimeout(1500);
   expect(Math.abs((await bottom(".World__Back")) - motion)).toBeLessThan(3);
   // "vai avanti" è per chi naviga da tastiera: si vede solo col focus
@@ -233,9 +248,9 @@ test("telefono in orizzontale: le frecce non coprono il pupo", async ({
 test("in ciao! il pallino è sempre in vista sugli oggetti con la modalina @mobile", async ({
   page,
 }) => {
-  await enter(page, "/?vai=ciao");
+  await enter(page, "/?vai=salotto");
   await inside(page, "ciao");
-  for (const thing of ["libri", "macchina", "quadro"])
+  for (const thing of ["libri", "quadro"])
     await expect(
       page.locator(`[data-thing="${thing}"] .World__Enter`),
     ).toHaveCSS("opacity", "1");
@@ -260,21 +275,13 @@ async function settled(thing: Locator) {
   return box;
 }
 
-test("la macchina fotografica apre Instagram, senza modalina @mobile", async ({
+test("la macchina fotografica per ora non porta da nessuna parte", async ({
   page,
-  context,
 }) => {
-  await context.route(/instagram\.com/, (r) => r.fulfill({ body: "" }));
-  await enter(page, "/?vai=ciao");
+  await enter(page, "/?vai=salotto");
   await inside(page, "ciao");
-  const link = page.getByRole("link", { name: /fotografica.*nuova scheda/ });
-  await expect(link).toBeVisible();
-  const box = await settled(link);
-  const opened = context.waitForEvent("page");
-  // si tocca il disegno, non il link che gli sta sopra per la tastiera
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  expect((await opened).url()).toContain("instagram.com/meg_supernova");
-  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Libri/ })).toBeVisible();
+  await expect(page.locator('[data-thing="macchina"]')).toHaveCount(0);
 });
 
 test("nello studio la lampada si accende passandoci sopra e dalla tastiera", async ({
@@ -335,16 +342,42 @@ test("il pinguino si abbassa sotto alla mano e poi torna su", async ({
   await expect.poll(dark).toBeGreaterThan(up * 0.9);
 });
 
+test("la sedia dello studio fa un giro col pupo sopra e si riferma dov'era @mobile", async ({
+  page,
+}) => {
+  await enter(page, "/?vai=studio");
+  await inside(page, "lavori");
+  const spun = async () => (await world(page))?.spun ?? 0;
+  const chair = page.getByRole("button", { name: /^Sedia/ });
+  const box = await settled(chair);
+  expect(await spun()).toBe(0);
+  // sul bordo della seduta: in mezzo c'è il pupo
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.8);
+  await expect.poll(spun).toBeGreaterThan(3);
+  await expect.poll(spun, { timeout: 8000 }).toBe(0);
+  await chair.press("Enter");
+  await expect.poll(spun).toBeGreaterThan(1);
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await world(page))?.dest).toBeNull();
+});
+
+test("motion off: la sedia non gira", async ({ page }) => {
+  await enter(page, "/?vai=studio");
+  await inside(page, "lavori");
+  await expect(page.getByRole("button", { name: /^Sedia/ })).toBeVisible();
+  await page.getByRole("button", { name: "Motion" }).click();
+  await expect(page.getByRole("button", { name: /^Sedia/ })).toBeHidden();
+});
+
 test("nello studio il computer porta ai progetti; in ciao! non c'è più @mobile", async ({
   page,
 }) => {
-  await enter(page, "/?vai=ciao");
+  await enter(page, "/?vai=salotto");
   await inside(page, "ciao");
   const computer = page.getByRole("button", { name: /^Computer/ });
   await expect(page.getByRole("button", { name: /^Libri/ })).toBeVisible();
   await expect(computer).toBeHidden();
-  await menu(page, "portfolio").click();
-  await inside(page, "lavori");
+  await toStudio(page);
   await expect(page.getByRole("button", { name: /^Libri/ })).toBeHidden();
   await computer.press("Enter");
   await listOpen(page);
@@ -577,4 +610,78 @@ test("contatti: il titolo sta tutto nello schermo", async ({ page }) => {
     });
     expect(right, `${width}×${height}`).toBeLessThanOrEqual(width);
   }
+});
+
+test('"indietro" ripercorre le stanze, poi la hero, e solo dopo esce dal sito @browser @mobile', async ({
+  page,
+}) => {
+  await page.goto("/404.html");
+  await enter(page);
+  await built(page);
+  const under = page.getByRole("heading", { name: "Ciao splendore!" });
+  const works = page.getByRole("heading", { name: "Portfolio" });
+  await menu(page, "ciao!").click();
+  await inside(page, "ciao");
+  await menu(page, "portfolio").click();
+  await inside(page, "lavori");
+  // cambiare stanza da dentro a un progetto non lascia voci doppie
+  await page.locator('[data-works-list] [data-work="supernova-ui"]').focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/portfolio\/supernova-ui/);
+  await page.waitForTimeout(1500);
+  await menu(page, "contatti").click();
+  await inside(page, "contatti");
+
+  await page.goBack();
+  await inside(page, "lavori");
+  await expect(works).toBeInViewport();
+  await page.goBack();
+  await inside(page, "ciao");
+  await expect(under).toBeInViewport();
+  await page.goForward();
+  await inside(page, "lavori");
+  await page.goBack();
+  await inside(page, "ciao");
+  await page.goBack();
+  await expect(page.locator("html")).not.toHaveClass(/is-past-hero|is-wiping/);
+  await expect(page.locator(".Hero__Name")).toHaveCSS("opacity", "1");
+  await page.goBack();
+  await expect(page).toHaveURL(/404/);
+});
+
+test('"indietro" da una porta riporta sul prato, e due colpi insieme non si perdono', async ({
+  page,
+}) => {
+  await enter(page);
+  await toMeadow(page);
+  await page.locator('[data-world-go="contatti"]').press("Enter");
+  await inside(page, "contatti");
+  await menu(page, "ciao!").click();
+  await inside(page, "ciao");
+  await menu(page, "portfolio").click();
+  await inside(page, "lavori");
+  await page.evaluate(async () => {
+    history.back();
+    await new Promise((r) => setTimeout(r, 300));
+    history.back();
+  });
+  await inside(page, "contatti");
+  await page.goBack();
+  await expect
+    .poll(async () => (await world(page))?.mode, { timeout: 20_000 })
+    .toBe("meadow");
+  await expect(page.locator("html")).toHaveClass(/is-past-hero/);
+});
+
+test('da un\'altra pagina a una stanza: "indietro" riporta a quella pagina', async ({
+  page,
+}) => {
+  await page.goto("/404.html");
+  await enter(page, "/?vai=ciao");
+  await inside(page, "ciao");
+  await expect(
+    page.getByRole("heading", { name: "Ciao splendore!" }),
+  ).toBeInViewport();
+  await page.goBack();
+  await expect(page).toHaveURL(/404/);
 });

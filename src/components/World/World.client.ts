@@ -2,17 +2,23 @@ import { loadIubenda } from "../../scripts/iubenda";
 import { loadTask, withLimit } from "../../scripts/loading";
 import { to } from "../../scripts/paths";
 import type { PupoScene } from "../Pupo/Pupo.scene";
+import { createVisits } from "./visits";
 import type { Destination } from "./world/config";
 import type { createWorldDirector as create } from "./world/WorldDirector";
 
 type WorldDirector = ReturnType<typeof create>;
 
-const FADE_OUT = 550;
-const FADE_IN = 700;
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 const isDestination = (v: unknown): v is Destination =>
   v === "ciao" || v === "lavori" || v === "contatti";
+/** `salotto` e `studio` sono le stanze; `ciao` e `portfolio` quello che c'è sotto, come dal menu */
+const ROOMS: Record<string, Destination> = {
+  salotto: "ciao",
+  studio: "lavori",
+  portfolio: "lavori",
+};
+const roomOf = (name: string): Destination | null =>
+  isDestination(name) ? name : (ROOMS[name] ?? null);
+const isDeep = (name: string) => name === "ciao" || name === "portfolio";
 
 /**
  * Il mondo intero (prato, portali, stanze) si prepara subito dopo il pupo e fa parte del
@@ -31,31 +37,57 @@ export function setupClientWorld() {
   // l'àncora c'è quando una voce del menu si apre in un'altra scheda
   const asked =
     new URLSearchParams(location.search).get("vai") ?? location.hash.slice(1);
-  const toList = asked === "portfolio";
-  let pending: Destination | null =
-    toList || asked === "studio"
-      ? "lavori"
-      : isDestination(asked)
-        ? asked
-        : null;
+  let pending: Destination | null = roomOf(asked);
+  /** se si vuole subito quello che sta sotto alla stanza: il testo di ciao!, i progetti */
+  let deep = isDeep(asked);
   let here: Destination | null = null;
   let live = false;
   let open = false;
   let flat = false;
   let homing = false;
   let afterHome: Destination | null = null;
+  const html = document.documentElement;
+  let fromHero = false;
+  const visits = createVisits(root, {
+    hasty: () => homing || !(open || flat),
+    onMeadow: () => !homing && !fromHero,
+    async onTravel({ place, below, meadow }) {
+      if (place === here && !root.classList.contains("is-sliding")) return;
+      if (place) return go(place, below);
+      if (flat) {
+        openFlat(ui, null);
+        if (!meadow) window.scrollTo({ top: 0, behavior: "instant" });
+      } else if (homing) afterHome = null;
+      else if (!open || !director) pending = null;
+      else if (meadow) director.goMeadow();
+      else toHero(director);
+    },
+  });
+  // tornando da un altro sito, o dalla pagina di un progetto, si riapre la stanza da cui si era usciti
+  const [visit] = performance.getEntriesByType(
+    "navigation",
+  ) as PerformanceNavigationTiming[];
+  if (visit?.type === "back_forward" && isDestination(history.state?.place)) {
+    pending = history.state.place;
+    deep = !!history.state.below;
+  } else {
+    history.replaceState(null, "");
+    if (pending) visits.replaceNext();
+  }
   const showFlat = (d: Destination) => {
     openFlat(ui, d);
     root.scrollIntoView();
   };
-  const go = (d: Destination) => {
+  const go = (d: Destination, below = false) => {
+    fromHero = !here && !html.classList.contains("is-past-hero");
+    deep = below;
     if (homing) {
       afterHome = d;
       window.dispatchEvent(new CustomEvent("world:place", { detail: d }));
     } else if (open) {
       here = d; // se il 3D si rompe per strada, si apre il testo di questa
       try {
-        director?.goStraight(d);
+        director?.goStraight(d, below);
       } catch (error) {
         console.error(error);
         giveUp();
@@ -74,17 +106,36 @@ export function setupClientWorld() {
       if (!isDestination(d)) return;
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      go(d);
+      go(d, true);
+      land(link);
     });
+  /** Il focus segue la scelta del menu: sul titolo di dove si arriva, non sul link lasciato indietro */
+  let leaving: HTMLElement | null = null;
+  const land = (link: HTMLElement | null) => {
+    leaving = link;
+    window.setTimeout(() => {
+      if (!leaving || document.activeElement !== leaving || !here) return;
+      const title = [
+        "[data-world-under] [data-title]",
+        "[data-works-list] h3",
+        `[data-world-panel="${here}"] h3`,
+      ]
+        .map((what) => ui.querySelector<HTMLElement>(what))
+        .find((el) => el && !el.closest("[inert], [hidden]"));
+      if (!title) return;
+      leaving = null;
+      title.focus({ preventScroll: true });
+    });
+  };
 
   // un'àncora scritta a mano nell'indirizzo: il browser sposta la pagina, e qui torna al suo posto
   window.addEventListener("hashchange", () => {
     const name = location.hash.slice(1);
-    const d = name === "portfolio" ? "lavori" : name;
+    const d = roomOf(name);
     if (!live || !name) return;
     window.scrollTo({ top: 0, behavior: "instant" });
-    history.replaceState(null, "", to("/"));
-    if (isDestination(d)) go(d);
+    history.replaceState({ place: here }, "", to("/"));
+    if (d) go(d, isDeep(name));
   });
 
   for (const b of ui.querySelectorAll<HTMLElement>("[data-world-go]"))
@@ -103,7 +154,11 @@ export function setupClientWorld() {
 
   window.addEventListener("world:place", (e) => {
     const { detail } = e as CustomEvent<Destination | null>;
+    // il 3D che si spegne lascia la stanza, ma chi guarda no: niente voce nuova, o "avanti" si perde
+    if (!(flat && director)) visits.record(detail);
     here = detail;
+    fromHero = false;
+    land(leaving);
     if (detail === "contatti") loadIubenda();
     for (const link of document.querySelectorAll<HTMLElement>(
       "[data-world-link]",
@@ -113,7 +168,6 @@ export function setupClientWorld() {
       else link.removeAttribute("aria-current");
   });
 
-  const html = document.documentElement;
   html.classList.add("is-growing");
   const loading = loadTask("mondo", 5);
 
@@ -122,10 +176,7 @@ export function setupClientWorld() {
     const PLACE = "dev:posto";
     const stored = sessionStorage.getItem(PLACE);
     sessionStorage.removeItem(PLACE);
-    const [entry] = performance.getEntriesByType(
-      "navigation",
-    ) as PerformanceNavigationTiming[];
-    if (entry?.type === "reload")
+    if (visit?.type === "reload")
       reopen = isDestination(stored) || stored === "prato" ? stored : null;
 
     let room: Destination | null = null;
@@ -149,46 +200,30 @@ export function setupClientWorld() {
     window.addEventListener("site:enter", () => resolve(), { once: true });
   });
 
-  const page = document.querySelector<HTMLElement>("main");
   const brand = document.querySelector<HTMLElement>(".Header__Brand--Home");
   let director: WorldDirector | null = null;
-  const toHero = async (from: WorldDirector, main: HTMLElement) => {
+  const toHero = async (from: WorldDirector) => {
     homing = true;
     afterHome = null;
     if (document.activeElement === brand)
       document
         .querySelector<HTMLElement>(".Hero__Name")
         ?.focus({ preventScroll: true });
-    if (!(await from.goHero())) await fadeToHero(from, main);
+    if (!(await from.goHero())) {
+      await from.close();
+      window.dispatchEvent(new CustomEvent("pupo:home"));
+    }
     homing = false;
-    if (afterHome) go(afterHome);
-  };
-  /** Con meno movimento, al posto della linea c'è una dissolvenza */
-  const fadeToHero = async (from: WorldDirector, main: HTMLElement) => {
-    await from.close();
-    const veil = main.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: FADE_OUT,
-      easing: "ease-in-out",
-      fill: "forwards",
-    });
-    await veil.finished;
-    window.dispatchEvent(new CustomEvent("pupo:home"));
-    await wait(100);
-    const shown = main.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: FADE_IN,
-      easing: "ease-out",
-    });
-    veil.cancel();
-    if (afterHome) await shown.finished;
+    if (afterHome) go(afterHome, deep);
   };
   brand?.addEventListener("click", (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (!live || !director || !page) return;
+    if (!live || !director) return;
     e.preventDefault();
     if (homing) {
       afterHome = null;
       window.dispatchEvent(new CustomEvent("world:place", { detail: null }));
-    } else toHero(director, page);
+    } else toHero(director);
   });
 
   const scene = () => (window as unknown as { pupo?: PupoScene }).pupo;
@@ -239,8 +274,7 @@ export function setupClientWorld() {
       await entered;
       if (flat) return;
       open = true;
-      if (pending)
-        director.goStraight(pending, toList && pending === "lavori", true);
+      if (pending) director.goStraight(pending, deep, true);
       else if (reopen === "prato")
         window.dispatchEvent(
           new CustomEvent("pupo:drop", { detail: { now: true } }),

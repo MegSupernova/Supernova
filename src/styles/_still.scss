@@ -1,0 +1,12 @@
+/// Movimento ridotto dal sistema o "Motion off" dal bottone: stesse regole, un posto solo
+@mixin still {
+  @media (prefers-reduced-motion: reduce) {
+    :root:root & {
+      @content;
+    }
+  }
+
+  :root.is-motion-paused & {
+    @content;
+  }
+}

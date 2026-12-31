@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 export { breathe, pace } from "../../../scripts/pace";
 
@@ -129,12 +128,45 @@ export function roundedRect(w: number, h: number, r: number, y0 = -h / 2) {
   return s;
 }
 
+/** Forme in una sola: tutte con gli stessi attributi, e tutte con l'indice o tutte senza.
+ *  Quella di three.js pesa troppo per quello che serve qui */
+export function pile(list: THREE.BufferGeometry[]) {
+  const out = new THREE.BufferGeometry();
+  for (const name of Object.keys(list[0].attributes)) {
+    const parts = list.map((g) => g.getAttribute(name));
+    const { itemSize, normalized } = parts[0];
+    const all = new Float32Array(
+      parts.reduce((n, a) => n + a.count * itemSize, 0),
+    );
+    let at = 0;
+    for (const { array } of parts) {
+      all.set(array, at);
+      at += array.length;
+    }
+    out.setAttribute(
+      name,
+      new THREE.BufferAttribute(all, itemSize, normalized),
+    );
+  }
+  if (list[0].index) {
+    let from = 0;
+    out.setIndex(
+      list.flatMap((g) => {
+        const index = Array.from(g.index?.array ?? [], (i) => i + from);
+        from += g.getAttribute("position").count;
+        return index;
+      }),
+    );
+  }
+  return out;
+}
+
 export function merge(list: THREE.BufferGeometry[]) {
   const flat = list.map((g) => (g.index ? g.toNonIndexed() : g));
   // le scatole non hanno coordinate per le immagini: nel mucchio non le ha nessuno
   if (flat.some((g) => !g.hasAttribute("uv")))
     for (const g of flat) g.deleteAttribute("uv");
-  const out = mergeGeometries(flat);
+  const out = pile(flat);
   for (const g of new Set([...list, ...flat])) g.dispose();
   return out;
 }

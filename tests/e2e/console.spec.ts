@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 import {
   enter,
   expect,
-  goDown,
   inside,
   listOpen,
   menu,
@@ -63,7 +62,7 @@ test("il giro di tutto il sito: né errori né avvisi in console, nessun file ma
 
   await menu(page, "portfolio").click();
   await inside(page, "lavori");
-  await goDown(page);
+  await listOpen(page);
   await openAndClose(page, "supernova-ui");
   await openAndClose(page, "coming-soon");
   await listOpen(page);

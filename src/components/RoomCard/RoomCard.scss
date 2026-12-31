@@ -1,3 +1,5 @@
+@use "../../styles/still" as *;
+
 .RoomCard {
   --pad: 1.5rem;
 
@@ -154,10 +156,9 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    &__Icon,
-    &__Circle {
-      transition: none;
+  @include still {
+    .RoomCard__Close .RoomCard__Icon {
+      rotate: none;
     }
   }
 }

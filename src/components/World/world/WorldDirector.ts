@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { setAmbience } from "../../../scripts/ambience";
 import { getLenis } from "../../../scripts/lenis";
-import { isMotionPaused } from "../../../scripts/motion";
+import { isMotionPaused, isStill } from "../../../scripts/motion";
 import { playClick } from "../../../scripts/sound";
 import type { EntranceState } from "../../Pupo/Pupo.entrance";
 import {
@@ -65,6 +65,7 @@ export function createWorldDirector(
   go: (d: Destination) => void;
   goStraight: (d: Destination, below?: boolean, veiled?: boolean) => void;
   goHero: () => Promise<boolean>;
+  goMeadow: () => Promise<void>;
   reopen: (d: Destination) => void;
   close: () => Promise<void>;
   debug: () => unknown;
@@ -72,7 +73,7 @@ export function createWorldDirector(
   const { renderer, scene, camera, body, lighting, canvas, lowPower } = stage;
   const home = canvas.parentElement as HTMLElement;
   const homeNext = canvas.nextSibling;
-  const still = () => stage.reducedMotion.matches;
+  const still = isStill;
 
   let layout: WorldLayout = layoutFor(layer.clientWidth / layer.clientHeight);
   let paths = {} as Record<Destination, WorldPath>;
@@ -361,6 +362,7 @@ export function createWorldDirector(
     else back.show(-1, true, 0.45);
   };
 
+  const glide = (repeat = false) => (repeat ? "auto" : "smooth");
   const driving = () => hero.mode === "driving";
   const away = () => hero.mode !== "meadow" && !driving();
   const nav = createPortalNavigation(ui, {
@@ -382,6 +384,7 @@ export function createWorldDirector(
         if (!repeat) step(down);
         return;
       }
+      if (page && !repeat && works.turn(down)) return;
       const text = readable() ?? sheet;
       const left = text
         ? down
@@ -391,7 +394,7 @@ export function createWorldDirector(
       if (text?.offsetHeight && left > (down ? slack() : 1))
         text.scrollBy({
           top: (down ? 1 : -1) * (page ? text.clientHeight * 0.85 : 90),
-          behavior: still() || repeat ? "auto" : "smooth",
+          behavior: glide(repeat),
         });
       else if (!repeat) step(down);
     },
@@ -400,7 +403,7 @@ export function createWorldDirector(
       const text = readable() ?? sheet;
       text?.scrollTo({
         top: end ? text.scrollHeight : 0,
-        behavior: still() ? "auto" : "smooth",
+        behavior: glide(),
       });
     },
     canChoose: () => active && intro > 0.75 && !away(),
@@ -441,6 +444,7 @@ export function createWorldDirector(
       !sliding &&
       !closing,
     onPortfolio: () => goUnder(true),
+    onSpin: () => hero.spin(),
     still,
   });
   let sliding = false;
@@ -461,7 +465,8 @@ export function createWorldDirector(
       return true;
     }
     if (at === "meadow") {
-      window.dispatchEvent(new CustomEvent("pupo:lift"));
+      if (still()) goHero(true);
+      else window.dispatchEvent(new CustomEvent("pupo:lift"));
       return true;
     }
     if (works.open && works.step(down)) return true;
@@ -499,6 +504,8 @@ export function createWorldDirector(
     time: number;
     /** da dove arriva la stanza nuova: 1 dal basso, -1 dall'alto, 0 dalla linea al centro */
     from: number;
+    /** al posto della linea: la pagina vecchia sfuma sopra a quella nuova, mai nel vuoto */
+    fade?: boolean;
     /** la tela disegna la pagina nuova; `hero`, che la pagina nuova è la hero */
     room: boolean;
     hero?: boolean;
@@ -537,7 +544,14 @@ export function createWorldDirector(
   const moveSlide = (dt: number) => {
     if (!slide) return;
     slide.t = Math.min(1, slide.t + (dt * 1000) / slide.time);
-    if (!slide.from) {
+    if (slide.fade) {
+      slide.k = slide.t;
+      const covered = slide.panels.some(({ b }) => !b);
+      for (const { el, b } of slide.panels) {
+        el.style.zIndex = b ? "" : "1";
+        el.style.opacity = `${b ? (covered ? 1 : 1 - slide.k) : slide.k}`;
+      }
+    } else if (!slide.from) {
       slide.k = easeWipe(Math.max(0, (slide.t - SEAM) / (1 - SEAM)));
       moveSeam(slide.t, slide.k, slide.panels);
     } else slide.k = easeInOut(slide.t);
@@ -554,7 +568,9 @@ export function createWorldDirector(
   };
   let passing: Promise<void> | null = null;
   /** `settle` rimette in ordine mentre le transizioni CSS sono ancora ferme */
-  const pass = (how: Passage, settle: () => void) => {
+  const pass = (what: Passage, settle: () => void) => {
+    const fade = still() && !what.from;
+    const how = fade ? { ...what, fade, time: FADE } : what;
     const run = async () => {
       root.classList.add("is-sliding");
       // sotto casa e i progetti spostano la tela fuori: finché si passa, resta ferma qui
@@ -565,7 +581,11 @@ export function createWorldDirector(
       });
       settle();
       for (const { el } of how.panels)
-        el.style.translate = el.style.clipPath = "";
+        el.style.translate =
+          el.style.clipPath =
+          el.style.opacity =
+          el.style.zIndex =
+            "";
       for (const el of seams) el.style.transform = "";
       canvas.style.translate = "";
       root.classList.remove("is-sliding");
@@ -585,22 +605,6 @@ export function createWorldDirector(
     back.hide(last ? 1 : -1);
     leftFrom = d;
     sliding = true;
-    if (still()) {
-      cut(() => {
-        sliding = false;
-        if ((hero.mode !== "inside" && !quick) || closing) return;
-        under.reset();
-        works.reset();
-        const change = nav.slide(d);
-        hero.place(d);
-        cam.snap(1);
-        change.done();
-        if (last?.under) BELOW[d]?.show();
-        arrived(d);
-        goAfter();
-      });
-      return;
-    }
     const leaving = lower();
     const coming = last?.under ? BELOW[d] : undefined;
     if (!leaving) {
@@ -611,7 +615,7 @@ export function createWorldDirector(
     leaving?.release();
     hero.place(d);
     cam.snap(1);
-    coming?.show();
+    coming?.show(!quick);
     const from = quick ? 0 : last ? -1 : 1;
     const panels: Slide["panels"] = [];
     for (const el of [leaving?.panel, change.panel])
@@ -638,16 +642,20 @@ export function createWorldDirector(
     goAfter();
   }
 
-  const backUp = () => {
+  /** Si è già nella stanza scelta. `below`: a quello che le sta sotto, dall'inizio; se no alla stanza */
+  const backUp = (below?: boolean) => {
+    const low = lower();
     works.forget();
     if (works.page) works.back();
-    else if (!works.moving) goUnder(false);
+    else if (below && low) {
+      if (low.stepped || low.scroll.scrollTop) low.show(false);
+    } else if (!works.moving) goUnder(!!below);
   };
-  let after: Destination | null = null;
+  let after: [Destination, boolean] | null = null;
   const goAfter = () => {
     const then = after;
     after = null;
-    if (then && active && !closing) goStraight(then);
+    if (then && active && !closing) goStraight(...then);
   };
   let veil: Animation | null = null;
   const page = layer.closest<HTMLElement>("main");
@@ -656,24 +664,26 @@ export function createWorldDirector(
     if (closing) return;
     things.close();
     if (sliding || veil) {
-      after = d;
+      after = [d, below];
       return;
     }
     after = null;
     if (hero.dest === d && hero.mode === "inside") {
-      backUp();
+      backUp(below && !!BELOW[d]);
       return;
     }
     wanted = null;
     trail = [];
     if (active && ready) {
-      if (hero.mode === "rolling" && hero.dest === d) return;
+      if (hero.mode === "rolling" && hero.dest === d && !below) return;
       intro = 1;
       lock();
-      slideTo(d, undefined, true);
+      slideTo(d, { under: below }, true);
       return;
     }
-    if (ready && !veiled && !still()) {
+    // col preloader che sfuma la stanza è già lì sotto: niente velo
+    if (ready && veiled && still()) return jumpTo(d, true, below);
+    if (ready && !veiled) {
       sliding = true;
       html.classList.add("is-wiping");
       jumpTo(d, true, below);
@@ -719,16 +729,42 @@ export function createWorldDirector(
     else document.documentElement.classList.remove("is-scroll-locked");
   };
 
-  const cut = (change: () => void) => {
-    layer.classList.add("is-cutting");
-    window.setTimeout(() => {
-      if (dead) return layer.classList.remove("is-cutting");
-      change();
-      stage.invalidate();
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => layer.classList.remove("is-cutting")),
-      );
-    }, 220);
+  /** Con meno movimento, tra prato e stanze: si scorre di uno schermo e basta */
+  const scrollBy = (from: 1 | -1, change: () => void, end: () => void) => {
+    const leaving = lower();
+    if (!leaving) {
+      render();
+      frame.take();
+    }
+    leaving?.release();
+    sliding = true;
+    const old = leaving?.panel ?? (hero.dest === "contatti" ? sheet : null);
+    change();
+    const panels = old ? [{ el: old, a: 0, b: -from }] : [];
+    pass({ time: SLIDE, from, room: true, shot: !leaving, panels }, () => {
+      if (dead) return;
+      under.reset();
+      works.reset();
+    }).then(() => {
+      sliding = false;
+      if (!dead) end();
+    });
+  };
+  const heroTexts = document.querySelector<HTMLElement>(".Hero");
+  /** Dalla hero al prato, allo stesso modo */
+  const rise = () => {
+    aimHero();
+    drawHero();
+    frame.take();
+    sliding = true;
+    const panels = heroTexts ? [{ el: heroTexts, a: 0, b: -1 }] : [];
+    pass(
+      { time: SLIDE, from: 1, room: true, shot: true, panels },
+      () => {},
+    ).then(() => {
+      sliding = false;
+      goAfter();
+    });
   };
 
   let closing = false;
@@ -762,33 +798,50 @@ export function createWorldDirector(
     lock();
     nav.enter(d);
     if (still())
-      cut(() => {
-        hero.place(d);
-        cam.snap(1);
-        arrived(d);
-      });
+      scrollBy(
+        1,
+        () => {
+          hero.place(d);
+          cam.snap(1);
+        },
+        () => {
+          if (closing || hero.dest !== d) return;
+          arrived(d);
+          goAfter();
+        },
+      );
     else hero.go(d);
     stage.invalidate();
   }
   function goHome(next: Destination | null = null) {
     if (!hero.dest || closing || sliding || things.open) return;
     trail = [];
-    under.toggle(false);
-    works.toggle(false);
     back.hide(1);
     wanted = next;
-    nav.depart();
     if (still()) {
-      cut(() => {
-        hero.place(null);
-        cam.snap(0);
-        left(leftFrom);
-        unlock();
-        const w = wanted;
-        wanted = null;
-        if (w) confirm(w);
-      });
-    } else hero.leave();
+      window.dispatchEvent(new CustomEvent("world:place", { detail: null }));
+      scrollBy(
+        -1,
+        () => {
+          hero.place(null);
+          cam.snap(0);
+        },
+        () => {
+          left(leftFrom);
+          unlock();
+          const w = wanted;
+          wanted = null;
+          if (closing) return;
+          if (w) confirm(w);
+          else goAfter();
+        },
+      );
+      return;
+    }
+    under.toggle(false);
+    works.toggle(false);
+    nav.depart();
+    hero.leave();
     stage.invalidate();
   }
   function toMeadow() {
@@ -842,9 +895,9 @@ export function createWorldDirector(
     unveil();
   };
 
-  /** Torna alla hero con la linea; `false` se il movimento è ridotto, e ci pensa chi chiama */
-  async function goHero() {
-    if (still() || !active) return false;
+  /** Torna alla hero con la linea, o scorrendo in su; `false` se il mondo non è in scena */
+  async function goHero(up = false) {
+    if (!active) return false;
     closing = true;
     wanted = after = jump = null;
     things.close();
@@ -863,8 +916,16 @@ export function createWorldDirector(
     html.classList.add("is-wiping");
     const old = leaving?.panel ?? (hero.dest === "contatti" ? sheet : null);
     const panels = old ? [{ el: old, a: 0, b: 1 }] : [];
+    if (up && heroTexts) panels.push({ el: heroTexts, a: -1, b: 0 });
     await pass(
-      { time: WIPE, from: 0, room: true, hero: true, shot: !leaving, panels },
+      {
+        time: up ? SLIDE : WIPE,
+        from: up ? -1 : 0,
+        room: true,
+        hero: true,
+        shot: !leaving,
+        panels,
+      },
       () => {
         if (dead) return;
         window.dispatchEvent(new CustomEvent("pupo:home"));
@@ -1031,15 +1092,17 @@ export function createWorldDirector(
     nav.hover(null);
     touch(null);
   };
-  canvas.addEventListener("pointerdown", onDown);
-  canvas.addEventListener("pointermove", onMove);
-  canvas.addEventListener("click", onClick);
-  canvas.addEventListener("pointerleave", onLeave);
-  window.addEventListener("pupo:home", exit);
+  const abort = new AbortController();
+  const { signal } = abort;
+  canvas.addEventListener("pointerdown", onDown, { signal });
+  canvas.addEventListener("pointermove", onMove, { signal });
+  canvas.addEventListener("click", onClick, { signal });
+  canvas.addEventListener("pointerleave", onLeave, { signal });
+  window.addEventListener("pupo:home", exit, { signal });
   const onKey = () => {
     if (active) stage.invalidate();
   };
-  window.addEventListener("keydown", onKey);
+  window.addEventListener("keydown", onKey, { signal });
 
   let time = 0;
   const from = {
@@ -1175,13 +1238,18 @@ export function createWorldDirector(
       exit();
       return null;
     }
-    if (!active) enter();
+    if (!active) {
+      enter();
+      if (still() && !jump && html.classList.contains("is-wiping")) rise();
+    }
     moveSlide(dt);
     if (slide?.hero) {
       aimHero();
       return HERO;
     }
     const paused = isMotionPaused();
+    // in pausa il paesaggio resta com'è; col movimento ridotto è dritto e fermo da sempre
+    const calm = stage.reducedMotion.matches;
     if (!paused) time += dt;
     entering = entrance.enter;
     hero.approach = still()
@@ -1198,14 +1266,14 @@ export function createWorldDirector(
 
     const open = intro > 0.75;
     ui.classList.toggle("is-open", open);
-    if (!still()) hero.steer(open && !wanted ? nav.push : null);
-    if (open && wanted && !hero.dest) {
+    hero.steer(open && !wanted && !still() ? nav.push : null);
+    if (open && wanted && !hero.dest && !sliding) {
       const w = wanted;
       wanted = null;
       confirm(w);
     }
 
-    hero.update(dt);
+    hero.update(dt, still());
     const p = hero.position();
     world.position.set(-p.x, PUPO_FLOOR, -p.z);
     if (rooms)
@@ -1282,7 +1350,7 @@ export function createWorldDirector(
       pupo: p,
       selected: path ? path.dest : selected,
       dt,
-      still: still(),
+      still: calm,
       paused,
     });
     portals?.update({
@@ -1293,7 +1361,7 @@ export function createWorldDirector(
     for (const d of rooms && portals ? DESTINATIONS : []) {
       const here = hero.dest === d;
       rooms?.[d].update({
-        time: still() ? 0 : time,
+        time: calm ? 0 : time,
         dt,
         near: here
           ? smooth(0, paths[d].door, hero.s) * 0.6 + 0.4 * cam.inRoom
@@ -1301,6 +1369,7 @@ export function createWorldDirector(
         focus: portals?.portals[d].focus ?? 0,
         live: here && hero.s > paths[d].door - 2,
         still: still(),
+        spun: hero.spun,
       });
     }
     if (portals) placeButtons(portals);
@@ -1356,15 +1425,29 @@ export function createWorldDirector(
     const inside = d && cam.isInside(hero.s, path) ? d : null;
     const gl = renderer.state.buffers.stencil;
     // la pagina vecchia su tutta la tela, e quella nuova solo tra le due linee
-    const band = slide && !slide.from ? gap(slide.k) : -1;
+    const band = slide && !slide.from && !slide.fade ? gap(slide.k) : -1;
     if (slide && band >= 0) {
       if (slide.shot) frame.draw();
       renderer.setScissor(0, view - H / 2 - band, W, band * 2);
       renderer.setScissorTest(true);
     }
+    const at = (y: number) =>
+      renderer.setViewport(0, Math.round(-y * view), W, view);
+    /** la pagina vecchia: accanto a quella nuova se si scorre, sopra se sfuma */
+    const old = () => {
+      if (!slide?.shot || band >= 0) return;
+      if (slide.from) at(-slide.from * slide.k);
+      frame.draw(slide.fade && slide.room ? 1 - slide.k : 1);
+    };
+    const rest = () => {
+      if (band < 0) old();
+      at(0);
+      renderer.setScissorTest(false);
+    };
+    if (slide?.from) at(slide.from * (1 - slide.k));
     if (slide?.hero) {
       drawHero();
-      renderer.setScissorTest(false);
+      rest();
       return;
     }
     if (inside && rooms) {
@@ -1378,23 +1461,15 @@ export function createWorldDirector(
         renderer.clear();
         gl.setClear(0);
       }
-      const at = (y: number) =>
-        renderer.setViewport(0, Math.round(-y * view), W, view);
-      if (slide?.from) at(slide.from * (1 - slide.k));
       if (!slide || slide.room) renderer.render(room.scene, camera);
-      if (slide?.from && slide.shot) {
-        at(-slide.from * slide.k);
-        frame.draw();
-      }
-      if (slide?.from) at(0);
-      renderer.setScissorTest(false);
+      rest();
       return;
     }
     renderer.setScissorTest(false);
     renderer.setClearColor(0x000000, 0);
     gl.setClear(0);
     renderer.clear();
-    if (entering < BLOOM) {
+    if (entering < BLOOM && !slide) {
       scene.add(body);
       setPupoStencil(0);
       renderBloom();
@@ -1405,17 +1480,19 @@ export function createWorldDirector(
     else body.removeFromParent();
     setPupoStencil(0);
     renderer.render(scene, camera);
-    if (!rooms) return;
     for (const r of DESTINATIONS) {
+      const room = rooms?.[r];
+      if (!room) break;
       const mine = r === d && beyond > -1.25;
       if (mine) {
-        rooms[r].scene.add(body);
+        room.scene.add(body);
         setPupoStencil(STENCIL[r]);
       }
-      renderer.render(rooms[r].scene, camera);
+      renderer.render(room.scene, camera);
       if (mine) setPupoStencil(0);
     }
-    keyPad?.render(renderer, W, view, canvas.getBoundingClientRect());
+    if (slide) rest();
+    else keyPad?.render(renderer, W, view, canvas.getBoundingClientRect());
   };
 
   const meadow = plant();
@@ -1439,6 +1516,11 @@ export function createWorldDirector(
     goStraight,
     reopen: (d: Destination) => jumpTo(d, false),
     goHero,
+    async goMeadow() {
+      await passing;
+      things.close();
+      goHome();
+    },
     async close() {
       closing = true;
       wanted = after = jump = null;
@@ -1449,15 +1531,12 @@ export function createWorldDirector(
       if (hero.dest) await nav.depart();
     },
     debug: () => ({
-      planted,
       ready,
-      active,
       intro,
       mode: hero.mode,
       dest: hero.dest,
       s: hero.s,
-      v: hero.v,
-      yaw: hero.yaw,
+      spun: hero.spun,
       inRoom: cam.inRoom,
       selected,
       calls: renderer.info.render.calls,
@@ -1490,12 +1569,7 @@ export function createWorldDirector(
       works.dispose();
       scrollDoor.dispose();
       things.dispose();
-      canvas.removeEventListener("pointerdown", onDown);
-      canvas.removeEventListener("pointermove", onMove);
-      canvas.removeEventListener("click", onClick);
-      canvas.removeEventListener("pointerleave", onLeave);
-      window.removeEventListener("pupo:home", exit);
-      window.removeEventListener("keydown", onKey);
+      abort.abort();
     },
   };
 }
@@ -1507,6 +1581,7 @@ const SLIDE = 1200;
 /** La linea dal centro, coi tempi del preloader; `SEAM` è la parte in cui si disegna */
 const WIPE = 1400;
 const SEAM = 0.27;
+const FADE = 450;
 const VEIL_OUT = 200;
 const VEIL_IN = 350;
 

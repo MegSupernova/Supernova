@@ -63,69 +63,6 @@
     }
   }
 
-  &__Rule {
-    position: relative;
-    height: 1px;
-    margin-block: 0.9rem 0.6rem;
-  }
-
-  &__Line {
-    position: absolute;
-    inset: 0 calc(-1 * var(--space-page)) 0 0;
-    background: color-mix(in srgb, var(--clr-ink) 35%, transparent);
-    transform-origin: 0 50%;
-  }
-
-  // lo stesso pallino che nel menu segna dove si è
-  &__Dot {
-    position: absolute;
-    top: 50%;
-    left: 0;
-    width: 0.75rem;
-    height: 0.75rem;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--clr-violet) 60%, var(--clr-ink));
-    translate: 0 -50%;
-  }
-
-  &__Number {
-    font-size: var(--fs-300);
-    font-variant-numeric: tabular-nums;
-    line-height: 1.2;
-  }
-
-  &__List {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  &__Row {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0.1rem 1rem;
-    align-items: baseline;
-    padding-block: clamp(0.4rem, 1.25svh, 0.85rem);
-    font-size: var(--fs-300);
-    line-height: 1.4;
-
-    & + & {
-      border-top: 1px solid color-mix(in srgb, var(--clr-ink) 35%, transparent);
-    }
-  }
-
-  &__Label {
-    font-family: var(--ff-display);
-    font-size: var(--fs-500);
-    font-weight: var(--fw-semibold);
-    line-height: 1.25;
-  }
-
-  &__Detail {
-    grid-column: 1 / -1;
-    text-wrap: pretty;
-  }
-
   // a schermo intero: un pannello alla volta, passano di lato
   &.is-pinned {
     position: absolute;
@@ -165,13 +102,13 @@
 
       // sette righe, il nome e la pausa in uno schermo solo
       @media (width < 600px) {
-        .SkillSlides__Row {
+        .SkillList__Row {
           padding-block: 0.3rem;
           font-size: var(--fs-100);
           line-height: 1.35;
         }
 
-        .SkillSlides__Label {
+        .SkillList__Label {
           font-size: var(--fs-400);
           line-height: 1.2;
         }

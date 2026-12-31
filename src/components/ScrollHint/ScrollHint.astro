@@ -1,0 +1,26 @@
+---
+import "./ScrollHint.scss";
+import type { ScrollHintProps } from "./ScrollHint.ts";
+
+export interface Props extends ScrollHintProps {}
+
+const { class: className } = Astro.props;
+---
+
+{/* per mouse e dito: tastiera e screen reader hanno già le frecce e "vai avanti", qui sarebbe un doppione */}
+<button type="button" class:list={["ScrollHint", className]} lang="en" tabindex="-1" aria-hidden="true">
+  {/* nelle stanze, col mouse vicino: il pavimento si solleva come un tappeto e si vede il sotto */}
+  <svg class="ScrollHint__Lift" viewBox="0 0 440 112" focusable="false">
+    <path d="M0 114C96 114 112 8 220 8S344 114 440 114" />
+  </svg>
+  <span class="ScrollHint__Fold"><span class="ScrollHint__Label">scroll down</span></span>
+  <svg class="ScrollHint__Arrow" viewBox="0 0 22 28" focusable="false">
+    {[0, 8, 16].map((y) => <path d={`M1 ${y + 1}l10 9.7 10-9.7`} />)}
+  </svg>
+</button>
+
+<script>
+  import { setupClientScrollHint } from "./ScrollHint.client";
+
+  setupClientScrollHint();
+</script>

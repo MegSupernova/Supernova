@@ -1,3 +1,5 @@
+@use "../../styles/still" as *;
+
 .Button {
   --size: 4.5rem;
   --color: var(--clr-button-light);
@@ -115,15 +117,19 @@
     border-radius: 50%;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    &__Label {
+  @include still {
+    .Button__Label {
       rotate: 0deg;
     }
 
-    &__Disc,
-    &__Disc::before,
-    &__Label {
-      transition-duration: 0.01ms;
+    // il disco si riempie sfumando invece di crescere
+    .Button__Disc::before {
+      transform: none;
+      opacity: 0;
+    }
+
+    &:is(:hover, :focus-visible) .Button__Disc::before {
+      opacity: 1;
     }
   }
 }

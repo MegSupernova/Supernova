@@ -1,5 +1,7 @@
 import gsap from "gsap";
-import { revealLine, waveTitle } from "../../scripts/reveal";
+import { isStill } from "../../scripts/motion";
+import { waveTitle } from "../../scripts/reveal";
+import { drawList } from "../SkillList/SkillList.client";
 import { namePose, type Room } from "./pose";
 
 /** Secondi da una skill all'altra: prima l'elenco comincia a uscire, poi si gira */
@@ -65,7 +67,7 @@ export function createSkillSlides(
 
   /** Numero, pallino, linea e poi le voci. Il nome entra a onda solo se non sta già girando */
   function enter(i: number, delay: number, named: boolean) {
-    const { number, dot, line, rows, words } = panels[i];
+    const { number, words } = panels[i];
     const waves = [number, ...(named ? words : [])].map((el) =>
       waveTitle(el, { aria: "none" }),
     );
@@ -74,12 +76,7 @@ export function createSkillSlides(
     waves.forEach(({ tween }, k) => {
       play.add(tween, k > 1 ? waves[1].length : 0);
     });
-    play
-      .from(dot, { scale: 0, duration: 0.6, ease: "back.out(2.2)" }, 0.25)
-      .from(line, { scaleX: 0, duration: 1.1, ease: "power2.inOut" }, 0.45);
-    rows.forEach((row, k) => {
-      play.add(revealLine(row), 1 + k * 0.1);
-    });
+    drawList(play, panels[i]);
     track(i, play, () => {
       for (const { restore } of waves) restore();
     });
@@ -111,11 +108,11 @@ export function createSkillSlides(
   function measure() {
     plain();
     const was = fits;
-    if (!reduced.matches) {
+    if (!isStill()) {
       if (root.parentElement !== host) host.append(root);
       root.classList.add("is-pinned");
     }
-    fits = !reduced.matches && read();
+    fits = !isStill() && read();
     if (fits) draw();
     else unpin();
     if (was !== fits) onFit(fits);
@@ -148,6 +145,7 @@ export function createSkillSlides(
     if (!gone) measure();
   });
   reduced.addEventListener("change", measure);
+  window.addEventListener("motion:change", measure);
 
   return {
     count: panels.length,
@@ -184,6 +182,7 @@ export function createSkillSlides(
       unpin();
       watch.disconnect();
       reduced.removeEventListener("change", measure);
+      window.removeEventListener("motion:change", measure);
     },
   };
 }

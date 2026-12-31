@@ -1,3 +1,5 @@
+import { isStill } from "../../scripts/motion";
+
 const TIME = 3.4;
 const BACK = 1.7;
 const WHEEL = 20;
@@ -22,7 +24,7 @@ export interface PupoEntrance {
  * elastico) mentre l'animazione va avanti da ferma. Restano libere le due dita, lo spostamento a
  * pagina ingrandita e ciò che scorre davvero.
  */
-function isStill(e: TouchEvent) {
+function pullsPage(e: TouchEvent) {
   const html = document.documentElement;
   if (!html.classList.contains("is-one-screen") || e.touches.length !== 1)
     return false;
@@ -46,7 +48,6 @@ function isStill(e: TouchEvent) {
  */
 export function createPupoEntrance(): PupoEntrance {
   const html = document.documentElement;
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const abort = new AbortController();
   const { signal } = abort;
 
@@ -63,7 +64,9 @@ export function createPupoEntrance(): PupoEntrance {
     if (!html.classList.contains("is-one-screen")) return;
     const moved = goal !== to;
     goal = to;
-    if (now || reduced.matches) enter = to;
+    if (now) enter = to;
+    // con meno movimento si scorre di uno schermo, testi compresi (`rise` in WorldDirector)
+    else if (moved && to && isStill()) html.classList.add("is-wiping");
     html.classList.toggle("is-past-hero", to === 1);
     // le scritte escono e rientrano con la loro onda (`Hero.client.ts`)
     if (moved || now)
@@ -117,7 +120,7 @@ export function createPupoEntrance(): PupoEntrance {
   window.addEventListener(
     "touchmove",
     (e) => {
-      if (e.cancelable && isStill(e)) e.preventDefault();
+      if (e.cancelable && pullsPage(e)) e.preventDefault();
     },
     { signal, passive: false },
   );
@@ -137,7 +140,8 @@ export function createPupoEntrance(): PupoEntrance {
     update(now) {
       const dt = last < 0 ? 0 : Math.min(0.05, (now - last) / 1000);
       last = now;
-      if (enter < goal) enter = Math.min(goal, enter + dt / TIME);
+      if (isStill()) enter = goal;
+      else if (enter < goal) enter = Math.min(goal, enter + dt / TIME);
       else if (enter > goal) enter = Math.max(goal, enter - dt / BACK);
       out.enter = enter;
       out.busy = enter !== goal;

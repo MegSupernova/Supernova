@@ -1,3 +1,5 @@
+@use "../../styles/still" as *;
+
 .Preloader {
   --pupo: clamp(5.5rem, 11vw, 9rem);
   --gap: clamp(0.75rem, 2vw, 1.5rem);
@@ -260,17 +262,13 @@
     white-space: nowrap;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    &__SoundWave {
-      animation: none;
-    }
-
-    &__Sticker {
+  @include still {
+    .Preloader__Sticker {
       scale: 1;
     }
 
-    & &__Choice {
-      transition: none;
+    .Preloader__Choice {
+      translate: none;
     }
   }
 }

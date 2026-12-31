@@ -110,17 +110,11 @@ const keys = ["Left", "Up", "Right"];
 
     <div class="World__Things" role="group" aria-label="Oggetti della stanza" data-world-things hidden>
       {
-        things.map(({ thing, label, ring, href }) => {
-          const Tag = href ? "a" : "button";
-          const link = href
-            ? { href, target: "_blank", rel: "noopener" }
-            : { type: "button" as const };
-          return (
-            <Tag class="World__Thing" aria-label={label} data-thing={thing} {...link}>
-              {ring && <span class="World__Enter" />}
-            </Tag>
-          );
-        })
+        things.map(({ thing, label, ring }) => (
+          <button class="World__Thing" type="button" aria-label={label} data-thing={thing}>
+            {ring && <span class="World__Enter" />}
+          </button>
+        ))
       }
     </div>
     <RoomCard thing="libri" title={books.title} subtitle={books.subtitle}>

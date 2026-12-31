@@ -75,7 +75,7 @@ test("se three.js non si scarica si entra lo stesso", async ({ page }) => {
 test("il contesto WebGL perso e ritrovato: il mondo riparte", async ({
   page,
 }) => {
-  await enter(page, "/?vai=ciao");
+  await enter(page, "/?vai=salotto");
   await inside(page, "ciao");
   await page.evaluate(async () => {
     const { renderer } = (
@@ -106,7 +106,7 @@ test("girando a lungo tra le stanze la memoria video non cresce", async ({
   page,
 }) => {
   test.slow();
-  await enter(page, "/?vai=ciao");
+  await enter(page, "/?vai=salotto");
   const tour = async () => {
     for (const [l, d] of [
       ["portfolio", "lavori"],
@@ -379,7 +379,7 @@ test("se il mondo è solo lento a costruirsi non si rinuncia", async ({
 test("una scelta fatta mentre si torna alla hero viene servita", async ({
   page,
 }) => {
-  await enter(page, "/?vai=ciao");
+  await enter(page, "/?vai=salotto");
   await inside(page, "ciao");
   await page.getByRole("link", { name: "Meg Supernova" }).click();
   await menu(page, "portfolio").click();
@@ -390,7 +390,7 @@ test("una scelta fatta mentre si torna alla hero viene servita", async ({
 test("il nome cliccato di nuovo annulla la scelta: si resta nella hero", async ({
   page,
 }) => {
-  await enter(page, "/?vai=ciao");
+  await enter(page, "/?vai=salotto");
   await inside(page, "ciao");
   const brand = page.getByRole("link", { name: "Meg Supernova" });
   await brand.click();
@@ -420,7 +420,7 @@ test.describe("col disegno fermo", () => {
 test("il contesto WebGL perso per sempre: restano il disegno e i testi", async ({
   page,
 }) => {
-  await enter(page, "/?vai=ciao");
+  await enter(page, "/?vai=salotto");
   await inside(page, "ciao");
   await page.evaluate(() =>
     (
@@ -496,7 +496,7 @@ test.describe("il contesto WebGL perso e ritrovato, a scena ferma", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } });
   for (const [place, path, room] of [
     ["nella hero", "/", null],
-    ["in ciao!", "/?vai=ciao", "ciao"],
+    ["in ciao!", "/?vai=salotto", "ciao"],
     ["nello studio", "/?vai=studio", "lavori"],
   ] as const) {
     test(`${place}: il pelo e le luci tornano com'erano`, async ({ page }) => {

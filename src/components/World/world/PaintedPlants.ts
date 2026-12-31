@@ -3,7 +3,7 @@ import { painted } from "./ciao/watercolor";
 import { random } from "./config";
 import { BRUSH_GLSL, WASH_GLSL } from "./contact/PaintedSea";
 import type { Breeze } from "./flora";
-import { MEADOW_GLSL } from "./PaintedBackdrop";
+import { MEADOW_GLSL, swap } from "./PaintedBackdrop";
 
 type Kind =
   "leaf" | "bloom" | "bark" | "stone" | "tulip" | "daisy" | "herb" | "pebble";
@@ -143,13 +143,13 @@ function repaint(
       )
       .replace(
         "#include <begin_vertex>",
+        // il vento è lo stesso delle piante vere (plantMaterial)
         /* glsl */ `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vAt = instanceMatrix[3].xyz;
         #else
           vAt = position;
         #endif
-        // lo stesso vento delle piante vere (plantMaterial)
         transformed += ${bend ? "vec3(0.8, 0.0, 0.35) * position.y * position.y" : "vec3(0.6, 0.5, 0.3)"} * uSwing * uWind * (
           sin(uTime * 1.1 + vAt.x * 0.45 + vAt.z * 0.3)
           + 0.5 * sin(uTime * 2.1 + vAt.x * 1.3 - vAt.z * 0.9 + vAt.y * 1.7));`,
@@ -262,11 +262,6 @@ export function paintMeadow(garden: THREE.Object3D, breeze: Breeze) {
     if (m instanceof THREE.ShaderMaterial && m.name === "erba") paintGrass(m);
   });
 }
-
-const swap = (text: string, from: string, to: string) => {
-  if (!text.includes(from)) throw new Error(`erba dipinta: manca ${from}`);
-  return text.replace(from, () => to);
-};
 
 function paintGrass(m: THREE.ShaderMaterial) {
   m.vertexShader = swap(

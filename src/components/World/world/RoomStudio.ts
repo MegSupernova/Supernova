@@ -11,7 +11,8 @@ import {
   CHAIR_SEAT,
   cactus,
   candle,
-  chair,
+  chairFeet,
+  chairSeat,
   clayPot,
   desk,
   globe,
@@ -60,7 +61,7 @@ const TALL: Plan = {
   arch: { y: 5.1, w: 3.2 },
   sideboard: { z: -6.9, w: 4.2 },
   window: { x: 0.75, y: 6.3, w: 3.6, h: 3.4 },
-  lamp: [0.7, 8.95, -8.2],
+  lamp: [0.7, 7.5, -8.2],
   chair: { x: 0.2, z: -4.2, yaw: 0.05 },
 };
 const planFor = (portrait: boolean) => (portrait ? TALL : WIDE);
@@ -289,7 +290,16 @@ export function createRoomStudio(
       thing("lampada", [wideR, wideR, wideR], plan.lamp, light.on, light.off);
       await pace();
       const { chair: sit } = plan;
-      chair(object([sit.x, 0, sit.z], sit.yaw));
+      chairFeet(object([sit.x, 0, sit.z], sit.yaw));
+      const top = paintHeap();
+      chairSeat(top.object([0, 0, 0]));
+      const swivel = painted(top.geometry());
+      swivel.position.set(sit.x, 0, sit.z);
+      add(swivel);
+      onUpdate((_, __, ___, spun) => {
+        swivel.rotation.y = sit.yaw + spun;
+      });
+      thing("sedia", [2.9, 2.3, 2.6], [sit.x, 1.15, sit.z]);
       await pace();
       add(painted(heap.geometry()));
     },

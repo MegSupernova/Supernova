@@ -1,3 +1,5 @@
+@use "../../styles/still" as *;
+
 .World {
   position: absolute;
   inset: 0;
@@ -6,18 +8,9 @@
   --under-dock: calc(var(--dock) + 3.25rem);
   --under-time: 1.1s;
 
-  @media (prefers-reduced-motion: reduce) {
-    --under-time: 0s;
-  }
-
   &__Layer {
     position: absolute;
     inset: 0;
-    transition: opacity 0.2s ease;
-
-    &.is-cutting {
-      opacity: 0;
-    }
 
     canvas {
       position: absolute;
@@ -401,18 +394,36 @@
     }
   }
 
-  :root.is-motion-paused &__Ui.is-live &__Enter::before {
-    animation-play-state: paused;
-  }
+  @include still {
+    .World__Enter {
+      scale: none;
+    }
 
-  @media (prefers-reduced-motion: reduce) {
-    &__Ui.is-live &__Enter {
-      scale: 1;
-      transition: none;
+    // si scorre anche qui: lo scorrimento è l'unico movimento che resta
+    .World__Layer canvas {
+      --still-transition: translate var(--under-time)
+      cubic-bezier(0.65, 0, 0.2, 1);
+    }
 
-      &::before {
-        animation: none;
-      }
+    .World__Under,
+    .World__Works {
+      --still-transition: translate var(--under-time) cubic-bezier(
+        0.65,
+        0,
+        0.2,
+        1
+      ),
+      visibility 0s var(--under-time);
+    }
+
+    &.is-under .World__Under,
+    &.is-works .World__Works {
+      --still-transition: translate var(--under-time)
+      cubic-bezier(0.65, 0, 0.2, 1);
+    }
+
+    &.is-sliding :is(.World__Layer canvas, .World__Under, .World__Works) {
+      --still-transition: none;
     }
   }
 
@@ -430,12 +441,17 @@
     display: none;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    &__HintKeys {
+  // nella hero le porte non ci sono ancora
+  &__Ui.is-live:not(.is-open) &__Hint {
+    visibility: hidden;
+  }
+
+  @include still {
+    .World__HintKeys {
       display: none;
     }
 
-    &__HintStill {
+    .World__HintStill {
       display: inline;
     }
   }
@@ -449,6 +465,12 @@
     &__HintTouch {
       display: inline;
     }
+
+    @include still {
+      .World__HintStill {
+        display: none;
+      }
+    }
   }
 
   &__Keys {
@@ -456,7 +478,8 @@
 
     position: absolute;
     left: 50%;
-    bottom: var(--dock);
+    // sotto c'è "scroll down"
+    bottom: calc(var(--dock) + 2.75rem);
     display: none;
     grid-template-rows: var(--key);
     grid-template-columns: repeat(3, var(--key));
@@ -578,6 +601,7 @@
     height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
+    scroll-padding-block: 5rem var(--under-dock);
     pointer-events: auto;
 
     // il posto dell'header, in cima, e della riga in basso, in fondo

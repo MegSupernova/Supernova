@@ -1,5 +1,6 @@
 ---
 import { aboutLists } from "../../data/about.ts";
+import SkillList from "../SkillList/SkillList.astro";
 import "./SkillSlides.scss";
 import type { SkillSlidesProps } from "./SkillSlides.ts";
 
@@ -17,20 +18,7 @@ const { class: className } = Astro.props;
           {title.split(" ").map((word, k) => [k ? " " : "", <span class="SkillSlides__Word" data-slides-word>{word}</span>])}
         </h2>
         <div class="SkillSlides__Body" data-slides-body>
-          <p class="SkillSlides__Number" aria-hidden="true" data-slides-number>{String(i + 1).padStart(2, "0")}</p>
-          <div class="SkillSlides__Rule" aria-hidden="true">
-            <span class="SkillSlides__Line" data-slides-line />
-            <span class="SkillSlides__Dot" data-slides-dot />
-          </div>
-          <ul class="SkillSlides__List" role="list">
-            {rows.map(({ label, note, detail }) => (
-              <li class="SkillSlides__Row" data-slides-row>
-                <span class="SkillSlides__Label">{label ?? detail}</span>
-                {note && <span class="SkillSlides__Note">{note}</span>}
-                {label && detail && <span class="SkillSlides__Detail">{detail}</span>}
-              </li>
-            ))}
-          </ul>
+          <SkillList rows={rows} mark={String(i + 1).padStart(2, "0")} />
         </div>
       </div>
     ))

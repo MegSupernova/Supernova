@@ -1,3 +1,5 @@
+@use "../../styles/still" as *;
+
 .Sticker {
   --size: 13rem;
   --sticker-line: var(--clr-violet);
@@ -18,9 +20,7 @@
     overflow: visible;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-
+  @include still {
     &:hover {
       transform: none;
     }

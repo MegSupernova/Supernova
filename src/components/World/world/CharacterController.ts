@@ -25,6 +25,8 @@ const HOP_WAIT = 0.12;
 const HOP_UP = 0.5;
 const HOP_DOWN = 0.42;
 
+const TURN = Math.PI * 2;
+
 export function createCharacterController(
   paths: () => Record<Destination, WorldPath>,
   specs: () => Record<Destination, RoomSpec>,
@@ -49,6 +51,10 @@ export function createCharacterController(
   let sit = 0;
   let shades = 0;
   let approach = 0;
+  // il giro della sedia: quanto ha girato, a che velocità, dove si ferma
+  let spun = 0;
+  let spunV = 0;
+  let spunTo = 0;
   const seated = () => smooth(0, 1, sit);
   const seat = () => (dest ? specs()[dest].seat : undefined);
 
@@ -80,8 +86,15 @@ export function createCharacterController(
     get v() {
       return v;
     },
+    /** verso dove guarda, sedia compresa */
     get yaw() {
-      return yaw;
+      return mode === "inside" ? yaw + spun : yaw;
+    },
+    get spun() {
+      return spun;
+    },
+    spin() {
+      spunTo = Math.min(spunTo + TURN, spun + 2 * TURN);
     },
     get busy() {
       return (
@@ -145,13 +158,14 @@ export function createCharacterController(
     },
     leave() {
       if (mode !== "meadow" && mode !== "leaving") {
+        yaw += arc(yaw, api.yaw);
         mode = "leaving";
         since = 0;
       }
     },
     place(d: Destination | null) {
       dest = d;
-      v = yawV = 0;
+      v = yawV = spun = spunV = spunTo = 0;
       s = d ? paths()[d].length : 0;
       sit = d && specs()[d].seat ? 1 : 0;
       shades = d && specs()[d].seat?.shades ? 1 : 0;
@@ -164,8 +178,12 @@ export function createCharacterController(
       const { place } = paths()[d];
       return place.rot + (specs()[d].seat?.yaw ?? 0);
     },
-    update(dt: number) {
+    update(dt: number, still: boolean) {
       since += dt;
+      spunV += (14 * (spunTo - spun) - 6.4 * spunV) * dt;
+      spun += spunV * dt;
+      if (still || Math.abs(spunTo - spun) + Math.abs(spunV) < 0.002)
+        spun = spunV = spunTo = 0;
       const path = dest ? paths()[dest] : null;
       let turn = 0;
       // si allontana da chi guarda: la faccia sale e passa sopra
@@ -284,7 +302,7 @@ export function createCharacterController(
       yaw = clamp(yaw, -40, 40);
       rolling.update({
         dt,
-        yaw,
+        yaw: api.yaw,
         angle,
         v,
         turn,

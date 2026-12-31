@@ -18,18 +18,19 @@ export const about = {
   /** ogni voce va a capo */
   name: [
     "Mi chiamo Margherita,",
-    "per gli amici Meg, Megghi o Marghe",
+    "per gli amici Meg, Megghi o Marghe,",
     "per il wwweb Meg Supernova",
   ],
-  subtitle: "Sunny nerd, creative developer, fotografa e pizza lover",
+  subtitle: "Creative & Frontend developer, sunny nerd e fotografa",
   /** due colonne, affiancate se c'è spazio */
   text: [
     [
       "Sono solare ed empatica, amo conoscere gente nuova, donare tutta me stessa nelle cose che faccio, voglio una vita piena e non mi accontento di ciò che non è all'altezza di quel che desidero.",
       "Sono certa che uno sguardo amorevole incontrato durante la giornata possa fare del bene e possa cambiare me e chi ho intorno!",
-      "Per questo nel lavoro non sottovaluto niente, sopratutto i rapporti con colleghi e clienti, per me valgono molto più del fatturato.",
+      "Per questo nel lavoro non sottovaluto niente, soprattutto i rapporti con colleghi e clienti, per me valgono molto più del fatturato.",
     ],
     [
+      "In parole semplici: progetto e sviluppo siti web e applicazioni su misura, dall’idea alla messa online.",
       "Sviluppo di digital products, web applications e custom platforms, con un background consolidato nella progettazione e realizzazione di interfacce e digital experiences. Ho competenze di UX/UI Design, web accessibility, performance optimization, code quality e responsive design.",
       "Seguo tutte le fasi del development lifecycle, dall’analisi alla delivery, collaborando a stretto contatto con designer, backend developers e project managers.",
       "Sono interessata all’evoluzione delle tecnologie frontend e alle nuove possibilità offerte da AI-assisted development, creative coding, motion design, web animations, con l’obiettivo di realizzare prodotti digitali performanti e scalabili.",

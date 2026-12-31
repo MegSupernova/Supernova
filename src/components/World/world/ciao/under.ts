@@ -19,8 +19,7 @@ export function createUnderHouse(
   const title = panel?.querySelector<HTMLElement>("[data-title]");
   const rows = [...(panel?.querySelectorAll<HTMLElement>("[data-rise]") ?? [])];
   const skills = panel?.querySelector<HTMLElement>("[data-slides]");
-  if (!panel || !scroll || !skills)
-    throw new Error("World: manca la parte sotto casa");
+  if (!panel || !scroll || !skills) throw new Error("World: manca sotto casa");
   panel.inert = true;
 
   let open = false;
@@ -97,7 +96,7 @@ export function createUnderHouse(
       if (!slides.fits || next < 0 || next > slides.count) return false;
       clean();
       const from = at;
-      const had = panel.contains(document.activeElement);
+      const had = ui.contains(document.activeElement);
       go(next);
       moving = true;
       scroll.style.overflowY = "hidden";
@@ -140,14 +139,11 @@ export function createUnderHouse(
           : ui.querySelector<HTMLElement>("[data-world-next] button")
         )?.focus({ preventScroll: true });
       if (on) enter();
-      timer = window.setTimeout(
-        () => {
-          moving = false;
-          covers = on;
-          scroll.style.overflowY = "";
-        },
-        still() ? 250 : TIME,
-      );
+      timer = window.setTimeout(() => {
+        moving = false;
+        covers = on;
+        scroll.style.overflowY = "";
+      }, TIME);
     },
     release() {
       covers = false;
@@ -167,6 +163,7 @@ export function createUnderHouse(
       go(last);
       slides.show(Math.max(0, last - 1));
       if (had) title?.focus({ preventScroll: true });
+      if (!end) enter();
     },
     reset,
     dispose() {

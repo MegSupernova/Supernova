@@ -14,7 +14,7 @@ for (const [width, height] of [
       page,
     }) => {
       await page.setViewportSize({ width, height });
-      await enter(page, `/?vai=${room}`);
+      await enter(page, `/?vai=${room === "ciao" ? "salotto" : room}`);
       await inside(page, room);
       const found = await page.evaluate(async () => {
         const { renderer } = (

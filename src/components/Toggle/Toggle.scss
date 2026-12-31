@@ -1,3 +1,5 @@
+@use "../../styles/still" as *;
+
 .Toggle {
   --duration: 0.4s;
   --duration-slow: 0.8s;
@@ -111,12 +113,10 @@
     translate: 0 0;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    &__Circle--Hover,
-    &__Name,
-    &__States,
-    &__State {
-      transition: none;
+  @include still {
+    .Toggle__Circle--Hover {
+      stroke-dashoffset: 0;
+      transform: none;
     }
   }
 }

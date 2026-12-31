@@ -1,5 +1,6 @@
 import gsap from "gsap";
 import { setAmbience } from "../../scripts/ambience";
+import { isStill } from "../../scripts/motion";
 import { AWAY, waveTitle } from "../../scripts/reveal";
 
 const OPENING = 0.45;
@@ -24,8 +25,6 @@ export function setupClientHero() {
   if (html.classList.contains("is-preloading"))
     window.addEventListener("site:enter", () => setAmbience(1), { once: true });
   else setAmbience(1);
-
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
   let texts: { line: gsap.core.Timeline; finish: () => void } | null = null;
   const build = () => {
@@ -59,6 +58,7 @@ export function setupClientHero() {
     html.classList.remove("is-hero-leaving");
     // stavano uscendo: tornano da dove sono
     if (texts) texts.line.timeScale(1);
+    else if (isStill()) return;
     else build().line.delay(delay);
   };
   const leave = () => {
@@ -70,7 +70,7 @@ export function setupClientHero() {
   window.addEventListener("hero:texts", (e) => {
     const { show, now } = (e as CustomEvent<{ show: boolean; now: boolean }>)
       .detail;
-    if (now) texts?.finish();
+    if (now || isStill()) texts?.finish();
     else if (show) play(RETURN);
     else leave();
   });

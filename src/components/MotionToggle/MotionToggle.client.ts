@@ -1,8 +1,4 @@
-import {
-  isMotionPaused,
-  restoreMotion,
-  toggleMotion,
-} from "../../scripts/motion";
+import { isMotionPaused, toggleMotion } from "../../scripts/motion";
 
 const TOLD = 2500;
 
@@ -24,6 +20,5 @@ export function setupClientMotionToggle() {
     timer = window.setTimeout(() => button.classList.remove("is-told"), TOLD);
   });
   window.addEventListener("motion:change", render);
-  restoreMotion();
   render();
 }

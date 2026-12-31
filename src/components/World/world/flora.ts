@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { pile } from "./kit";
 
 export interface Breeze {
   uTime: { value: number };
@@ -74,7 +74,7 @@ function finish(g: THREE.BufferGeometry, tint: number) {
 }
 
 export function join(list: THREE.BufferGeometry[]) {
-  const out = mergeGeometries(list);
+  const out = pile(list);
   for (const g of list) g.dispose();
   return out;
 }

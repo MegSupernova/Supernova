@@ -17,6 +17,9 @@ export function createSlideFrame(renderer: THREE.WebGLRenderer) {
     depthWrite: false,
     blending: THREE.NoBlending,
     toneMapped: false,
+    // sfumando, anche la trasparenza: sotto alla tela può esserci la hero
+    blendSrc: THREE.ConstantAlphaFactor,
+    blendDst: THREE.OneMinusConstantAlphaFactor,
   });
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   plane.frustumCulled = false;
@@ -40,7 +43,12 @@ export function createSlideFrame(renderer: THREE.WebGLRenderer) {
       renderer.copyFramebufferToTexture(texture);
       material.uniforms.uShot.value = texture;
     },
-    draw: () => renderer.render(scene, camera),
+    /** `alpha`: quanto copre quello che c'è già sulla tela */
+    draw(alpha = 1) {
+      material.blending = alpha < 1 ? THREE.CustomBlending : THREE.NoBlending;
+      material.blendAlpha = alpha;
+      renderer.render(scene, camera);
+    },
     release,
     dispose() {
       release();

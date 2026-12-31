@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { enter, expect, inside, test } from "./site";
 
 const openAbout = async (page: Page) => {
-  await enter(page, "/?vai=ciao");
+  await enter(page, "/?vai=salotto");
   await inside(page, "ciao");
   await page.keyboard.press("ArrowDown");
   await expect(page.getByText("Ciao splendore!").first()).toBeInViewport();

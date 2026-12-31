@@ -1,3 +1,3 @@
 export interface HeaderProps {
-  items?: { label: string; go: string; vai?: string; id?: string }[];
+  items?: { label: string; go: string; id?: string }[];
 }

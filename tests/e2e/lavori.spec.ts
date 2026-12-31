@@ -68,6 +68,33 @@ test("la scritta Portfolio, poi i progetti; un clic ovunque sulla fascia apre @m
   ).toHaveAttribute("target", "_blank");
 });
 
+test("sotto alla scritta Portfolio si affaccia un bel pezzo del primo progetto @mobile", async ({
+  page,
+}) => {
+  await start(page);
+  const frame = band(page, FIRST).locator("[data-band-frame]");
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  await expect
+    .poll(async () => height - ((await frame.boundingBox())?.y ?? height))
+    .toBeGreaterThan(height * 0.28);
+  const box = await frame.boundingBox();
+  const title = await page
+    .getByRole("heading", { name: "Portfolio" })
+    .boundingBox();
+  if (!box || !title) throw new Error("manca un pezzo");
+  expect(box.y).toBeGreaterThan(title.y + title.height);
+  if (width < 768) {
+    // da telefono col suo titolo, e quasi intera
+    expect(height - box.y).toBeGreaterThan(height * 0.45);
+    const name = band(page, FIRST).locator("[data-band-title]");
+    await expect(name).toBeInViewport({ ratio: 1 });
+    await expect(band(page, FIRST)).not.toHaveAttribute("data-texts", "off");
+  }
+  expect(box.width).toBeGreaterThan(
+    width < 768 ? width * 0.85 : Math.min(width * 0.4, height * 0.62),
+  );
+});
+
 test("un clic sul progetto che spunta sotto lo porta al centro, non lo apre al posto dell'altro @mobile", async ({
   page,
 }) => {
@@ -172,11 +199,19 @@ test("le scritte di un progetto escono come sono entrate: tornando a Portfolio e
   await page.keyboard.press("ArrowDown");
   await whole();
   await page.keyboard.press("ArrowUp");
-  await wavesOut(page, FIRST);
-  await gone();
-  // sulla scritta Portfolio non rientrano
-  await page.waitForTimeout(900);
-  await gone();
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    // da telefono il progetto si vede anche da lì: le scritte restano ferme
+    for (let i = 0; i < 12; i++) {
+      expect(await letters(page, FIRST)).toEqual([1]);
+      await page.waitForTimeout(100);
+    }
+  } else {
+    await wavesOut(page, FIRST);
+    await gone();
+    // sulla scritta Portfolio non rientrano
+    await page.waitForTimeout(900);
+    await gone();
+  }
 
   await page.keyboard.press("ArrowDown");
   await whole();
@@ -626,7 +661,7 @@ test("il bordino sta tra i progetti, non sopra al primo", async ({ page }) => {
   expect(await line(LAST)).not.toBe("none");
 });
 
-test("sotto alla scritta spunta l'immagine del primo progetto @mobile", async ({
+test("sotto alla scritta spunta l'immagine del primo progetto, non tutta", async ({
   page,
 }) => {
   await start(page);
@@ -647,6 +682,14 @@ test("in fondo all'elenco l'ultimo progetto si vede per intero, col suo titolo",
     await scrollWorks(page, "end");
     const last = band(page, LAST);
     await expect(last).not.toHaveAttribute("data-texts", "off");
+    // il foglio può essere ancora in salita: si misura da fermi
+    await expect
+      .poll(() =>
+        page
+          .locator("[data-works-list]")
+          .evaluate((e) => Math.abs(e.getBoundingClientRect().top)),
+      )
+      .toBeLessThan(0.5);
     const { middle, bottom } = await last
       .locator("[data-band-frame]")
       .evaluate((e) => {
@@ -656,7 +699,7 @@ test("in fondo all'elenco l'ultimo progetto si vede per intero, col suo titolo",
           bottom: r.bottom / innerHeight,
         };
       });
-    expect(middle).toBeCloseTo(0.5, 1);
+    expect(middle).toBeCloseTo(0.5, 2);
     expect(bottom).toBeLessThan(0.9);
   }
 });
@@ -686,7 +729,7 @@ test("i testi di un progetto entrano con la loro animazione, e a metà si può a
   await expect(first.locator("[data-band-title]")).toBeVisible();
 });
 
-test("uscendo e ripensandoci a metà strada si torna nello studio, e i progetti si riaprono", async ({
+test("uscendo e ripensandoci a metà strada si torna ai progetti", async ({
   page,
 }) => {
   await start(page);
@@ -694,12 +737,18 @@ test("uscendo e ripensandoci a metà strada si torna nello studio, e i progetti 
   await page.waitForTimeout(900);
   await menu(page, "portfolio").click();
   await inside(page, "lavori");
-  await expect(page.locator("[data-works]")).not.toBeInViewport();
-  await goDown(page);
+  await listOpen(page);
   await expect(band(page, FIRST)).toBeVisible();
-  // dal menu, coi progetti aperti, "lavori" riporta su nello studio
+  // dal menu, a progetti già aperti, si torna in cima; dallo studio si scende
+  await scrollWorks(page, "end");
   await menu(page, "portfolio").click();
+  await expect(
+    page.getByRole("heading", { name: "Portfolio" }),
+  ).toBeInViewport();
+  await page.keyboard.press("ArrowUp");
   await expect(page.locator("[data-works]")).not.toBeInViewport();
+  await menu(page, "portfolio").click();
+  await listOpen(page);
 });
 
 test("Fine e Inizio arrivano ai bordi del progetto", async ({ page }) => {
@@ -731,7 +780,7 @@ test("dal menu, a metà apertura: si cambia stanza e l'indirizzo torna a posto",
   await expect(page).toHaveURL(/\?vai=portfolio$/);
   await menu(page, "portfolio").click();
   await inside(page, "lavori");
-  await goDown(page);
+  await listOpen(page);
   await listed(page);
 });
 
@@ -765,7 +814,7 @@ test("dal progetto il nome riporta alla hero, con indirizzo e titolo del sito", 
   // e la volta dopo si riparte dall'elenco
   await menu(page, "portfolio").click();
   await inside(page, "lavori");
-  await goDown(page);
+  await listOpen(page);
   await listed(page);
 });
 
@@ -897,7 +946,7 @@ test.describe("senza WebGL", () => {
       page,
     }) => {
       await page.setViewportSize({ width, height });
-      await enter(page, "/?vai=ciao");
+      await enter(page, "/?vai=salotto");
       // il testo della stanza sta sopra a quelli di Meg, non sotto
       const room = await page
         .locator('[data-world-panel="ciao"]')
@@ -915,4 +964,46 @@ test.describe("senza WebGL", () => {
       await last.focus();
       await expect(last).toBeInViewport({ ratio: 1 });
     });
+});
+
+test('sotto al titolo di Supernova UI c\'è "Role & Tech", che entra ed esce come le skill @mobile', async ({
+  page,
+}) => {
+  await start(page);
+  await band(page, FIRST).click();
+  const list = sheet(page, FIRST).locator(".WorkPage__Tech");
+  const rows = list.locator("[data-slides-row]");
+  const alpha = () =>
+    rows.last().evaluate((e) => Number(getComputedStyle(e).opacity));
+  // le voci arrivano per ultime, dopo la linea
+  await expect.poll(alpha).toBe(0);
+  await opened(page, FIRST);
+  await expect(
+    list.getByRole("heading", { name: "Role & Tech" }),
+  ).toBeVisible();
+  await expect(rows).toHaveText([
+    "Idea, creatività e sviluppo",
+    "React & TypeScript",
+    "GSAP & Lenis",
+    "Three.js & MediaPipe",
+    "SCSS & Vite",
+  ]);
+  await expect.poll(alpha).toBe(1);
+  // sotto all'elenco il bottone del sito, dello stesso colore del pallino
+  const open = sheet(page, FIRST).locator(".WorkPage__Open");
+  await expect(open).toHaveCSS("opacity", "1");
+  const color = (e: Element) => getComputedStyle(e).backgroundColor;
+  expect(await open.locator(".Button__Disc").evaluate(color)).toBe(
+    await list.locator("[data-slides-dot]").evaluate(color),
+  );
+  const above = await list.boundingBox();
+  const below = await open.boundingBox();
+  if (!above || !below) throw new Error("mancano elenco o bottone");
+  expect(below.y).toBeGreaterThanOrEqual(above.y + above.height - 1);
+  await page.waitForTimeout(1500);
+  await audit(page);
+  await page.goBack();
+  // e sono le prime ad andarsene
+  await expect.poll(alpha, { intervals: [30] }).toBeLessThan(0.3);
+  await listed(page);
 });

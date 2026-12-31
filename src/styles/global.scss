@@ -113,6 +113,42 @@ main {
   overscroll-behavior: none;
 }
 
+/// Di suo, col movimento ridotto un elemento sfuma e basta. Chi scorre (i fogli
+/// sopra alle stanze) scrive qui la sua transizione
+@property --still-transition {
+  syntax: "*";
+  inherits: false;
+}
+
+// Movimento ridotto e Motion off: niente vola, ruota o ingrandisce. Quello che cambia sfuma in un quarto
+// di secondo; a scorrere sono solo i fogli e le stanze (`World.scss`). Le opacità scritte da script hanno già la loro dissolvenza.
+// `:root` ripetuto pesa più di ogni regola dei componenti, senza `!important`
+@mixin quiet {
+  &,
+  *,
+  *::before,
+  *::after {
+    animation: none;
+    transition: none;
+  }
+
+  *:not([style*="opacity"]),
+  *::before,
+  *::after {
+    transition: var(--still-transition, opacity 0.25s ease);
+  }
+}
+
+:root:root:root:root:root.is-motion-paused {
+  @include quiet;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:root:root:root:root:root {
+    @include quiet;
+  }
+}
+
 .is-growing,
 .is-scroll-locked {
   overflow: hidden;

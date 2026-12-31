@@ -32,7 +32,7 @@ test("hero e prato senza violazioni @mobile", async ({ page }) => {
 
 for (const room of ["ciao", "lavori", "contatti"] as const)
   test(`${room}: nessuna violazione @mobile`, async ({ page }) => {
-    await enter(page, `/?vai=${room}`);
+    await enter(page, `/?vai=${room === "ciao" ? "salotto" : room}`);
     await inside(page, room);
     await page.waitForTimeout(1500); // i testi hanno finito di entrare
     await audit(page);
@@ -51,7 +51,7 @@ test("i progetti sotto allo studio: nessuna violazione @mobile", async ({
 });
 
 test("sotto casa e modaline senza violazioni", async ({ page }) => {
-  await enter(page, "/?vai=ciao");
+  await enter(page, "/?vai=salotto");
   await inside(page, "ciao");
   for (const name of [/^Libri/, /^Quadro/]) {
     // i bottoni sono per tastiera e screen reader: col mouse si clicca il disegno sotto
@@ -225,7 +225,7 @@ for (const [width, height] of [
 test("Esc da sotto casa: il focus torna alla porta di ciao!", async ({
   page,
 }) => {
-  await enter(page, "/?vai=ciao");
+  await enter(page, "/?vai=salotto");
   await inside(page, "ciao");
   await page.locator("[data-world-continue]").focus();
   await page.keyboard.press("Enter");
@@ -249,4 +249,68 @@ test('Esc da "vai avanti": il focus torna alla porta della stanza', async ({
     .poll(async () => (await world(page))?.mode, { timeout: 20_000 })
     .toBe("meadow");
   await expect(page.locator('[data-world-go="lavori"]')).toBeFocused();
+});
+
+test("il testo che rotola si legge una volta sola", async ({ page }) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("button", { name: "Entra senza audio", exact: true }),
+  ).toBeVisible();
+  await enter(page);
+  for (const name of ["ciao!", "portfolio", "contatti"])
+    await expect(
+      page.getByRole("navigation").getByRole("link", { name, exact: true }),
+    ).toHaveCount(1);
+});
+
+test('"vai avanti" nelle skill porta il focus sul titolo di quella che arriva', async ({
+  page,
+}) => {
+  await enter(page, "/?vai=salotto");
+  await inside(page, "ciao");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".World")).toHaveClass(/is-under/);
+  const next = page.locator("[data-world-continue]");
+  await expect
+    .poll(
+      async () => {
+        await next.focus();
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(400);
+        return page.evaluate(() => document.activeElement?.textContent);
+      },
+      { intervals: [1500] },
+    )
+    .toMatch(/Skill\s*tecniche/);
+});
+
+test("nella pagina di un progetto Esc è annunciato giusto e il focus non finisce coperto", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 760 });
+  await enter(page);
+  await expect(page.locator(".World__Hint")).toHaveCSS("visibility", "hidden");
+  await built(page);
+  await page.evaluate(() => {
+    const link = document.querySelector<HTMLElement>(
+      '[data-world-link="lavori"]',
+    );
+    link?.click();
+  });
+  await inside(page, "lavori");
+  await goDown(page);
+  await page.locator('[data-work="supernova-ui"]').focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-world-status]")).toHaveText(
+    "Esc per tornare ai progetti.",
+  );
+  const open = page.locator(".WorkPage__Open a").first();
+  await page.waitForTimeout(1500);
+  await page.keyboard.press("Tab");
+  await expect(open).toBeFocused();
+  const low = await open.evaluate((e) => e.getBoundingClientRect().bottom);
+  const hint = await page
+    .locator(".ScrollHint")
+    .evaluate((e) => e.getBoundingClientRect().top);
+  expect(low).toBeLessThanOrEqual(hint);
 });

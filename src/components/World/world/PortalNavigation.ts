@@ -212,6 +212,11 @@ export function createPortalNavigation(
         events.onBack();
         return;
       }
+      if (e.key === "PageDown") {
+        e.preventDefault();
+        events.onStep(true, { repeat: e.repeat, page: true });
+        return;
+      }
       if (e.shiftKey || !(e.key in KEYS)) return;
       const d = KEYS[e.key];
       if (!events.canChoose()) {

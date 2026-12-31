@@ -3,6 +3,7 @@ import "./Header.scss";
 import { to } from "../../scripts/paths";
 import MotionToggle from "../MotionToggle/MotionToggle.astro";
 import RollLink from "../RollLink/RollLink.astro";
+import ScrollHint from "../ScrollHint/ScrollHint.astro";
 import SoundToggle from "../SoundToggle/SoundToggle.astro";
 import type { HeaderProps } from "./Header.ts";
 
@@ -11,7 +12,7 @@ export interface Props extends HeaderProps {}
 const {
   items = [
     { label: "ciao!", go: "ciao" },
-    { label: "portfolio", go: "lavori", vai: "studio", id: "portfolio" },
+    { label: "portfolio", go: "lavori", id: "portfolio" },
     { label: "contatti", go: "contatti" },
   ],
 } = Astro.props;
@@ -32,7 +33,7 @@ const isHome = Astro.url.pathname === to("/");
               <RollLink
                 class="Header__Link"
                 label={item.label}
-                href={isHome ? `#${item.id ?? item.go}` : to(`/?vai=${item.vai ?? item.go}`)}
+                href={isHome ? `#${item.id ?? item.go}` : to(`/?vai=${item.id ?? item.go}`)}
                 data-world-link={item.go}
               />
             </li>
@@ -42,4 +43,5 @@ const isHome = Astro.url.pathname === to("/");
     </nav>
   </div>
   {isHome && <MotionToggle class="Header__Motion" />}
+  {isHome && <ScrollHint class="Header__Scroll" />}
 </header>

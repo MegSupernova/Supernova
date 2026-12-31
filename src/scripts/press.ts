@@ -1,3 +1,5 @@
+import { isStill } from "./motion";
+
 const DEPTH: [selector: string, scale: number][] = [
   [".PillButton", 0.92],
   [".Toggle", 0.85],
@@ -8,11 +10,10 @@ const DOWN = 120;
 const UP = 400;
 
 export function setupPress() {
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   document.addEventListener(
     "click",
     (e) => {
-      if (still.matches || !(e.target instanceof Element)) return;
+      if (isStill() || !(e.target instanceof Element)) return;
       for (const [selector, depth] of DEPTH) {
         const button = e.target.closest<HTMLElement>(selector);
         if (!button) continue;

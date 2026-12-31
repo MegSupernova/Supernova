@@ -269,11 +269,6 @@ export function createRoomCiao(
       votive(on(-0.45, 0.35));
       await pace();
       camera(on(-0.12, 0.12, 0.16));
-      thing(
-        "macchina",
-        [1.35 * small, 1.05 * small, 0.9 * small],
-        [hx - 0.06 * hw, CHEST_H + 0.47 * small, CHEST_Z + 0.2],
-      );
       await pace();
       const facets = ["#dfe6ff", "#bccdf6", "#fff6ea", "#cfc6f4", "#f6d3e4"];
       let corner = 0;

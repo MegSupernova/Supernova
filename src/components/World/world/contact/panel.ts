@@ -1,4 +1,5 @@
 import gsap from "gsap";
+import { fadeIn, isStill } from "../../../../scripts/motion";
 import { revealLine, waveTitle } from "../../../../scripts/reveal";
 
 const OPEN = 1.5;
@@ -13,7 +14,6 @@ const SOCIAL_GAP = 0.1;
 export function createContactPanel(panel: HTMLElement) {
   const title = panel.querySelector<HTMLElement>("[data-title]");
   const rows = [...panel.querySelectorAll<HTMLElement>("[data-rise]")];
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   const upright = window.matchMedia("(orientation: portrait)");
   const OPENED = "inset(0% 0% 0% 0%)";
   const closed = () =>
@@ -41,7 +41,7 @@ export function createContactPanel(panel: HTMLElement) {
   return {
     open(quick = false) {
       reset();
-      if (still.matches) return;
+      if (isStill()) return fadeIn(panel);
       line = gsap.timeline().fromTo(
         panel,
         { clipPath: closed() },
@@ -69,7 +69,7 @@ export function createContactPanel(panel: HTMLElement) {
     },
     close() {
       line?.kill();
-      if (still.matches) {
+      if (isStill()) {
         reset();
         return Promise.resolve();
       }

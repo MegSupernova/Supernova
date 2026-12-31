@@ -1,0 +1,27 @@
+---
+import "./SkillList.scss";
+import type { SkillListProps } from "./SkillList.ts";
+
+export interface Props extends SkillListProps {}
+
+const { rows, mark, heading, lang, class: className } = Astro.props;
+const Mark = heading ?? "p";
+---
+
+{/* entra ed esce con `drawList` */}
+<div class:list={["SkillList", className]}>
+  <Mark class="SkillList__Mark" aria-hidden={heading ? undefined : "true"} lang={lang} data-slides-number>{mark}</Mark>
+  <div class="SkillList__Rule" aria-hidden="true">
+    <span class="SkillList__Line" data-slides-line />
+    <span class="SkillList__Dot" data-slides-dot />
+  </div>
+  <ul class="SkillList__List" role="list">
+    {rows.map(({ label, note, detail }) => (
+      <li class="SkillList__Row" data-slides-row>
+        <span class="SkillList__Label">{label ?? detail}</span>
+        {note && <span class="SkillList__Note">{note}</span>}
+        {label && detail && <span class="SkillList__Detail">{detail}</span>}
+      </li>
+    ))}
+  </ul>
+</div>

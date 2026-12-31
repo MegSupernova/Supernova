@@ -29,6 +29,13 @@
     padding: clamp(1.5rem, 4.5svh, 3rem) var(--space-page) 0;
   }
 
+  &__Tech {
+    --line-bleed: 0px;
+    --dot: var(--work);
+
+    margin-top: clamp(1.75rem, 5svh, 3rem);
+  }
+
   &__Title {
     margin: 0;
     font-family: var(--ff-display);
@@ -59,10 +66,15 @@
   }
 
   &__Open {
-    padding-block: 0.5rem 1.5rem;
+    width: fit-content;
+    padding-block: clamp(1.5rem, 4svh, 2.5rem) clamp(2.5rem, 7svh, 4.5rem);
+
+    .Button {
+      --color: var(--work, var(--clr-button-light));
+    }
 
     @media (hover: none) {
-      padding: 1.75rem;
+      padding-block: 2.25rem 1rem;
 
       .Button__Label {
         opacity: 1;
@@ -71,7 +83,8 @@
     }
   }
 
-  &[data-texts="off"]:not(.is-parting) :is(.WorkPage__Title, .WorkPage__Text) {
+  &[data-texts="off"]:not(.is-parting)
+    :is(.WorkPage__Title, .WorkPage__Tech, .WorkPage__Open, .WorkPage__Text) {
     opacity: 0;
   }
 
@@ -89,6 +102,10 @@
 
     &__Info {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    &__Tech {
+      --line-bleed: var(--space-page);
     }
 
     &__Text {

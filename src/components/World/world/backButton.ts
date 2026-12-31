@@ -7,6 +7,7 @@ export function createBackButton(ui: HTMLElement, still: () => boolean) {
   const box = ui.querySelector<HTMLElement>("[data-world-out]");
   const button = box?.querySelector<HTMLElement>(".Button");
   const toList = box?.querySelector<HTMLElement>("[data-back-list]");
+  const status = ui.querySelector("[data-world-status]");
   let shown = false;
 
   return {
@@ -14,6 +15,7 @@ export function createBackButton(ui: HTMLElement, still: () => boolean) {
       if (!button || !toList) return;
       button.hidden = on;
       toList.hidden = !on;
+      if (status) status.textContent = on ? "Esc per tornare ai progetti." : "";
     },
     show(side: Side, pink: boolean, delay = 0) {
       if (!box || shown) return;

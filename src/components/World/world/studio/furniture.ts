@@ -578,7 +578,7 @@ export function lampCable(put: Put, r: number, cable: number) {
 
 export const CHAIR_SEAT = 1;
 
-export function chair(put: Put) {
+export function chairFeet(put: Put) {
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * PI * 2 + 0.3;
     put(
@@ -601,6 +601,10 @@ export function chair(put: Put) {
     ]);
   }
   put(cylinder(0.11, 0.13, 0.6, 20), CREAM, [0, 0.6, 0]);
+}
+
+/** Seduta e schienale, che girano sulla base */
+export function chairSeat(put: Put) {
   const cushion = lathe(
     Array.from({ length: 17 }, (_, i): [number, number] => {
       const a = (i / 16 - 0.5) * PI;

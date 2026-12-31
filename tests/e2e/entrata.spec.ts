@@ -1,5 +1,5 @@
 import type { Object3D, PerspectiveCamera } from "three";
-import { built, enter, expect, inside, menu, test, world } from "./site";
+import { built, enter, expect, inside, test, world } from "./site";
 
 /* Dalla hero al prato, che nasce intorno al pupo, e lo studio visto dritto */
 
@@ -65,9 +65,7 @@ test("entrando nel prato il pupo rotola in avanti: la faccia sale @mobile", asyn
 test("nello studio lo sguardo è orizzontale: la finestra resta a piombo @mobile", async ({
   page,
 }) => {
-  await enter(page);
-  await built(page);
-  await menu(page, "portfolio").click();
+  await enter(page, "/?vai=studio");
   await inside(page, "lavori");
   const tilt = () =>
     page.evaluate(() => {
@@ -157,3 +155,28 @@ for (const [width, height] of [
     expect(icon.y - line.y - line.height).toBeGreaterThan(20);
     expect(quiet.y + quiet.height).toBeLessThanOrEqual(height);
   });
+
+for (const [width, height] of [
+  [1920, 1080],
+  [1440, 832],
+  [1280, 680],
+  [844, 390],
+]) {
+  test(`hero a ${width}×${height}: il pupo non copre "Developer"`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await enter(page);
+    const gap = await page.evaluate(() => {
+      const pupo = document.querySelector(".Stage__Track .Pupo");
+      const title = document.querySelector<HTMLElement>(".Hero__Title");
+      if (!pupo || !title) throw new Error("manca la hero");
+      const box = pupo.getBoundingClientRect();
+      const size = Number.parseFloat(getComputedStyle(title).fontSize);
+      // il pelo comincia a un ottavo del riquadro; sotto alla riga di base c'è solo la gamba della "p"
+      const line = title.getBoundingClientRect().bottom - size * 0.2;
+      return box.top + box.height / 8 - line;
+    });
+    expect(gap).toBeGreaterThan(0);
+  });
+}

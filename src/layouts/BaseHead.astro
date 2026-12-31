@@ -21,6 +21,13 @@ const canonical = Astro.site
 <link rel="icon" type="image/png" href={to("/favicon.png?v=2")} />
 <link rel="icon" type="image/svg+xml" href={to("/favicon.svg?v=2")} />
 <link rel="apple-touch-icon" href={to("/favicon.png?v=2")} />
+<script is:inline>
+  // prima del primo disegno: chi ha spento il motion non vede partire nulla (`scripts/motion.ts`)
+  try {
+    if (localStorage.getItem("motion") === "paused")
+      document.documentElement.classList.add("is-motion-paused");
+  } catch {}
+</script>
 <meta name="generator" content={Astro.generator} />
 
 <title>{title}</title>

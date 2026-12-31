@@ -9,6 +9,7 @@ interface WorldState {
   mode: string;
   /** strada fatta, dal centro del prato */
   s: number;
+  spun: number;
   dest: Room | null;
   inRoom: number;
   textures: number;
@@ -145,6 +146,15 @@ export async function listOpen(page: Page) {
     )
     .toBeLessThan(1);
   await page.waitForTimeout(300); // l'elenco torna a scorrere a movimento finito
+}
+
+/** Dal menu si arriva ai progetti: lo studio è un passo in su */
+export async function toStudio(page: Page) {
+  await menu(page, "portfolio").click();
+  await inside(page, "lavori");
+  await listOpen(page);
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator("[data-works]")).not.toBeInViewport();
 }
 
 /** Nello studio, un passo in giù: arrivano i progetti */

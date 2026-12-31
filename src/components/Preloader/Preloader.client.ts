@@ -5,6 +5,7 @@ import {
   loadTask,
   onLoadProgress,
 } from "../../scripts/loading";
+import { isStill } from "../../scripts/motion";
 import { playEnter, setSound } from "../../scripts/sound";
 import { type Curve, creep, finale, whenAt } from "./progress";
 
@@ -36,7 +37,7 @@ export function setupClientPreloader() {
   const halves = root.querySelectorAll<HTMLElement>("[data-preloader-half]");
   if (!pupo || !hop || !roll || !actions || !status || !line || !digits) return;
 
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = isStill();
 
   const covered = [
     ...document.querySelectorAll<HTMLElement>("body > header"),

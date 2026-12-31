@@ -82,6 +82,11 @@
       content: attr(data-text);
       position: absolute;
       inset: 100% 0 auto;
+
+      // la copia che rotola non si legge due volte (Safari prima del 17.4 non lo sa fare)
+      @supports (content: "a" / "") {
+        content: attr(data-text) / "";
+      }
     }
   }
 
@@ -108,11 +113,5 @@
   &[aria-disabled="true"] {
     opacity: 0.4;
     pointer-events: none;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    &__Text {
-      transition: none;
-    }
   }
 }

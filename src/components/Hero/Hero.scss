@@ -7,12 +7,28 @@
   padding: clamp(4.5rem, 11svh, 7.5rem) var(--space-page) 0;
   overflow: clip;
 
+  // schermi bassi: il titolo si tiene sopra al pupo
+  @media (orientation: landscape) {
+    --title-max: 17.5svh;
+  }
+
+  @media (orientation: landscape) and (height <= 560px) {
+    --title-max: 15svh;
+
+    padding-top: 4.25rem;
+  }
+
   &__Name {
     margin-bottom: 0.6em;
     font-family: var(--ff-body);
     font-size: var(--fs-700);
     font-weight: var(--fw-regular);
     line-height: 1.2;
+
+    @media (orientation: landscape) and (height <= 560px) {
+      margin-bottom: 0.1em;
+      font-size: var(--fs-600);
+    }
 
     &:focus {
       outline: none;
@@ -28,7 +44,7 @@
     z-index: 1;
     display: grid;
     justify-items: center;
-    font-size: var(--fs-900);
+    font-size: min(var(--fs-900), var(--title-max, 100vw));
     font-weight: var(--fw-black);
     line-height: 0.86;
     letter-spacing: -0.04em;

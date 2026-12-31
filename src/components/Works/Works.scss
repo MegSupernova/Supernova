@@ -8,6 +8,8 @@
     isolation: isolate;
     overflow: hidden auto;
     overscroll-behavior: contain;
+    // col TAB niente finisce sotto all'header o a "scroll down"
+    scroll-padding-block: 5rem calc(var(--dock) + 3.25rem);
 
     &[hidden] {
       display: none;
@@ -22,11 +24,13 @@
     position: relative;
     display: grid;
     place-items: center;
-    height: 88svh;
+    height: 64svh;
     padding: 0 var(--space-page);
 
     @media (width < 768px) {
-      height: calc(100svh - 11rem);
+      height: 38svh;
+      // sotto all'header
+      padding-top: 4rem;
     }
   }
 
@@ -46,7 +50,10 @@
   &__List {
     margin: 0;
     padding: 0 0
-      calc(50svh - 0.625 * min(34.3vw, 61svh) - clamp(1rem, 2.9svh, 1.6rem));
+      calc(
+        50svh - 0.625 * min(42vw, 63.5svh, 80svh - 6.8rem) -
+          clamp(1rem, 2.9svh, 1.6rem)
+      );
     list-style: none;
 
     @media (width < 768px) {

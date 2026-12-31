@@ -1,6 +1,7 @@
 import gsap from "gsap";
 import { to } from "../../scripts/paths";
 import { AWAY, revealLine, waveTitle } from "../../scripts/reveal";
+import { drawList } from "../SkillList/SkillList.client";
 
 const GROW = 1.1;
 const EDGE = 0.28;
@@ -40,6 +41,7 @@ export function createWorks(
   let trip: { slug: string; opening: boolean } | null = null;
   let queued: { slug: string; band: HTMLElement } | null = null;
   let fresh = false;
+  const phone = window.matchMedia("(width < 768px)");
   let restore: (() => void) | null = null;
 
   const sheet = () => (page && pages.get(page)) || list;
@@ -61,15 +63,32 @@ export function createWorks(
       keep: true,
     });
     const line = gsap.timeline().add(wave.tween, 0);
-    host
-      .querySelectorAll<HTMLElement>("[data-band-short], [data-rise]")
-      .forEach((row, i) => {
-        line.add(revealLine(row), 0.2 + i * 0.1);
-      });
-    const rows = [...host.querySelectorAll("[data-band-short], [data-rise]")];
+    const all = (what: string) => [...host.querySelectorAll<HTMLElement>(what)];
+    const rows = all("[data-band-short], [data-rise]");
+    rows.forEach((row, i) => {
+      line.add(revealLine(row), 0.2 + i * 0.1);
+    });
+    const [mark] = all("[data-slides-number]");
+    const words = mark && waveTitle(mark, { aria: "none", keep: true });
+    if (words) {
+      const parts = {
+        dot: all("[data-slides-dot]")[0],
+        line: all("[data-slides-line]")[0],
+        rows: all("[data-slides-row]"),
+      };
+      line.add(words.tween, 0);
+      drawList(line, parts);
+      rows.push(parts.dot, parts.line, ...parts.rows);
+    }
+    // il bottone sta sotto all'elenco: entra quando l'elenco c'è
+    for (const row of all("[data-rise-last]")) {
+      line.add(revealLine(row), "-=0.4");
+      rows.push(row);
+    }
     const finish = () => {
       line.kill();
       wave.restore();
+      words?.restore();
       if (rows.length) gsap.set(rows, { clearProps: "transform,opacity" });
       host.classList.remove("is-parting");
       playing.delete(host);
@@ -110,8 +129,10 @@ export function createWorks(
     const vh = panel.clientHeight;
     const flat = events.still();
     const origin = panel.getBoundingClientRect().top;
-    // fermi sulla scritta Portfolio c'è solo lei, anche dove il primo progetto spunta già
-    const onTitle = steps && on === list && list.scrollTop < 4;
+    // fermi sulla scritta Portfolio c'è solo lei, anche dove il primo progetto spunta già. Da telefono
+    // no: il titolo del progetto sta sopra all'immagine, e senza resterebbe un buco
+    const onTitle =
+      steps && !phone.matches && on === list && list.scrollTop < 4;
     // prima si leggono tutte le misure, poi si scrive: mai a turno, o si ricalcola ogni volta
     const bands = [...on.querySelectorAll<HTMLElement>("[data-work]")].map(
       (band) => ({
@@ -175,15 +196,18 @@ export function createWorks(
       [0],
     );
   };
+  let fits = false;
   let steps = false;
   const measure = () => {
     const vh = list.clientHeight;
     const near = (window.visualViewport?.scale ?? 1) < 1.05;
-    steps =
+    fits =
       near &&
       [...list.querySelectorAll<HTMLElement>("[data-work]")].every(
         (band) => band.offsetHeight <= vh,
       );
+    // con meno movimento niente passi con la rotella o col dito: si scorre come in ogni pagina
+    steps = fits && !events.still();
     list.classList.toggle("is-stepped", steps);
   };
   measure();
@@ -197,27 +221,39 @@ export function createWorks(
     );
   };
   window.addEventListener("resize", refit, { signal });
+  window.addEventListener(
+    "motion:change",
+    () => {
+      measure();
+      ask();
+    },
+    { signal },
+  );
   window.visualViewport?.addEventListener("resize", measure, { signal });
   list.addEventListener(
     "wheel",
     (e) => {
       if (steps && open && !e.ctrlKey) e.preventDefault();
+      else if (!steps) halt();
     },
     { signal, passive: false },
   );
+  list.addEventListener("touchstart", () => steps || halt(), {
+    signal,
+    passive: true,
+  });
   const glideTo = (y: number) => {
     const now = list.scrollTop;
     halt();
-    const flat = events.still();
-    if (flat) list.scrollTop = y;
-    else {
+    // da telefono, tornando in cima, il primo progetto resta sullo schermo: le sue scritte non escono
+    if (steps && (y > 0 || !phone.matches)) {
       const from = stops().findIndex((stop) => Math.abs(stop - now) < 4);
       parting = list.querySelectorAll<HTMLElement>("[data-work]")[from - 1];
       if (parting) hideTexts(parting);
     }
     glide = gsap.to(list, {
       scrollTop: y,
-      duration: flat ? 0.25 : GLIDE,
+      duration: GLIDE,
       ease: "power2.inOut",
       onComplete() {
         halt();
@@ -238,7 +274,7 @@ export function createWorks(
     glideTo(stops()[i + 1]);
   };
   const nudge = (down: boolean) => {
-    if (!steps) return false;
+    if (!fits) return false;
     const now = list.scrollTop;
     const all = stops();
     const to = down
@@ -372,12 +408,22 @@ export function createWorks(
     line.reversed(!line.reversed());
   };
 
+  /** Il foglio sfuma sopra a quello di prima, che resta intero sotto: in mezzo non c'è mai il vuoto */
+  const dissolve = (el: HTMLElement, on: boolean, onComplete: () => void) => {
+    el.style.zIndex = "1";
+    el.style.background = "var(--clr-bg)";
+    if (on) el.style.opacity = "0";
+    return gsap
+      .timeline({ onComplete })
+      .to(el, { opacity: on ? 1 : 0, duration: 0.45, ease: "none" });
+  };
+
   const enter = (slug: string, band: HTMLElement) => {
     const to = pages.get(slug);
     if (!to || moving) return;
     const before = sheet();
     if (to === before) {
-      to.scrollTo({ top: 0, behavior: events.still() ? "auto" : "smooth" });
+      to.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     moving = true;
@@ -398,7 +444,7 @@ export function createWorks(
     const move = events.still() ? null : between(band, to);
     if (!move) {
       showTexts(article(to), null);
-      done();
+      line = dissolve(to, true, done);
       heading?.focus({ preventScroll: true });
       return;
     }
@@ -453,9 +499,12 @@ export function createWorks(
       settle(null);
       goQueued();
     };
-    if (flat) return done();
     moving = true;
     from.inert = true;
+    if (flat) {
+      line = dissolve(from, false, done);
+      return;
+    }
     line = gsap.timeline({ onComplete: done });
     hideTexts(article(from));
     const move = seen ? between(back, from) : null;
@@ -500,13 +549,12 @@ export function createWorks(
     }
     queued = null;
     halt();
-    const state = { work: slug };
+    if (!page) home.url = location.pathname + location.search;
+    // `home`: l'indirizzo a cui tornare, serve anche a chi cambia stanza da qui (`visits.ts`)
+    const state = { work: slug, home: home.url };
     const url = to(`/portfolio/${slug}/`);
     if (page) history.replaceState(state, "", url);
-    else {
-      home.url = location.pathname + location.search;
-      history.pushState(state, "", url);
-    }
+    else history.pushState(state, "", url);
     if (again) turnBack(slug);
     else enter(slug, band);
   };
@@ -565,7 +613,8 @@ export function createWorks(
     stop();
     for (const { finish } of [...playing.values()]) finish();
     if (page) {
-      history.replaceState(null, "", home.url);
+      // se si è già in un'altra stanza, questa voce della cronologia è la sua
+      if (history.state?.work) history.replaceState(null, "", home.url);
       document.title = home.title;
       events.onPage(false);
     }
@@ -631,15 +680,12 @@ export function createWorks(
         draw(null);
         playTitle(0.5);
       }
-      timer = window.setTimeout(
-        () => {
-          sliding = false;
-          covers = on;
-          list.style.overflowY = "";
-          if (!on) tidy();
-        },
-        events.still() ? 250 : TIME,
-      );
+      timer = window.setTimeout(() => {
+        sliding = false;
+        covers = on;
+        list.style.overflowY = "";
+        if (!on) tidy();
+      }, TIME);
     },
     show(end = true) {
       const had = root.contains(document.activeElement);
@@ -659,6 +705,8 @@ export function createWorks(
       if (open) panel.inert = true;
       events.onDraw();
     },
+    /** "Pagina giù" quando si scorre liberi: al progetto dopo, in mezzo allo schermo */
+    turn: (down: boolean) => open && !page && !moving && nudge(down),
     step(down: boolean) {
       if (moving || glide) return true;
       if (!page) return nudge(down);

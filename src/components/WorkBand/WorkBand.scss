@@ -1,5 +1,8 @@
+@use "../../styles/still" as *;
+
 .WorkBand {
-  --frame: min(34.3vw, 61svh);
+  // l'ultimo limite: sugli schermi bassi l'immagine non finisce sotto all'header
+  --frame: min(42vw, 63.5svh, 80svh - 6.8rem);
   --gap: clamp(1rem, 2.9svh, 1.6rem);
 
   position: relative;
@@ -133,13 +136,22 @@
     opacity: 0;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    &__Image {
-      transition: none;
+  @include still {
+    .WorkBand__Image {
+      scale: none;
     }
 
-    &:hover &__Image {
-      scale: none;
+    // titolo e immagine scorrono insieme, alla stessa velocità
+    @media (width >= 768px) {
+      .WorkBand__Window {
+        inset-block: var(--gap);
+        display: grid;
+        align-items: center;
+      }
+
+      .WorkBand__Texts {
+        position: static;
+      }
     }
   }
 }

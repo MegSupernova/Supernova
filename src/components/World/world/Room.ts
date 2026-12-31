@@ -62,6 +62,8 @@ export interface Room {
     focus: number;
     live: boolean;
     still: boolean;
+    /** quanto ha girato la sedia col pupo sopra */
+    spun: number;
   }) => void;
   before:
     | ((renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera) => void)
@@ -73,7 +75,12 @@ export interface Room {
   dispose: () => void;
 }
 
-type Update = (time: number, near: number, still: boolean) => void;
+type Update = (
+  time: number,
+  near: number,
+  still: boolean,
+  spun: number,
+) => void;
 
 export function shadowFrame(
   from: THREE.Vector3Tuple,
@@ -216,7 +223,7 @@ export async function createRoom(
     scene,
     offset,
     back: spec.back,
-    update({ time, near, focus, live, still }) {
+    update({ time, near, focus, live, still, spun }) {
       const on = near > 0.12 ? 1 : 0;
       if (on !== detailOn) {
         detailOn = on;
@@ -230,7 +237,7 @@ export async function createRoom(
       }
       key.intensity = lights.keyPower * (1 + 0.14 * focus);
       fill.intensity = lights.fillPower * (1 + 0.3 * focus);
-      for (const fn of updates) fn(time, near, still);
+      for (const fn of updates) fn(time, near, still, spun);
     },
     before,
     things,

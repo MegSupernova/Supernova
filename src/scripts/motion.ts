@@ -1,35 +1,39 @@
 /*
- * Pausa dei movimenti che partono da soli (WCAG 2.2.2): erba, mare, nuvole, uccelli,
- * respiro e sguardo del pupo. Quello che muove chi visita (carezze, frecce, scroll,
- * entrata nel prato) continua a funzionare. La scelta resta salvata.
+ * Motion on/off. Spento vale come il movimento ridotto del sistema: si ferma ciò che si muove da
+ * solo (WCAG 2.2.2) e niente vola, ruota, ingrandisce o va a velocità diverse. Lo scorrimento resta: si
+ * sale e si scende tra le stanze, tutto insieme. Menu, progetti e finestre sfumano, sempre sopra a quello
+ * che c'era: passare dal vuoto fa un lampo, pericoloso per chi ha un'epilessia fotosensibile. In più il paesaggio resta com'è in quel momento, invece di raddrizzarsi. La
+ * scelta resta salvata.
  *
- * Chi anima legge isMotionPaused() a ogni frame e ascolta "motion:change" su window;
- * per il CSS c'è la classe `is-motion-paused` su <html>.
+ * Lo stato è la classe `is-motion-paused` su <html>: la mette `BaseHead` prima del primo disegno, in
+ * ogni pagina. Il CSS lo calma `global.scss` (e `_still.scss` nei componenti); chi anima da script legge `isStill()` ogni
+ * volta che parte, non una volta sola, e se serve ascolta "motion:change" su window.
  */
 
-const STORAGE_KEY = "motion";
+const CLASS = "is-motion-paused";
+let system: MediaQueryList | null = null;
 
-let paused = false;
+export const isMotionPaused = () =>
+  document.documentElement.classList.contains(CLASS);
 
-export function isMotionPaused() {
-  return paused;
+export function isStill() {
+  system ??= window.matchMedia("(prefers-reduced-motion: reduce)");
+  return system.matches || isMotionPaused();
 }
 
-function apply(next: boolean) {
-  paused = next;
-  document.documentElement.classList.toggle("is-motion-paused", next);
-  window.dispatchEvent(new CustomEvent("motion:change"));
+/** Con meno movimento, chi arriva sfuma e basta, in fretta. Altrimenti non fa niente */
+export function fadeIn(el: Element) {
+  if (isStill())
+    el.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 250,
+      easing: "ease-out",
+    });
 }
 
 export function toggleMotion() {
-  apply(!paused);
+  const paused = document.documentElement.classList.toggle(CLASS);
+  window.dispatchEvent(new CustomEvent("motion:change"));
   try {
-    localStorage.setItem(STORAGE_KEY, paused ? "paused" : "running");
-  } catch {}
-}
-
-export function restoreMotion() {
-  try {
-    if (localStorage.getItem(STORAGE_KEY) === "paused") apply(true);
+    localStorage.setItem("motion", paused ? "paused" : "running");
   } catch {}
 }

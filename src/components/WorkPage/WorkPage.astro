@@ -3,6 +3,7 @@ import "./WorkPage.scss";
 import { Image } from "astro:assets";
 import { nextWork } from "../../data/works";
 import Button from "../Button/Button.astro";
+import SkillList from "../SkillList/SkillList.astro";
 import WorkBand from "../WorkBand/WorkBand.astro";
 import type { WorkPageProps } from "./WorkPage.ts";
 
@@ -10,26 +11,30 @@ export interface Props extends WorkPageProps {}
 
 const { work, level = 3 } = Astro.props;
 const Title = level === 1 ? "h1" : "h3";
+/** i titoletti dentro alla pagina, e quello del progetto dopo */
 const Next = level === 1 ? "h2" : "h4";
 const next = nextWork(work);
 const id = `progetto-${work.slug}`;
 ---
 
-<article class:list={["WorkPage", !next && "WorkPage--Last"]} aria-labelledby={id} data-work-page={work.slug}>
+<article class:list={["WorkPage", !next && "WorkPage--Last"]} aria-labelledby={id} data-work-page={work.slug} style={work.color && `--work: ${work.color}`}>
   <div class="WorkPage__Frame" data-page-frame>
     <Image class="WorkPage__Image" src={work.image} alt="" widths={[800, 1600, 2400]} sizes="100vw" loading={level === 1 ? "eager" : "lazy"} />
   </div>
   <div class="WorkPage__Info">
-    <Title class="WorkPage__Title" id={id} tabindex="-1" lang={work.lang} data-page-title>{work.title}</Title>
-    <div class="WorkPage__Text">
-      {work.intro && <p data-rise>{work.intro}</p>}
+    <div class="WorkPage__Side">
+      <Title class="WorkPage__Title" id={id} tabindex="-1" lang={work.lang} data-page-title>{work.title}</Title>
+      {work.tech && <SkillList class="WorkPage__Tech" rows={work.tech} mark="Role & Tech" heading={Next} lang="en" />}
       {
         work.href && (
-          <div class="WorkPage__Open" data-rise>
+          <div class="WorkPage__Open" data-rise-last>
             <Button label="Apri il sito" href={work.href} external aria-label={`Apri il sito ${work.title} (si apre in una nuova scheda)`} />
           </div>
         )
       }
+    </div>
+    <div class="WorkPage__Text">
+      {work.intro && <p data-rise>{work.intro}</p>}
       {work.text.map((p) => <p data-rise>{p}</p>)}
     </div>
   </div>

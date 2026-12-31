@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { isMotionPaused } from "../../scripts/motion";
+import { isMotionPaused, isStill } from "../../scripts/motion";
 import { pace } from "../../scripts/pace";
 import type { EntranceState, PupoEntrance } from "./Pupo.entrance";
 import { type Brush, createGroom } from "./Pupo.groom";
@@ -471,7 +471,9 @@ export async function createPupoScene(
   let homeShadow = 1;
 
   const animate = (dt: number) => {
-    const still = reducedMotion.matches;
+    const still = isStill();
+    // in pausa il respiro resta a metà, dov'è: col movimento ridotto non c'è mai stato
+    const calm = reducedMotion.matches;
     if (!isMotionPaused()) time += dt;
     stay = entrance ? entrance.update(performance.now()) : null;
     const entering = stay?.busy ?? false;
@@ -479,7 +481,7 @@ export async function createPupoScene(
     pose = director?.update(dt, stay) ?? null;
     const facing = pose ? 1 - pose.turned : 1;
 
-    if (focusEl?.isConnected) {
+    if (focusEl?.isConnected && !still) {
       const r = focusEl.getBoundingClientRect();
       const c = (home ? root : canvas).getBoundingClientRect();
       const cx = r.left + r.width / 2;
@@ -500,8 +502,8 @@ export async function createPupoScene(
     focusLook.x = damp(focusLook.x, focusTarget.x, 8, dt);
     focusLook.y = damp(focusLook.y, focusTarget.y, 8, dt);
 
-    pointer.x = damp(pointer.x, pointerTarget.x, 5, dt);
-    pointer.y = damp(pointer.y, pointerTarget.y, 5, dt);
+    pointer.x = damp(pointer.x, still ? 0 : pointerTarget.x, 5, dt);
+    pointer.y = damp(pointer.y, still ? 0 : pointerTarget.y, 5, dt);
     scroll = damp(scroll, scrollTarget, 6, dt);
 
     const sy = window.scrollY;
@@ -559,8 +561,8 @@ export async function createPupoScene(
       settleFrames = Math.max(settleFrames, 2);
     }
 
-    const float = still || !home ? 0 : Math.sin(time * 1.05) * 0.045;
-    const breath = still ? 0 : Math.sin(time * 1.4 + 0.6) * 0.009;
+    const float = calm || !home ? 0 : Math.sin(time * 1.05) * 0.045;
+    const breath = calm ? 0 : Math.sin(time * 1.4 + 0.6) * 0.009;
     model.root.position.y = baseY + float;
     const sq = squash;
     model.head.scale.set(
@@ -668,7 +670,7 @@ export async function createPupoScene(
     flow.x = damp(flow.x, flowTarget.x, chase, dt);
     flow.y = damp(flow.y, flowTarget.y, chase, dt);
     flow.z = damp(flow.z, flowTarget.z, chase, dt);
-    model.fur.uTime.value = still ? 0 : time;
+    model.fur.uTime.value = calm ? 0 : time;
 
     if (!still && time > nextSaccade) {
       const idle = performance.now() - lastPointerMove > 1800;
@@ -768,8 +770,8 @@ export async function createPupoScene(
       frameTimeSum = 0;
     }
 
-    if ((reducedMotion.matches || isMotionPaused()) && --settleFrames <= 0)
-      stop();
+    // spento a metà di un viaggio: si finisce, poi ci si ferma
+    if (isStill() && --settleFrames <= 0 && !director?.busy) stop();
   };
 
   const start = () => {
