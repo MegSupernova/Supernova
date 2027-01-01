@@ -69,7 +69,11 @@
   &__Name,
   &__States {
     translate: 0 110%;
-    transition: translate var(--duration-slow) var(--ease-out);
+    // da nascoste sono anche trasparenti: spegnendo il motion tornano al loro posto, e si vedrebbe un lampo
+    opacity: 0;
+    transition:
+      translate var(--duration-slow) var(--ease-out),
+      opacity 0s var(--duration-slow);
   }
 
   &__States {
@@ -105,15 +109,27 @@
     &:hover .Toggle__Name,
     &:hover .Toggle__States {
       translate: 0 0;
+      opacity: 1;
+      transition-delay: 0s;
     }
   }
 
   &:focus-visible .Toggle__Name,
-  &:focus-visible .Toggle__States {
+  &:focus-visible .Toggle__States,
+  &.is-told .Toggle__Name,
+  &.is-told .Toggle__States {
     translate: 0 0;
+    opacity: 1;
+    transition-delay: 0s;
   }
 
   @include still {
+    // le parole non scorrono: restano al loro posto e sfumano
+    .Toggle__Name,
+    .Toggle__States {
+      translate: 0 0;
+    }
+
     .Toggle__Circle--Hover {
       stroke-dashoffset: 0;
       transform: none;

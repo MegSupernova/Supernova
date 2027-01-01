@@ -112,6 +112,12 @@
     .ScrollHint__Fold {
       grid-template-columns: 1fr;
       opacity: 1;
+
+      // da telefono accanto esce "Motion off", e insieme non ci stanno: solo le frecce
+      @media (width < 768px) {
+        grid-template-columns: 0fr;
+        opacity: 0;
+      }
     }
   }
 

@@ -105,15 +105,10 @@
       pointer-events: none;
     }
 
+    // col dito non c'è il passaggio del mouse: la scritta esce al tocco e poi se ne va
     &:focus-visible .Toggle__Label,
     &.is-told .Toggle__Label {
       opacity: 1;
-    }
-
-    // col dito non c'è il passaggio del mouse: la scritta esce al tocco e poi se ne va
-    &.is-told .Toggle__Name,
-    &.is-told .Toggle__States {
-      translate: 0 0;
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -237,11 +232,17 @@
       background: color-mix(in srgb, var(--clr-violet) 60%, var(--clr-ink));
       translate: 0 -50%;
       scale: 0;
-      transition: scale 0.5s var(--ease-out);
+      // da chiuso è anche trasparente: spegnendo il motion la scala salta, e si vedrebbe un lampo
+      opacity: 0;
+      transition:
+        scale 0.5s var(--ease-out),
+        opacity 0s 0.5s;
     }
 
     &[aria-current]::before {
       scale: 1;
+      opacity: 1;
+      transition-delay: 0s;
     }
 
     @media (width >= 768px) {
@@ -255,11 +256,6 @@
     @include still {
       &::before {
         scale: 1;
-        opacity: 0;
-      }
-
-      &[aria-current]::before {
-        opacity: 1;
       }
     }
   }

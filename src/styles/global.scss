@@ -47,6 +47,8 @@
   --fs-900: clamp(3.2rem, 1rem + 9vw, 10rem);
 
   --space-page: clamp(1.25rem, 5vw, 5rem);
+  // alto quanto l'header: quello che si ferma sullo schermo sta sotto
+  --header: 4rem;
   --dock: clamp(1.25rem, 3svh, 2rem);
   --radius: 1.75rem;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);

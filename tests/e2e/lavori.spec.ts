@@ -101,19 +101,14 @@ test("un clic sul progetto che spunta sotto lo porta al centro, non lo apre al p
   await start(page);
   const next = band(page, SLUGS[1]);
   await page.keyboard.press("ArrowDown");
-  const middle = (slug: string) =>
-    band(page, slug).evaluate((e) => {
-      const r = e.getBoundingClientRect();
-      return Math.abs((r.top + r.bottom) / 2 - innerHeight / 2);
-    });
-  await expect.poll(() => middle(FIRST)).toBeLessThan(3);
+  await expect.poll(() => offCentre(page, FIRST)).toBeLessThan(0.005);
   const box = await next.boundingBox();
   const size = page.viewportSize();
   if (!box || !size) throw new Error("manca la fascia");
   expect(box.y).toBeLessThan(size.height - 20);
   await page.waitForTimeout(300);
   await page.mouse.click(size.width / 2, (box.y + size.height) / 2);
-  await expect.poll(() => middle(SLUGS[1])).toBeLessThan(3);
+  await expect.poll(() => offCentre(page, SLUGS[1])).toBeLessThan(0.005);
   await expect(page).not.toHaveURL(/\/portfolio\//);
   await page.waitForTimeout(300);
   await page.mouse.click(size.width / 2, size.height / 2);
@@ -412,11 +407,15 @@ test("riaprendo un progetto si vede tutto, anche dopo un'apertura interrotta @mo
     await expect(part).toHaveCSS("opacity", "1");
 });
 
-/** Quanto è lontano dal centro dello schermo un progetto, in parti di schermo */
+/** Quanto è lontano dal centro dello schermo un progetto, in parti di schermo: da telefono sotto all'header */
 const offCentre = (page: Page, slug: string) =>
   band(page, slug).evaluate((e) => {
     const r = e.getBoundingClientRect();
-    return Math.abs((r.top + r.bottom) / 2 / innerHeight - 0.5);
+    const bar =
+      innerWidth < 768
+        ? (document.querySelector(".Header__Inner") as HTMLElement).offsetHeight
+        : 0;
+    return Math.abs((r.top + r.bottom - bar - innerHeight) / 2 / innerHeight);
   });
 
 test("dalla scritta un gesto, piano o forte, porta al primo progetto e lì si ferma", async ({
@@ -467,6 +466,55 @@ test("anche dai tasti: un progetto per volta, in mezzo allo schermo @mobile", as
     .poll(() => page.locator("[data-works-list]").evaluate((e) => e.scrollTop))
     .toBe(0);
 });
+
+for (const [width, height] of [
+  [390, 665],
+  [320, 568],
+  [430, 932],
+])
+  test(`telefono ${width}×${height}: il progetto si ferma tutto sotto all'header, anche col titolo su due righe @mobile`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await start(page);
+    await listOpen(page);
+    for (const title of [null, "Un titolo lungo che va su due righe"]) {
+      if (title)
+        await band(page, FIRST)
+          .locator("[data-band-title]")
+          .evaluate((e, text) => {
+            e.textContent = text;
+          }, title);
+      // la misura si rifà al ridimensionamento
+      await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+      await page.waitForTimeout(600);
+      await page.keyboard.press("ArrowDown");
+      await expect.poll(() => offCentre(page, FIRST)).toBeLessThan(0.02);
+      await page.waitForTimeout(700);
+      const at = await band(page, FIRST).evaluate((e) => {
+        const box = (what: string) =>
+          (e.querySelector(what) as Element).getBoundingClientRect();
+        const bar = document.querySelector(".Header__Inner") as Element;
+        const dock = document.querySelector(".ScrollHint") as Element;
+        return {
+          title: box("[data-band-title]").top,
+          image: box("[data-band-frame]").height / innerHeight,
+          text: box("[data-band-short]").bottom,
+          bar: bar.getBoundingClientRect().bottom,
+          dock: dock.getBoundingClientRect().top,
+        };
+      });
+      expect(at.title).toBeGreaterThanOrEqual(at.bar + 8);
+      expect(at.text).toBeLessThanOrEqual(at.dock);
+      expect(at.image).toBeGreaterThan(0.38);
+      await page.keyboard.press("ArrowUp");
+      await expect
+        .poll(() =>
+          page.locator("[data-works-list]").evaluate((e) => e.scrollTop),
+        )
+        .toBe(0);
+    }
+  });
 
 test("schermo basso: l'elenco scorre libero, o i progetti non si leggerebbero interi", async ({
   page,

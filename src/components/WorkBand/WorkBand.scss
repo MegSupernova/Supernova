@@ -101,7 +101,9 @@
   @media (width < 768px) {
     --gap: 1.5rem;
 
-    padding: var(--gap) var(--space-page) 2.5rem;
+    display: flex;
+    flex-direction: column;
+    padding: var(--gap) var(--space-page) calc(var(--dock) + 2.5rem);
 
     &__Window,
     &__Texts {
@@ -110,7 +112,6 @@
 
     &__Title {
       order: 1;
-      justify-self: start;
       margin-bottom: 1rem;
       padding: 0;
       font-size: var(--fs-700);
@@ -124,12 +125,17 @@
 
     &__Short {
       order: 3;
-      grid-column: 1;
-      justify-self: start;
-      max-width: 24rem;
+      // a destra resta il posto della freccia "torna sul prato"
+      max-width: min(24rem, 100% - 5.5rem);
       margin: 1rem 0 0;
       font-size: var(--fs-400);
     }
+  }
+
+  // da telefono sta tutta sotto all'header: se il titolo va su due righe si accorcia l'immagine.
+  // Sugli schermi più bassi non basterebbe, e si scorre liberi
+  @media (width < 768px) and (height >= 34rem) {
+    max-height: calc(100svh - var(--header));
   }
 
   &[data-texts="off"]:not(.is-parting) :is(.WorkBand__Title, .WorkBand__Short) {

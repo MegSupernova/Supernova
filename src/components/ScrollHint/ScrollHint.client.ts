@@ -30,8 +30,23 @@ export function setupClientScrollHint() {
       else hint.classList.add("is-idle");
     }, IDLE);
   };
+  // da telefono accanto al bottone del motion esce la sua scritta: toccandolo questa resta chiusa
+  const phone = window.matchMedia("(width < 768px)");
+  const onMotion = (e: Event) =>
+    phone.matches &&
+    e.target instanceof Element &&
+    !!e.target.closest(".MotionToggle");
   for (const name of ["pointermove", "pointerdown", "wheel", "keydown"])
-    window.addEventListener(name, wake, { passive: true });
+    window.addEventListener(
+      name,
+      (e) => {
+        if (!onMotion(e)) wake();
+      },
+      { passive: true },
+    );
+  window.addEventListener("motion:change", () => {
+    if (phone.matches) hint.classList.add("is-idle");
+  });
   if (document.documentElement.classList.contains("is-preloading"))
     window.addEventListener("site:enter", wake, { once: true });
   else wake();

@@ -50,7 +50,11 @@
       border-radius: 50%;
       background: var(--clr-surface);
       transform: scale(0);
-      transition: transform 0.6s ease;
+      // da chiuso è anche trasparente: spegnendo il motion la scala salta, e si vedrebbe un lampo
+      opacity: 0;
+      transition:
+        transform 0.6s ease,
+        opacity 0s 0.6s;
     }
   }
 
@@ -99,7 +103,10 @@
   &:focus-visible {
     .Button__Disc::before {
       transform: scale(1);
-      transition-duration: 0.5s;
+      opacity: 1;
+      transition:
+        transform 0.5s ease,
+        opacity 0s;
     }
 
     .Button__Arrow path {
@@ -125,11 +132,6 @@
     // il disco si riempie sfumando invece di crescere
     .Button__Disc::before {
       transform: none;
-      opacity: 0;
-    }
-
-    &:is(:hover, :focus-visible) .Button__Disc::before {
-      opacity: 1;
     }
   }
 }

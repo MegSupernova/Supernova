@@ -172,6 +172,109 @@ test("motion off: nessun passaggio lampeggia, si va da una schermata all'altra s
   }
 });
 
+test("motion off: la scritta accanto al bottone sfuma dov'è, le parole non saltano via @mobile", async ({
+  page,
+}) => {
+  await enter(page);
+  const button = page.locator(".MotionToggle");
+  await button.click();
+  await page.mouse.move(200, 200);
+  await button.evaluate((e: HTMLElement) => e.blur());
+  await expect(button.locator(".Toggle__Label")).toHaveCSS("opacity", "1");
+  // ogni fotogramma, da quando la scritta comincia ad andarsene
+  const frames = await button.evaluate(async (e) => {
+    const get = (what: string) =>
+      getComputedStyle(e.querySelector(what) as Element);
+    while (e.classList.contains("is-told"))
+      await new Promise(requestAnimationFrame);
+    const all: { name: string; opacity: number }[] = [];
+    do {
+      await new Promise(requestAnimationFrame);
+      all.push({
+        name: get(".Toggle__Name").translate,
+        opacity: Number(get(".Toggle__Label").opacity),
+      });
+    } while (all.length < 200 && all[all.length - 1].opacity > 0);
+    return all;
+  });
+  expect(new Set(frames.map(({ name }) => name))).toEqual(
+    new Set([frames[0].name]),
+  );
+  expect(frames[0].name).not.toContain("110%");
+  expect(
+    frames.filter(({ opacity }) => opacity > 0 && opacity < 1).length,
+  ).toBeGreaterThan(3);
+});
+
+test('toccando il motion o "scroll down" non lampeggia nessun altro bottone, e da telefono "scroll down" resta chiuso @mobile', async ({
+  page,
+}) => {
+  await enter(page, "/?vai=portfolio");
+  await listOpen(page);
+  const phone = (page.viewportSize()?.width ?? 0) < 768;
+  await page.mouse.move(150, 300);
+  await expect(page.locator("[data-world-out]")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".ScrollHint")).toHaveClass(/is-idle/);
+  // la scritta ha finito di chiudersi
+  await expect
+    .poll(() =>
+      page
+        .locator(".ScrollHint__Fold")
+        .evaluate((e) => e.getBoundingClientRect().width),
+    )
+    .toBe(0);
+  /** Il massimo, fotogramma per fotogramma, di quello che dovrebbe restare nascosto */
+  const watching = () =>
+    page.evaluate(() => {
+      const max = { button: 0, dots: 0, hint: 0 };
+      Object.assign(window, { max });
+      const seen = (e: Element) => {
+        const { opacity, transform, scale } = getComputedStyle(e, "::before");
+        const flat = transform.startsWith("matrix(0,") || scale === "0";
+        return flat ? 0 : Number(opacity);
+      };
+      const look = () => {
+        for (const e of document.querySelectorAll(
+          "[data-world-out] .Button:not([hidden]) .Button__Disc",
+        ))
+          max.button = Math.max(max.button, seen(e));
+        for (const e of document.querySelectorAll(
+          ".Header__Link:not([aria-current])",
+        ))
+          max.dots = Math.max(max.dots, seen(e));
+        const fold = document.querySelector(".ScrollHint__Fold") as Element;
+        max.hint = Math.max(max.hint, fold.getBoundingClientRect().width);
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+  const most = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            max: { button: number; dots: number; hint: number };
+          }
+        ).max,
+    );
+  await watching();
+  const motion = page.locator(".MotionToggle");
+  // spento e riacceso
+  for (const state of [/is-motion-paused/, /^(?!.*is-motion-paused)/]) {
+    if (phone) await motion.dispatchEvent("pointerdown");
+    await motion.click();
+    await expect(page.locator("html")).toHaveClass(state);
+    await page.waitForTimeout(700);
+  }
+  const { button, dots, hint } = await most();
+  expect({ button, dots }).toEqual({ button: 0, dots: 0 });
+  if (phone) expect(hint).toBe(0);
+  await next(page);
+  await page.waitForTimeout(1200);
+  expect((await most()).button).toBe(0);
+  await inside(page, "lavori");
+});
+
 test("motion off: il testo di ciao! sale scorrendo, senza scatti @mobile", async ({
   page,
 }) => {

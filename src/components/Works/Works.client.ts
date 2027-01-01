@@ -183,6 +183,17 @@ export function createWorks(
     glide?.kill();
     glide = parting = null;
   };
+  /** Da telefono il titolo sta in cima alla fascia: lo spazio utile comincia sotto all'header */
+  const bar = () =>
+    phone.matches
+      ? (document.querySelector<HTMLElement>(".Header__Inner")?.offsetHeight ??
+        0)
+      : 0;
+  /** A che altezza sta una fascia ferma in mezzo allo schermo */
+  const rest = (height: number) => {
+    const under = bar();
+    return under + (list.clientHeight - under - height) / 2;
+  };
   const stops = () => {
     const vh = list.clientHeight;
     const top = list.getBoundingClientRect().top - list.scrollTop;
@@ -190,7 +201,7 @@ export function createWorks(
     return [...list.querySelectorAll("[data-work]")].reduce<number[]>(
       (all, band) => {
         const r = band.getBoundingClientRect();
-        all.push(Math.min(end, r.top - top - (vh - r.height) / 2));
+        all.push(Math.min(end, r.top - top - rest(r.height)));
         return all;
       },
       [0],
@@ -199,12 +210,12 @@ export function createWorks(
   let fits = false;
   let steps = false;
   const measure = () => {
-    const vh = list.clientHeight;
+    const room = list.clientHeight - bar();
     const near = (window.visualViewport?.scale ?? 1) < 1.05;
     fits =
       near &&
       [...list.querySelectorAll<HTMLElement>("[data-work]")].every(
-        (band) => band.offsetHeight <= vh,
+        (band) => band.offsetHeight <= room,
       );
     // con meno movimento niente passi con la rotella o col dito: si scorre come in ogni pagina
     steps = fits && !events.still();
@@ -485,7 +496,7 @@ export function createWorks(
       const r = back.getBoundingClientRect();
       const half = panel.clientHeight / 2;
       if (r.top > half || r.bottom < half)
-        list.scrollTop += r.top - (panel.clientHeight - r.height) / 2;
+        list.scrollTop += r.top - rest(r.height);
     }
     const flat = events.still() || !back;
     // le scritte della fascia rientrano quando l'immagine è quasi tornata al suo posto

@@ -114,7 +114,7 @@ describe("release", () => {
     const odd = files.filter(
       (f) =>
         (f !== "robots.txt" &&
-          !/\.(html|css|js|xml|svg|png|webp|woff2|m4a)$/.test(f)) ||
+          !/\.(html|css|js|xml|svg|png|jpg|webp|woff2|m4a)$/.test(f)) ||
         f.split("/").some((part) => part.startsWith(".")),
     );
     expect(odd).toEqual([CACHE]);

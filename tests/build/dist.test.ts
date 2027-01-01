@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
 // gli indirizzi si leggono dai dati, senza passare dalle immagini
@@ -38,6 +39,27 @@ describe("pagine", () => {
     expect(read("design-system/index.html")).toContain("noindex");
     expect(read("sitemap-0.xml")).not.toContain("design-system");
     expect(read("index.html")).not.toContain("noindex");
+  });
+  it("condividendo un link si vede l'immagine, della misura giusta e con la sua descrizione", async () => {
+    for (const page of pages) {
+      const tag = (name: string) =>
+        read(page).match(
+          new RegExp(`<meta property="og:${name}" content="([^"]+)"`),
+        )?.[1];
+      const url = new URL(tag("image") ?? "");
+      expect(url.protocol).toBe("https:");
+      const file = join(DIST, url.pathname);
+      const { width, height, format } = await sharp(file).metadata();
+      expect([format, width, height]).toEqual(["jpeg", 1200, 630]);
+      expect([tag("image:width"), tag("image:height")]).toEqual([
+        "1200",
+        "630",
+      ]);
+      // WhatsApp scarta le immagini pesanti
+      expect(statSync(file).size).toBeLessThan(300_000);
+      expect(tag("image:alt")).toContain("Creative Developer");
+      expect(read(page)).toContain('content="summary_large_image"');
+    }
   });
   it("robots.txt indica la sitemap del sito e non chiude niente", () => {
     const robots = read("robots.txt");
